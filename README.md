@@ -14,9 +14,10 @@ no Windows or BlackBerry Desktop Manager required.
 
 Unsigned `.cod` files **load and run** on the BB 9900.
 The JVM logs signing warnings but does not block execution.
-Apps with no signatures at all work — including GPS, networking,
-file I/O, and UI APIs.  Only a few "secure" APIs
-(`ServiceBook.getSB()`) enforce signing with a fatal `VerifyError`.
+Apps that use only standard JSR-179 and basic BB UI APIs work fine.
+**Controlled APIs** (`DeviceKeyStore`, `BlackBerryCriteria`,
+`GPSSettings`, `GPSInfo`) enforce signing with a fatal `VerifyError` —
+the workaround is to avoid these APIs entirely.
 
 ### Full filesystem read/write via DFTP
 
@@ -90,7 +91,17 @@ are preferred.
 
 ## On-device apps
 
-Java apps that run unsigned on the device (built with the BB JDE 5 SDK):
+Java apps that run **unsigned** on the BB 9900 (built with BB JDE 5 SDK).
+All avoid controlled APIs so no code signing is needed.
+
+### User-facing apps
+
+- **apps/gpsfix3/** — GPS Status with satellite sky view (polar plot),
+  signal strength bars, position/accuracy display, and 3G-assist vs
+  GPS-only toggle.  Uses standard JSR-179 + NMEA parsing.
+- **apps/hello/** — Minimal unsigned test app (confirms unsigned code runs).
+
+### Research/probe apps
 
 - **apps/nvshack/** — Probes for NVS-related classes, system properties,
   and device configuration.  Logs results to the event log.
@@ -98,7 +109,14 @@ Java apps that run unsigned on the device (built with the BB JDE 5 SDK):
   what's accessible from unsigned code.
 - **apps/testapp/** — General test harness for device APIs.
 
-Build with `build.sh` (requires JDK 8 and BB JDE 5 SDK, paths in script).
+### Retired (hit VerifyError — controlled APIs)
+
+- **apps/certfix/** — Root CA installer (uses DeviceKeyStore — controlled)
+- **apps/gpsfix/** — GPS app v1 (uses BlackBerryCriteria — controlled)
+- **apps/gpsfix2/** — GPS app v2 (intermediate, replaced by gpsfix3)
+
+Build any app with `cd apps/<name> && bash build.sh`
+(requires JDK 8 and BB JDE 5 SDK, paths in build.sh).
 
 ## Protocol Documentation
 
