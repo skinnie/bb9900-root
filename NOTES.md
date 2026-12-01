@@ -2247,3 +2247,37 @@ Risk of full-group swap: if the unsigned members are rejected at boot, the crypt
 group is missing and the device may not boot. Recovery path is reloading
 `backup_orig/net_rim_crypto.cod` over JL (proven to restore), but JL availability
 after a failed boot is not guaranteed.
+
+### Crypto module swap — RESULT: DEAD END (2026-12-01 05:27)
+
+Full 12-member group swap was attempted with user approval.
+
+What happened:
+- Force-erasing all 12 members triggers a device reboot ~seconds later (as before).
+  The first load attempt hit that reboot mid-transfer: `Usb::Error (-5) BulkWrite`,
+  nothing written, group absent (692/692).
+- After the reboot settled, reloading the full JAR succeeded: `done.`,
+  device rebooted, came back at 0fca:8004, and `bjavaloader -s dir` showed
+  693/693 with the group at 12/12 and the patched sizes for -6..-9
+  (68864/69004/62548/77476). So unsigned CODs DO install and persist.
+- BUT the boot event log was a continuous loop:
+      Module 'net_rim_crypto-6' attempts to access a secure API.
+      Linker error: 'VerifyError' for net_rim_crypto
+  i.e. stripping the signatures lets the COD load but the signed-code gate
+  then denies it access to secure/controlled APIs at link time. net_rim_crypto
+  is a core module that needs those APIs, so the crypto stack is broken
+  (VerifyError loop, TLS would fail).
+- Restored `backup_orig/net_rim_crypto.cod` (valid RIM signatures): load done,
+  reboot, 693/693, group 12/12 at original sizes
+  (-6=69544, -7=69684, -8=63228, -9=78156). Event log now has
+  verify_error_count=0 and no secure-API errors. Device healthy.
+
+CONCLUSION: net_rim_crypto cannot be modified on-device. Two mutually exclusive
+gates block it:
+  1. Changing bytes invalidates the RIM RSA signatures -> load rejected (0x6F).
+  2. Removing signatures -> loads, but VerifyError on secure API access.
+Forging RIM's RSA-1024 signing key is not feasible. This route is closed.
+
+NEXT: use the device Trusted Key Store (user/persistent data, not signed code),
+which is what the OS SSL/TLS stack actually consults. Then all apps using the
+standard TLS stack trust the added roots system-wide.
