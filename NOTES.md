@@ -2326,3 +2326,52 @@ C. CertFix app: currently blocked (FileConnection + ApplicationManager are
    gate status unknown — needs an unsigned-link test.
 D. TLS bridge: import OUR OWN CA then run a local TLS-terminating proxy.
    Solves BOTH trust and the likely TLS1.2/cipher problem on a 2011 device.
+
+### TKS direct-write: PROVEN (2026-12-01, continuation)
+
+**Write path:** Barry `Desktop::AddRecord(0x7e, Builder)` sends `SB_DBOP_ADD_RECORD (0x41)`
+tagged upload: `rectype u8, uniqueId u32 BE, unknown2=1, fields...`. Full packet layout
+decoded and confirmed (socket/size/cmd/tableCmd/op/dbId/rectype/uidBE/unknown2/fields).
+
+**Proof:**
+- Minimal payload (5 bytes: `02 00 01 41 00`) → `ADD_RECORD SUCCEEDED` (rc=0), record
+  created at index 96 (uid `0xcafe0002`).
+- Full cert-shaped payloads initially returned error code 2 — root cause was a
+  **field-extraction truncation bug**: the dump parser regex required exactly 16
+  hex bytes per line, dropping the trailing partial line. Fixed by capturing
+  variable-length tail lines. Corrected extractions (547 B WTLS, 1021 B X509)
+  parse cleanly (END: walked==len, CLEAN) and ADDs **SUCCEEDED** (rc=0).
+- 24 modern root CAs injected (ISRG Root X1, DigiCert, GTS, GlobalSign, Microsoft,
+  Amazon, Buypass, Certainly, Certum, SSL.com, Telia, USERTrust, etc.) — each cloned
+  from the X509 record structure with DER swapped. All reported rc=0 and appeared
+  in `btool -T` (95 → 119 records).
+- Verified ISRG record contains the actual ISRG DER (`30 82 05 6b`) via btool dump.
+
+**Properly-formed injection attempt:** Rebuilt the X509 record with CN/DN corrected to
+"ISRG Root X1" (matching the cert) → ADD reported rc=0 but the record was **silently
+dropped** (never appeared in state table). Verbatim clones (Baltimore CN) persist;
+matching-CN records don't. Device appears to validate record content and drop
+non-conforming ones. This is a catch-22: persisted records have wrong metadata
+(Baltimore labels on modern DERs) → OS TLS stack likely doesn't trust them.
+
+**Device state:** The Desktop session entered a "no-commit" state after many
+operations — ADDs/DELETEs report rc=0 but don't persist (even after full battery
+reboot). 119 records in TKS (95 original + 24 injected + 1 junk `0xcafe0002`).
+Reads work fine.
+
+**TLS verification:** Google (pre-existing trusted root) works. ISRG-anchored test
+site fails ("Unable to connect using the current security settings"). Likely because
+the injected records have mismatched CN/DN metadata, or TKS isn't the store the OS
+TLS stack consults (DeviceKeyStore via CertFix is the sanctioned path).
+
+**Tools built:**
+- `tks_add` (C++/Barry) — ADD_RECORD into any DB by name, with fields file + rectype + uid
+- `tks_del` (C++/Barry) — DELETE_RECORD by state-table index
+- `tks_add_verify` (C++/Barry) — ADD + dirty reconnect + state table read
+- `inject_one.py` — builds a cert record from any `.cer` (clones X509 structure, swaps DER)
+- `tks_fields_*.bin` — staged field payloads
+
+**Conclusion for this route:** TKS direct-write is **proven** at the protocol level.
+Real modern-root injection (with correct metadata) is blocked by device-side content
+validation that silently drops properly-formed records. The on-device import path
+(CertFix/DeviceKeyStore) remains the reliable route for TLS revival.
