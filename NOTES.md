@@ -2281,3 +2281,48 @@ Forging RIM's RSA-1024 signing key is not feasible. This route is closed.
 NEXT: use the device Trusted Key Store (user/persistent data, not signed code),
 which is what the OS SSL/TLS stack actually consults. Then all apps using the
 standard TLS stack trust the added roots system-wide.
+
+### Trusted Key Store — the viable route (2026-12-01)
+
+Signed-code route is closed, but certificate TRUST is user/persistent DATA,
+not signed code. RIM servers being dead is irrelevant: cert import is local.
+
+Exact Desktop DB IDs on this device (`btool -t`, 2026-12-01):
+- 0x1c 'Certificate Options' (0)
+- 0x1d 'Certificate Summary Data' (94)
+- 0x36 'Handheld Key Store' (95)      <- private keys + certs
+- 0x3c 'Key Store Options' (1)
+- 0x3d 'KeyStoreManager' (1)
+- 0x50 'PGP Key Store' (0)
+- 0x77 'TLS Options' (1)
+- 0x7e 'Trusted Key Store' (95)      <- CA roots used by the TLS stack
+Full dump saved: backup_orig/keystore/trusted_keystore_dump_2026-12-01.txt
+
+Trusted Key Store record format (from dump): TLV-ish serialized struct,
+e.g. record 0xfbb9c486:
+  08 00 32 02 | 40 01 | 44 00 | 01 00 <uid u32> | 01 04 00
+  field 0x01 = CN (len-prefixed string)
+  field 0x05 = usage ("X509" / "WTLS")
+  field 0x06 = flags
+  field 0x07/0x08 = notBefore/notAfter (epoch-ish)
+  field 0x09 = serial
+  then subject/issuer DN strings, RSA key, and the DER cert (30 82 ...)
+Records are 300-1100 bytes. Some stored roots are already expired
+(e.g. Baltimore CyberTrust Root notAfter 2025-05-12).
+
+Writable test still pending for 0x7e. `policy_inject.py:add_record()` is a
+working ADD_RECORD(0x41) implementation (proven on Policy 90 / Parental 84).
+Earlier "ADD rejected on all others" used a different/older DB numbering, so
+0x7e has NOT actually been tested.
+
+PLAN (ranked):
+A. Direct DB injection: back up 0x7e, ADD a cert record (clone an existing
+   record, swap DER), verify it appears via btool, test TLS. Automated, no UI.
+B. On-device import (guaranteed): push DER/PEM to SD via DFTP, then
+   Options > Security > Advanced Security Settings > Certificates > Import,
+   mark trusted for SSL/TLS. Device-wide, no RIM servers.
+C. CertFix app: currently blocked (FileConnection + ApplicationManager are
+   secure APIs). Rewrite to embed certs and drop FileConnection; keystore API
+   gate status unknown — needs an unsigned-link test.
+D. TLS bridge: import OUR OWN CA then run a local TLS-terminating proxy.
+   Solves BOTH trust and the likely TLS1.2/cipher problem on a 2011 device.
