@@ -2211,3 +2211,39 @@ Checksums are in `backup_orig/SHA256SUMS`.
 which exactly matches the existing local copy
 `cert_dump/modules/net_rim_crypto.cod`.
 No device files were modified.
+
+### Crypto module replacement attempt — 2026-12-01 (IMPORTANT)
+Goal: bake modern root CAs into net_rim_crypto so every app/TLS uses them.
+
+Findings (live, BB 9900 7.1.0.1098):
+- COD magic is big-endian `DE C0 FF FF` (not `FF FF C0 DE`).
+- `net_rim_crypto` is a 12-member group: parent + `-1`..`-11`; certs live in `-6`..`-9`.
+  `bjavaloader -s dir` lists the group; each member has its own module ID.
+- Loader accepts the JAR layout: 12 PK entries, each COD stored (method 0),
+  each entry starts `DE C0 FF FF`.
+- Patching certs in place leaves the original RIM signatures present but invalid.
+  Loading that bundle fails with `0x6F` (NOT_SUPPORTED). Event log proves why:
+  `CMM: net_rim_crypto-6(15475) invalid sig for 0x33/0x494352/0x524352/0x545252/0x424252`
+  (same for -7..-9). So invalid signatures are fatal at load, not warning-only.
+- Stripping all signatures (`bb9900_root.py` `cod_parse_sigs`, 5 sigs each,
+  code length unchanged) makes the CODs load: `loading ... done.`
+- BUT loading only the 4 patch members (no parent) broke the group:
+  the whole `net_rim_crypto` group disappeared from `bjavaloader dir` (693→692),
+  and `save net_rim_crypto` returned COD_NOT_FOUND. The CMM appears to reconcile
+  the group to the loaded members; orphans do not survive.
+- Recovery worked: `bjavaloader load backup_orig/net_rim_crypto.cod` (full original
+  12-member JAR) returned done, device rebooted, returned at 0fca:8004.
+  `bb9900_root.py jvm-modules` shows all 12 members; `bjavaloader -s dir` then
+  showed 693/693 and the group back at 12/12 (new IDs). Device healthy.
+- Post-boot note: Barry `bjavaloader` JL SELECT_MODE can time out after a reboot;
+  one libusb reset + retry restores it. `bb9900_root.py info` (own JL handshake)
+  also works when Barry fails.
+
+Prepared but NOT loaded:
+- `cert_dump/modules/net_rim_crypto_patched_full.cod` — complete 12-member JAR:
+  8 original signed members + patched `-6`..`-9` with signatures stripped.
+  sha256 15e9817caef961b218fec48f0ff8020a5f2e1759f3880a80541506759e32bc73
+Risk of full-group swap: if the unsigned members are rejected at boot, the crypto
+group is missing and the device may not boot. Recovery path is reloading
+`backup_orig/net_rim_crypto.cod` over JL (proven to restore), but JL availability
+after a failed boot is not guaranteed.
