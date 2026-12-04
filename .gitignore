@@ -11,8 +11,36 @@
 *.bar
 *.zip
 *.log
+*.log.prev
 __pycache__/
 build/
 out/
 firmware/
 extracted/
+
+# Large extracted directories
+9900_loaderfiles_extracted/
+apploader-extract/
+usb-drivers-extract/
+bbssh-archive/
+bb9930-research/
+dumps/
+cert_dump/modules/
+cert_dump/system/
+
+# Compiled C/C++ binaries
+appperm_modify
+db_write_test
+firewall_modify
+jl_scan
+jvmdebug_scan
+jvmprobe
+keystore_dump
+perm_rebuild
+perm_test_write
+perm_write
+policy_modify
+
+# Chrome download fragments
+Unconfirmed *.crdownload
+berryssh/

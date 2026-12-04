@@ -1,0 +1,17 @@
+Manifest-Version: 1.0
+RIM-COD-Module-Name: certfix
+RIM-COD-Module-Dependencies: net_rim_cldc,net_rim_crypto_1,net_rim_crypto_2
+MIDlet-Jar-Size: 0
+MIDlet-1: CertFix,,CertFix
+RIM-COD-Creation-Time: 1795964633
+MIDlet-Jar-URL: certfix.jar
+RIM-COD-URL: certfix.cod
+RIM-COD-SHA1: d7 5f af fe 45 3a 9f 4d 2b 63 8d a6 15 86 f8 f3 2b 08 04 36
+RIM-COD-Size: 6108
+MicroEdition-Configuration: CLDC-1.1
+MIDlet-Version: 1.0.0
+MIDlet-Name: certfix
+MIDlet-Description: Root CA certificate installer
+MIDlet-Vendor: CertFix
+MicroEdition-Profile: MIDP-2.0
+RIM-MIDlet-Flags-1: 0
