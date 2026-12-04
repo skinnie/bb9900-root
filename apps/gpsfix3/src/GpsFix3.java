@@ -3,9 +3,6 @@ import net.rim.device.api.ui.component.*;
 import net.rim.device.api.ui.container.*;
 import net.rim.device.api.system.*;
 import javax.microedition.location.*;
-import javax.microedition.lcdui.Graphics;
-import javax.microedition.lcdui.Canvas;
-import javax.microedition.lcdui.Font;
 import java.util.Vector;
 
 public class GpsFix3 extends UiApplication {
