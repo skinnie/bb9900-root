@@ -2741,7 +2741,72 @@ If this works, it proves modern HTTPS from an unsigned BB app — a first.
 gpsfix3.cod (9.7 KB) uses only standard JSR-179 classes, no BB-specific GPS APIs.
 Includes sky view (polar sat plot) and signal bars. Ready to replace the broken gpsfix.
 
-### DEPLOY QUEUE (waiting for USB re-enumeration)
-- `bjavaloader erase gpsfix` (if still present)
-- `bjavaloader load apps/gpsfix3/out/gpsfix3.cod`
-- `bjavaloader load apps/tlstest/out/tlstest.cod`
+### TLS 1.3 — PROVEN ON DEVICE (2026-12-04)
+
+**tlstest.cod** (157 KB, 3 sub-cods) implements TLS 1.3 client:
+- Cipher suite: TLS_AES_128_GCM_SHA256 (0x1301)
+- Key exchange: X25519 ECDHE
+- Record cipher: AES-128-GCM AEAD
+- KDF: HKDF-SHA256
+- All crypto via Bouncy Castle J2ME 1.70
+
+**Proven on host**: example.com (892 bytes), NAS DSM port 5001 (13193 bytes)
+**Proven on real BB 9900**: user confirmed "1.3 ok" on device
+
+Key implementation details:
+- Middlebox CCS compatibility: skip type 20 records in readEncryptedRecord()
+- Alert handling: type 21 records throw with alert codes
+- Bounds checking in parseServerHello() for truncated responses
+- Multi-connection fallback: wifi;deviceside=true → deviceside=true → plain
+
+### NasBox WebDAV Browser — WORKING ON DEVICE (2026-12-04)
+
+**nasbox.cod** (168 KB, 3 sub-cods) — NAS file browser over WebDAV:
+- TLS 1.3 → 1.2 fallback for HTTPS connections
+- XML parser fix: closing tags with namespace prefixes now produce
+  `</D:response>` instead of broken `<D:/response>`
+- Settings persisted via RMS (host, port, TLS, user, pass)
+- Multi-part COD: must load all 3 parts (jl_load_cod.py only loads first!)
+- Loaded via raw JL protocol (jl_load_cod.py) since bjavaloader stuck at OS 0.0.0.0
+
+**Verified on device**: Connected to NAS via proxy (X230 192.168.1.73:5005 →
+Tailscale 100.93.128.18:5005), browsed /Bookmarks, saw bookmarks.xbel (30KB).
+
+### NAS Connectivity Map (2026-12-04)
+
+| Port | Service | Protocol | Status |
+|------|---------|----------|--------|
+| 5005 | WebDAV  | HTTP (Apache) | WORKING via proxy |
+| 5006 | WebDAV  | HTTPS | CLOSED |
+| 5001 | DSM     | HTTPS (TLS 1.3) | WORKING (not WebDAV) |
+| 443  | DSM     | HTTPS | TLS alert 2,80 (no TLS 1.3) |
+| 80   | Web Station | HTTP | exists (nginx) |
+
+BB can't reach Tailscale IPs (no Tailscale client). Proxy on X230 (192.168.1.73)
+relays traffic to NAS via Tailscale. For remote access: Tailscale Funnel planned.
+
+### Tailscale Funnel Setup (2026-12-04)
+
+NAS node: ds220-xvc.tail585540.ts.net (Tailscale 1.58.2)
+- Funnel not yet enabled on the tailnet (requires admin approval URL)
+- Plan: expose WebDAV on port 8443 (BB port 443 blocked for unsigned apps)
+- Existing serve config: / → localhost:80 (tailnet only)
+- SSH access: admin@100.93.128.18 (key auth), tailscale at
+  /var/packages/Tailscale/target/bin/tailscale
+
+### USB/bjavaloader Issue (2026-12-04)
+
+bjavaloader reports OS Version 0.0.0.0 and "Controller: requested mode not supported"
+whenever the BB is plugged in. Device shows VM 7.1.4.74 and responds to deviceinfo
+but won't accept erase/load/dir commands. Mass storage auto-mounts as /media/skinnie/BLACKBERRY1.
+Workaround: use jl_load_cod.py which speaks raw JL protocol over USB vendor interface.
+**Must load ALL sub-cods** for multi-part modules (nasbox has 3: nasbox.cod, nasbox-1.cod, nasbox-2.cod).
+
+### Next: Local HTTPS Proxy App (bbproxy)
+
+Build a BB app that acts as an HTTP proxy on 127.0.0.1:8080:
+- BB browser proxy → localhost:8080
+- User types http:// URLs; proxy connects to target using MiniTls13
+- Fetches content over TLS 1.3, returns to browser as plain HTTP
+- Makes native BB browser + media player work with modern HTTPS sites
+- Primary use case: NAS music/podcasts via Tailscale Funnel
