@@ -9,6 +9,7 @@ import org.bouncycastle.crypto.macs.HMac;
 import org.bouncycastle.crypto.engines.RSAEngine;
 import org.bouncycastle.crypto.encodings.PKCS1Encoding;
 import org.bouncycastle.crypto.params.RSAKeyParameters;
+import org.bouncycastle.crypto.params.ParametersWithRandom;
 import org.bouncycastle.crypto.prng.DigestRandomGenerator;
 import org.bouncycastle.asn1.*;
 import java.math.BigInteger;
@@ -40,9 +41,12 @@ class MiniTls {
     // for handshake hash
     private SHA256Digest handshakeDigest = new SHA256Digest();
 
-    MiniTls(InputStream in, OutputStream out) {
+    private String hostname;
+
+    MiniTls(InputStream in, OutputStream out, String hostname) {
         this.in = in;
         this.out = out;
+        this.hostname = hostname;
         rng = new DigestRandomGenerator(new SHA256Digest());
         rng.addSeedMaterial(System.currentTimeMillis());
         rng.addSeedMaterial(Runtime.getRuntime().freeMemory());
@@ -97,7 +101,10 @@ class MiniTls {
 
         // 3. ClientKeyExchange — RSA-encrypt pre-master secret
         PKCS1Encoding rsa = new PKCS1Encoding(new RSAEngine());
-        rsa.init(true, serverPubKey);
+        java.security.SecureRandom sr = new java.security.SecureRandom();
+        sr.setSeed(System.currentTimeMillis());
+        sr.setSeed(Runtime.getRuntime().freeMemory());
+        rsa.init(true, new ParametersWithRandom(serverPubKey, sr));
         byte[] encrypted = rsa.processBlock(preMasterSecret, 0, preMasterSecret.length);
         byte[] cke = new byte[2 + encrypted.length];
         cke[0] = (byte)(encrypted.length >> 8);
@@ -327,11 +334,12 @@ class MiniTls {
         b.write(1); // 1 method
         b.write(0); // null compression
 
-        // extensions: SNI for example.com
-        byte[] sni = buildSNI("example.com");
-        b.write((sni.length >> 8) & 0xFF);
-        b.write(sni.length & 0xFF);
-        b.write(sni, 0, sni.length);
+        if (hostname != null && hostname.length() > 0) {
+            byte[] sni = buildSNI(hostname);
+            b.write((sni.length >> 8) & 0xFF);
+            b.write(sni.length & 0xFF);
+            b.write(sni, 0, sni.length);
+        }
 
         return b.toByteArray();
     }

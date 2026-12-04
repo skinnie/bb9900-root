@@ -15,9 +15,41 @@ echo "Compiling (with Bouncy Castle crypto)..."
     -bootclasspath "$API" \
     -sourcepath "$BC/src:$BC/java-stubs" \
     -d "$HERE/build" \
-    "$HERE/src/TlsTest.java" "$HERE/src/MiniTls.java" 2>&1
+    "$HERE/src/TlsTest.java" "$HERE/src/MiniTls.java" "$HERE/src/MiniTls13.java" 2>&1
 
-echo "ProGuard..."
+echo "Relocating java.* stubs to stub.* (same-length binary rename)..."
+# BC J2ME stubs define classes in java.* which BB linker rejects for unsigned modules.
+# "java" and "stub" are both 4 chars, so binary replacement preserves class file structure.
+STUBS=()
+while IFS= read -r -d '' f; do
+    # e.g. build/java/math/BigInteger.class -> java/math/BigInteger
+    rel="${f#$HERE/build/}"
+    name="${rel%.class}"
+    STUBS+=("$name")
+done < <(find "$HERE/build/java" -name '*.class' -print0 2>/dev/null)
+
+if [ ${#STUBS[@]} -gt 0 ]; then
+    echo "  ${#STUBS[@]} stub class(es) to relocate"
+    # Move files: java/ -> stub/
+    for name in "${STUBS[@]}"; do
+        dst="$HERE/build/stub/${name#java/}.class"
+        mkdir -p "$(dirname "$dst")"
+        mv "$HERE/build/$name.class" "$dst"
+    done
+    rmdir -p "$HERE/build/java" 2>/dev/null || true
+
+    # Binary replace in ALL .class files: each stub's old name -> new name
+    while IFS= read -r -d '' cf; do
+        for name in "${STUBS[@]}"; do
+            newname="stub/${name#java/}"
+            # sed on binary: replace exact byte sequence (same length)
+            LC_ALL=C sed -i "s|$name|$newname|g" "$cf"
+        done
+    done < <(find "$HERE/build" -name '*.class' -print0)
+    echo "  Relocated and patched"
+fi
+
+echo "ProGuard (shrink)..."
 "$JDK/java" -jar "$PG" \
     -injars "$HERE/build" \
     -outjars "$HERE/out/tlstest.jar" \
@@ -26,16 +58,13 @@ echo "ProGuard..."
     -keep 'public class TlsTest { public static void main(java.lang.String[]); }' \
     -dontwarn >/dev/null
 
-# BC J2ME stubs for java.math/java.util/java.security are NEEDED:
-# CLDC 1.1 doesn't have BigInteger, HashMap, SecureRandom.
-# Only reject java.lang/java.io classes that the platform provides.
-if unzip -l out/tlstest.jar | grep -qE ' java/(lang|io)/'; then
-    echo "Platform java.* classes in jar — these conflict:" >&2
-    unzip -l out/tlstest.jar | grep -E ' java/(lang|io)/' >&2
-    # FilterInputStream is NOT in CLDC 1.1, so allow it
-    conflict=$(unzip -l out/tlstest.jar | grep -E ' java/(lang|io)/' | grep -v FilterInputStream || true)
-    if [ -n "$conflict" ]; then exit 1; fi
+# Verify no java.*/javax.* class definitions remain
+if unzip -l out/tlstest.jar | grep -qE ' (java|javax)/'; then
+    echo "FATAL: java.*/javax.* classes still in jar — BB linker will reject:" >&2
+    unzip -l out/tlstest.jar | grep -E ' (java|javax)/' >&2
+    exit 1
 fi
+echo "OK: no java.*/javax.* class definitions in jar"
 
 STUB="$HERE/out/.stub"; mkdir -p "$STUB"
 cat > "$STUB/preverify" <<'EOS'

@@ -2690,3 +2690,58 @@ INCORRECT. The IT Policy AllowUnsigned=true setting is sufficient.
 3. JavaLoader: load unsigned CODs freely
 4. Root CA certificates: installed via database writes
 5. All 5 original goals now achievable without signing bypass
+
+### NETWORKING FROM UNSIGNED APPS — CONFIRMED (2026-12-04)
+
+**nettest.cod** proved that unsigned apps CAN use the network on this IT-policy-modified
+9900, including port 443:
+
+1. Raw socket `socket://example.com:443` → OPEN-OK, sent HTTP GET, READ=64 bytes
+   back ("HTTP/1.1 400 Bad Request"). **Port 443 is OPEN.**
+2. Native HTTPS `https://example.com/` → TLSIOException. This is the old TLS 1.0
+   stack vs modern TLS 1.2+ servers. NOT a permission block.
+3. Plain HTTP `http://example.com/` → OPEN-OK, IO-OK, code=200.
+
+**Secure API map (updated):**
+- FATAL (VerifyError): ApplicationManager, RuntimeStore, CodeModuleManager,
+  PersistentObject/PersistentStore, FileConnection (direct static ref)
+- SAFE: GPS (JSR-179), networking (sockets, HTTP), EventLogger, DeviceInfo,
+  Clipboard, UI classes, Class.forName()
+
+**certfix VerifyError cause**: uses ApplicationManager (line 36) + FileConnection casts.
+**gpsfix VerifyError cause**: uses BB-specific GPS classes (GPSSettings, BlackBerryCriteria,
+BlackBerryLocationProvider) which may be in the restricted set. The standard JSR-179
+classes (Criteria, LocationProvider) work fine unsigned (bbnav proved it).
+
+### TLS 1.2 PROOF-OF-CONCEPT — BUILT (2026-12-04)
+
+**tlstest.cod** (127 KB, 2 sub-cods) implements a minimal TLS 1.2 client using Bouncy
+Castle J2ME 1.70 crypto primitives over a raw TCP socket:
+
+- Cipher suite: TLS_RSA_WITH_AES_128_CBC_SHA (0x002F)
+- Verified example.com accepts this suite with TLS 1.2 (openssl s_client)
+- Key exchange: RSA (PKCS1v1.5 encrypt pre-master secret with server's RSA pub key)
+- Record cipher: AES-128-CBC with HMAC-SHA1
+- PRF: SHA-256 based (RFC 5246)
+- SNI extension included (required by most servers)
+- Certificate chain parsing: ASN.1 DER → extract RSA public key
+- BC java.* stubs (BigInteger, HashMap, SecureRandom) included since CLDC 1.1 lacks them
+
+**Not yet tested on device** — USB went into bad state after erase attempt.
+When loaded and run, it should:
+1. Open raw socket to example.com:443
+2. Complete full TLS 1.2 handshake
+3. Send encrypted "GET / HTTP/1.0"
+4. Decrypt and display the response
+
+If this works, it proves modern HTTPS from an unsigned BB app — a first.
+
+### gpsfix3 — REBUILT WITHOUT BB-SPECIFIC GPS (2026-12-04)
+
+gpsfix3.cod (9.7 KB) uses only standard JSR-179 classes, no BB-specific GPS APIs.
+Includes sky view (polar sat plot) and signal bars. Ready to replace the broken gpsfix.
+
+### DEPLOY QUEUE (waiting for USB re-enumeration)
+- `bjavaloader erase gpsfix` (if still present)
+- `bjavaloader load apps/gpsfix3/out/gpsfix3.cod`
+- `bjavaloader load apps/tlstest/out/tlstest.cod`
