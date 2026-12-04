@@ -2375,3 +2375,318 @@ TLS stack consults (DeviceKeyStore via CertFix is the sanctioned path).
 Real modern-root injection (with correct metadata) is blocked by device-side content
 validation that silently drops properly-formed records. The on-device import path
 (CertFix/DeviceKeyStore) remains the reliable route for TLS revival.
+
+## Session 2026-12-02 — NVS write: all USB paths exhausted
+
+### bbdevmgr_auth.py live test
+Ran with `python3 -u` (not `-Iu` — isolated mode hides pycryptodome).
+Result: Barry handshake OK, Desktop ch=8, Bypass ch=9, OPEN_SOCKET OK.
+INFO_REQUEST (cmd=1) on socket 9 → RESET_REPLY (cmd=0) = not understood.
+CHANNEL_OPEN_REQUEST (cmd=3, ch=0xFF) → RESET_REPLY.
+**BbDevMgr ChannelPacket format is NOT what the Bypass socket speaks.**
+
+### Bypass muxer sub-channel: open ACK but dead data path
+`nvs_bypass_muxer.py`: muxer INFO works (`40 00 05 00 "muxer" 08 01 "GME Data"`).
+One OPEN format got a response:
+  TX: `40 01 00 08 00 "GME Data"` (muxer OPEN, name len=8)
+  RX: `40 01 01 04 00 00 00 0a 49 00 00 00 00 49 00 00 00 08` (18B ACK)
+  Decoded: sub-channel ID = 1, remaining bytes = params (MTU/window?)
+
+`nvs_gme_auth.py` / `nvs_gme_auth2.py`: After OPEN ACK, tried ALL framing formats:
+- Muxer DATA wrapping: `40 02 <ch> <data>`, `40 02 <ch> <len> <data>`, sub=0x03-0x0A
+- 1-byte/2-byte sub-channel ID prefix
+- Direct BbDevMgr ChannelPacket (bare INFO_REQ, bare CHAN_OPEN)
+- Full ChannelPacket header (8-byte)
+- Raw 0x92/0x93 on bypass socket
+- 10 second async wait for device-initiated challenge
+**ALL produced zero responses.** The sub-channel opens but is a black hole.
+
+Additional probes:
+- EP1/EP3/EP4/EP5: timeout or invalid endpoint
+- USB vendor control transfers (0xC0/0xC1, various bRequest): all STALL
+- Opening socket 10 (from the 0x0A in OPEN response): timeout
+
+### 0x92 NvStoreDump on JL channel — gated, not blocked
+`nvs_jl_0x92.py`: 0x92 IS dispatched (not silently dropped at opcode level).
+- sub=0x00: `6f 00 00 00` (JL error 0x6F)
+- sub=0x01 READ prop=0x01: timeout
+- sub=0x01 READ prop=0x32: `6f 00 00 00` (error)
+- sub=0x02 WRITE prop=0x32=0x00: **timeout (silently dropped)**
+- Odd sub-cmds (0x03,0x05,...,0x0F): error 0x6F
+- Even sub-cmds (0x04,0x06,...,0x10): timeout (dropped)
+- Alternate payload formats: mix of error/timeout
+- Session corrupted after 0x92 attempts (0x79 returned error 0x6F instead of NVS data)
+
+Pattern: gatekeeper blocks the handler per-sub-command. Write operations (even sub-cmds)
+are silently dropped; diagnostic/read operations (odd) return error. This confirms the
+RE analysis: struct[0x70] and struct[0x78] are non-zero and cannot be cleared.
+
+### DEFINITIVE: ALL Linux USB write paths exhausted (2026-12-02)
+
+| Path | Status | Detail |
+|------|--------|--------|
+| 0x93 JAVADIAG_DUMP sub-cmds | DEAD | 256 probed; only 0x00(read) and 0x68(flash read) |
+| 0x92 NvStoreDump on JL | DEAD | Gated: write sub-cmds silently dropped |
+| BbDevMgr auth on Bypass | DEAD | ChannelPacket not understood by Bypass socket |
+| Bypass muxer GME Data | DEAD | Opens but all data formats ignored |
+| BbDevMgr via EP1 (\MAIN) | DEAD | EP1 non-functional from Linux |
+| All 256 JL opcodes | DEAD | No NVS write in any opcode |
+| All 256 JVM Debug opcodes | DEAD | Java-level only, no NVS |
+| JDWP | DEAD | Read-only, no method invocation |
+| NVRAM protocol (cfp.exe) | DEAD | Requires RTAS RSA-1024 key (RIM internal) |
+
+### Remaining paths (ALL require user action or Windows)
+
+1. **Volume backdoor** (PHYSICAL keyboard, highest priority):
+   D,U,D,U,D (or U,D,U,D,U) → type **H** (ungated event code 8)
+   Then **BORKV** / **UIBDU** for debug screens
+   Check event log via `bjavaloader eventlog`
+
+2. **Windows BbDevMgr** (next P5Q Windows boot):
+   - `win_nvs_write.py` REWRITTEN 2026-12-02: three strategies:
+     A. BbDevMgr COM interface (`BBDEVMGRLib` via `win32com.client`) — needs BB Desktop Software
+     A2. CFP COM interface (`BBCFPCOMLib`) — direct NVS/NVRAM protocol
+     B. USBPcap capture of BbDevMgr/Desktop Manager traffic
+     C. Raw USB enumeration (pyusb) for PID 0x8001 descriptor info
+   - Requires: `pip install pywin32` (for COM), `pip install pyusb` (optional)
+   - Auth is RSA key exchange (NOT RC4 as previously assumed): each session generates
+     fresh keypair, exports public key blob, device sends challenge
+   - Known channel names: RIMDeviceConfig, DesktopMgr, RIMDeviceFileAccess,
+     BlackBerry_Backup, BBPIN, RIM_JavaLoader
+   - RTAS public key extraction: cfp.exe GET_PERSIST_DATA (highest priority on Windows)
+
+3. **nvshack v3** on device — open from app list to run Class.forName probes
+
+4. **RSA-1024 factoring** — extract RTAS public key first (from bootrom persistent data)
+
+### Session corruption after 0x92 probing (2026-12-02)
+Sending 0x92 sub-commands corrupts the JL session state: subsequent 0x79, 0x93, 0x73,
+0x78, 0x82 return error `00 04 00 00` instead of data. This persists through USB reset.
+**Recovery: USB reset + Desktop-first trick** (select "RIM Desktop" before "RIM_JavaLoader").
+Without Desktop-first, only 0x87 works; with it, all commands recover.
+
+### Flash geometry and bootrom analysis (0x87, 0x78, 0x82, 0x93)
+
+**0x87 flash geometry** (16B): `00C01200 80020940 1800E001 00000000`
+- 0x00C01200 = 12,587,520 (12 MB flash? or offset?)
+
+**0x78 bootrom info** (460B): key addresses found:
+- [8]  0x40000000 = flash base
+- [12] 0x431289EC = firmware region
+- [132] 0x49ACF000 = RAM region?
+- [136] 0x4018927C = flash code pointer
+- [208] 0x40680328 = another flash region
+- [236] 0x479FFFFC = **NVS flash base** (confirmed)
+No RSA key material in bootrom info. RTAS public key needs GET_PERSIST_DATA (cfp.exe/Windows).
+
+**0x82 signing keys** (102B): 51 unique key IDs, all in 0x1Cxx range:
+  0x1C29-0x1C3E, 0x1C40-0x1C5x. These are signing authority IDs, not key material.
+
+**0x93 sub-protocol** (confirmed from clean session):
+- sub-cmd 0x00: returns signing key table (102B, same as 0x82), NOT NVS data
+- sub-cmd 0x68: flash page read, 2040B/page; only page 0 exists, all empty (0x00/0xFF)
+- All other 254 sub-cmds: ERR(0x00040000) — exhaustive scan from earlier session
+
+**Flash page scan**: 256 pages probed via 0x68. Only page 0 responds (empty).
+NVS is NOT accessible through flash page reads. The 0x479FFFFC address in 0x78 is
+the NVS region in the device's address space, but 0x68 reads a different flash area.
+
+**Saved dumps**: `bootrom_0x78.bin` (460B), `signing_keys_0x82.bin` (102B), `flash_93_00.bin` (102B)
+
+## BREAKTHROUGH: Desktop Channel Muxer (2026-12-04)
+
+### desktopmanager.pcap analysis — FULL protocol decoded
+
+**Key discovery**: The DESKTOP channel (not Bypass!) has a rich muxer with real sub-channels.
+The Bypass channel only returns the crippled `0003` muxer with "GME Data".
+
+**EP5 traffic** (8674 packets): USB Mass Storage (SCSI CBW/CSW) for the BB SD card — NOT BbDevMgr.
+
+### Muxer protocol (decoded from pcap)
+
+Framing on the data socket:
+```
+0x40 [sub_ch] [data...]   = single-packet message
+0x60 [sub_ch] [data...]   = continuation packet (multi-packet response)
+0x41 [sub_ch] 00           = ACK (must send after each data exchange)
+```
+
+INFO exchange:
+```
+>> 40 00 00 01 00 00         = INFO_REQUEST
+<< 40 00 00 02 02 04         = INFO_REPLY (rich mode, 4 sub-channels)
+>> 41 00 00                   = ACK (triggers sub-channel listing)
+<< 40 00 [entries...]         = sub-channel list
+>> 41 00 00                   = ACK
+<< 41 00 00                   = ACK reply
+```
+
+Sub-channel list entry format: `[name_len u8][sub_ch_id u8][name_string]`
+
+**Desktop channel sub-channels:**
+- 0: muxer control
+- 1: "Database Access" — full database read/write protocol
+- 2: "Service Book" — OTA service book management
+- 3: "Device Options" — device settings (LIKELY NVS ACCESS)
+
+**Bypass channel sub-channels (crippled):**
+- 0: muxer control
+- 1: "GME Data" — never responds to data
+
+### Why Bypass is crippled
+
+The Bypass muxer INFO_REPLY is `0003` (not `0204`), listing only "muxer" + "GME Data".
+In ONE rare case after a firmware flash + reboot, Bypass briefly returned `0204` with the
+rich sub-channels, but this was a transient timing window — not reproducible.
+
+The Desktop channel ALWAYS returns the rich muxer from the very first packet.
+
+### Database Access protocol (sub-channel 1)
+
+Commands from pcap:
+```
+cmd 0x56 → reply [02 00]       version handshake
+cmd 0x57 → reply [05 00]       capability exchange
+cmd 0x4a → big response        database table listing (all BB databases)
+cmd 0x49 [7B] → [7B]           config parameter exchange
+cmd 0x53 [2B db_id] → multi    database record dump for given db_id
+cmd 0x50 [4B] → cmd 0x4f       device info record query
+```
+
+Database listing includes: Address Book, Certificate Summary Data, Clock Options,
+Input Learning Data, Phone Call Logs, Phone History, Phone Options, Suretype options,
+TLS Options, Tasks, and many more (120+ databases).
+
+Device info (cmd 0x50/0x4f) contains: PIN, IMEI, platform version 5.1.0.705,
+OS version 7.1.0.1098, carrier "P TMN", radio bands, model "9900".
+
+### Tool: desktop_muxer.py
+
+Complete implementation ready to test. Opens Desktop channel, does muxer handshake,
+lists sub-channels, then probes Database Access (sub=1) and Device Options (sub=3).
+
+**Device Options** (sub=3) was NEVER used by BB Desktop Manager in the capture —
+it's completely unexplored territory. This sub-channel likely handles device configuration
+including security flags and NVS properties.
+
+### Database write protocol (from pcap)
+
+The Desktop Manager writes records to databases via two commands:
+
+**0x43 = CLEAR_DATABASE** — `[db_index_le16]`
+Clears all records from a database before rewriting. Observed for dbs: 1,3,7,16,35,69,128-132.
+
+**0x41 = SET_RECORD** — `[db_index_le16][flags+record_id][unique_id_4B][type_2B][record_data]`
+Writes a single record. 1251 occurrences in the pcap, mostly to db 1 (Address Book).
+No authentication or permission check visible in the protocol — the DM writes directly
+after the muxer handshake.
+
+### Security-relevant database indices
+
+Decoded from the 0x4a database list (entries include name + db_index after the name):
+
+| Index | Name                        | Purpose (suspected)                   |
+|-------|-----------------------------|---------------------------------------|
+|    39 | Device Options              | NVS-like device config flags          |
+|    89 | Policy                      | IT Policy / security policy rules     |
+|     8 | Application Permissions     | Per-app permission settings           |
+|    48 | Firewall Options            | Network firewall rules                |
+|    54 | Handheld Configuration      | Device hardware/software config       |
+|    55 | Handheld Key Store          | Cryptographic keys (TLS certs etc)    |
+|   125 | Trusted Key Store           | Trusted signing/root certificates     |
+|    32 | Code Module Group Properties| COD module permissions/grouping       |
+
+The Desktop Manager NEVER read these security databases in the pcap — it only read
+content databases (Calendar=24, Memos=73, Tasks=119, HTML Email Options=52).
+The 0x53 command is generic though: it takes any db_index and dumps all records.
+
+**Attack plan:** Read "Device Options" (db 39) and "Policy" (db 89) via 0x53. If they
+contain security flags (code signing enable, JVM secure flag, etc.), write modified
+records back via 0x41. The protocol has NO per-database access control visible in the pcap.
+
+### DATABASE WRITE ACCESS — BREAKTHROUGH (2026-12-04)
+
+**WRITES WORK** after entering backup/restore mode with two commands:
+1. `0x4B 00 00` — init backup mode (sent before VER/CAP/DBLIST)
+2. `0x47 02 00 00 01` — set backup/restore mode (device echoes; sent after DBLIST)
+
+Without these, writes return muxer ACK byte 0x02 (rejected).
+With these, writes return ACK byte 0x00 (success) and data persists.
+
+**ACK bytes decoded:**
+- 0x00 = success
+- 0x01 = not ready (seen when no CONFIG sent)
+- 0x02 = rejected (write without backup mode)
+
+**Write-enabled Desktop session sequence:**
+1. Full Barry handshake (ECHO, 15 FETCH_ATTR, RESET_MODE2, SELECT "RIM Desktop", OPEN)
+2. Muxer INFO exchange (sub-channel list)
+3. `0x4B 00 00` — init backup (ACK only, no data reply)
+4. VER, CAP, DBLIST (normal)
+5. `0x47 02 00 00 01` — backup mode (device echoes `47 02 00 00 01`)
+6. CONFIG `49 04 00 04 02 00 00 00` → `49 04 00 04 06 00 00 00`
+7. CLEAR + SET_RECORD — now accepted!
+
+**CLEAR auto-heal:** db 39 (Device Options) regenerates defaults after CLEAR + reboot/reconnect.
+Handle changes (was 0x01, became 0x21 after auto-heal).
+
+**Security database contents (R/W confirmed):**
+- db 89 (Policy): 9 records. Record 1 = "AllowUnsigned" = 0x00000001 (true).
+  Record 7 = full policy text: AllowThirdPartyApps, Disallow Download=false, all perms=true.
+- db 32 (Code Module Group Props): 5 records, system module settings only
+- db 8 (Application Permissions): EMPTY (0 records)
+- db 55 (Handheld Key Store): 1 record (776B), module permission data for installed apps
+- db 125 (Trusted Key Store): 1625B, TLS root CAs
+
+### DFTP FILE TRANSFER PROTOCOL — FULL FILESYSTEM ACCESS (2026-12-04)
+
+Channel `RIM_DFTP` provides HTTP-like text protocol for filesystem access.
+
+**Three filesystem roots:**
+- `system/` — 100 MB OS partition (`supportms=0`, no USB mass storage)
+- `store/`  — 6.5 GB internal storage (`supportms=1`)
+- `SDCard/` — 8 GB SD card (`supportms=1`)
+
+**DFTP commands confirmed working:**
+- `LIST /path/ DFTP/1.3` — directory listing (XML response)
+- `GET /path/file DFTP/1.3` — download file
+- `PUT /path/file DFTP/1.3\r\ncontent-length: N\r\n\r\n<data>` — upload file
+- `DELETE /path/file DFTP/1.3` — delete file
+- `MKDIR /path/dir/ DFTP/1.3` — create directory
+- `GETENCMODE DFTP/1.3` — encryption mode (NO on this device)
+- `USBMSON /store DFTP/1.3` — enable USB mass storage
+
+**CRITICAL: WRITE ACCESS TO /system/ CONFIRMED.**
+PUT and DELETE both return 200 on `/system/`. Full R/W to the OS partition.
+
+**System partition contents:**
+- `/system/appdata/rim/media/`, `/system/appdata/rim/feeds/`
+- `/system/toolkit/` — tutorial videos (R attribute)
+- `/system/samples/` — contacts, ringtones, pictures, music, videos
+- `/system/accessibility/` — notification sounds
+- `/system/CreationInfo.txt` — "7.1.0.1098"
+- `/system/info.mkf` — 201B binary (manifest/key file)
+
+COD modules are NOT in the DFTP filesystem — they're in a separate flash region
+managed by the JVM, accessible only via the JavaLoader protocol.
+
+### UNSIGNED COD LOADING — CONFIRMED WORKING (2026-12-04)
+
+**The signing gate is NOT active on this device.** AllowUnsigned=true in IT Policy
+IS effective. `bjavaloader load` accepts unsigned CODs with no error.
+
+**Evidence:**
+- `certfix.cod` — 0 signatures, installed on device (Nov 29 2026)
+- `gpsfix.cod` — 0 signatures, installed on device (Nov 29 2026)
+- `nvshack.cod` — 0 signatures, installed on device (Dec 4 2026)
+- `bbotp.cod` — 0 signatures, loaded successfully via `bjavaloader load` (Dec 4 2026)
+
+Previous conclusion that "COD signature verification blocks unsigned installs" was
+INCORRECT. The IT Policy AllowUnsigned=true setting is sufficient.
+
+**Full capability summary:**
+1. DFTP: filesystem R/W including /system/ partition
+2. Database: R/W to all 129 databases (backup mode required)
+3. JavaLoader: load unsigned CODs freely
+4. Root CA certificates: installed via database writes
+5. All 5 original goals now achievable without signing bypass

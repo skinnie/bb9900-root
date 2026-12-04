@@ -1,400 +1,387 @@
 #!/usr/bin/env python3
 """
-BB 9900 NVS Property 0x32 Write Tool — Windows
-================================================
+BB 9900 NVS Property 0x32 Write — Windows
+==========================================
 Sets NVS property 0x32 to 0 (signing bypass = root).
 
-Requires:
-  - Windows (BbDevMgr channel needs Windows USB driver)
-  - Python 3.8+
-  - pip install pyusb   (or: pip install libusb)
-  - Zadig: install WinUSB or libusb-win32 driver for "BlackBerry" (0FCA:8001)
-    Download from https://zadig.akeo.ie/
+TWO strategies, run in order:
 
-Protocol flow:
-  1. Open USB device (EP2 out 0x02, EP2 in 0x82 — or whichever EP responds)
-  2. Barry protocol: select "RIM Bypass" mode
-  3. BbDevMgr: INFO_REQUEST → INFO_REPLY
-  4. BbDevMgr: CHANNEL_OPEN (ch=0xFF, bare) → OPEN_ACK → AUTH_CHALLENGE
-  5. Auth: extract TLV type=2 nonce, RC4-encrypt challenge data, send AUTH_RESPONSE
-  6. JAVADIAG_DUMP (0x93): send on the channel → ACK, then sub-commands for NVS write
+Strategy A: BbDevMgr COM interface
+  - Uses the installed BbDevMgr.exe COM server (from BB Desktop Software)
+  - Opens channels by name, auth is handled by the COM layer
+  - Tries: RIMDeviceConfig, DesktopMgr, then other known channel names
+  - On each channel: attempts 0x92 (NvStoreDump write) and 0x93+sub-cmds
 
-If this script can't talk to the device (EP issues), fall back to:
-  - USBPcap + Wireshark: capture BbDevMgr.exe session
-  - Or: use BbDevMgr.exe directly (BB Desktop Manager) and capture with Wireshark
+Strategy B: USBPcap + Wireshark (manual)
+  - Captures raw USB traffic while running BbDevMgr via COM
+  - Saves a .pcapng for analysis on Linux
+  - Instructions printed if COM approach doesn't yield NVS write
+
+Requirements:
+  pip install pywin32         # for win32com.client
+  pip install pyusb           # for Strategy B fallback
+  BB Desktop Software installed (for BbDevMgr.exe COM)
+
+If BB Desktop Software is NOT installed:
+  Run Strategy B manually — it guides you through USBPcap capture.
 """
 
-import struct
-import sys
-import time
-import os
+import struct, sys, time, os, subprocess
 
-try:
-    import usb.core
-    import usb.util
-    HAS_PYUSB = True
-except ImportError:
-    HAS_PYUSB = False
+# ---- COM Interface (Strategy A) ----
 
-try:
-    from Crypto.Cipher import ARC4
-    HAS_CRYPTO = True
-except ImportError:
+def strategy_a_com():
+    """Try BbDevMgr COM interface to open channels and write NVS."""
     try:
-        from cryptography.hazmat.primitives.ciphers import Cipher, algorithms
-        HAS_CRYPTO = True
-        ARC4 = None  # will use cryptography instead
+        import win32com.client
+        import pythoncom
     except ImportError:
-        HAS_CRYPTO = False
-
-
-VID = 0x0FCA
-PID = 0x8001
-TIMEOUT = 5000
-
-# BbDevMgr packet format: [reserved:1][reserved:1][total_len:2LE][cmd:1][ch_id:1][flags:1][seq:1][payload...]
-# Barry packet format: [socket:2LE][size:2LE][data...]
-
-def hexdump(data, prefix="  "):
-    for i in range(0, len(data), 16):
-        h = ' '.join('%02x' % b for b in data[i:i+16])
-        a = ''.join(chr(b) if 32 <= b < 127 else '.' for b in data[i:i+16])
-        print('%s%04x: %-48s %s' % (prefix, i, h, a))
-
-
-def rc4_encrypt(key, data):
-    if ARC4 is not None:
-        return ARC4.new(key).encrypt(data)
-    else:
-        from cryptography.hazmat.primitives.ciphers import Cipher, algorithms
-        cipher = Cipher(algorithms.ARC4(key), mode=None)
-        encryptor = cipher.encryptor()
-        return encryptor.update(data)
-
-
-def parse_tlv(data):
-    """Parse BbDevMgr TLV stream. Returns list of (type_id, value)."""
-    entries = []
-    pos = 0
-    while pos < len(data):
-        # Read varint for data_length
-        data_len, pos = read_varint(data, pos)
-        if pos >= len(data):
-            break
-        # Read varint for type_id
-        type_id, pos = read_varint(data, pos)
-        # Read value
-        if pos + data_len > len(data):
-            break
-        value = data[pos:pos + data_len]
-        pos += data_len
-        entries.append((type_id, value))
-    return entries
-
-
-def read_varint(data, pos):
-    result = 0
-    shift = 0
-    while pos < len(data):
-        b = data[pos]
-        pos += 1
-        result |= (b & 0x7F) << shift
-        if not (b & 0x80):
-            break
-        shift += 7
-    return result, pos
-
-
-class BB9900:
-    def __init__(self):
-        self.dev = None
-        self.ep_out = None
-        self.ep_in = None
-        self.seq = 0
-
-    def open(self):
-        if not HAS_PYUSB:
-            print("ERROR: pyusb not installed. Run: pip install pyusb")
-            print("Also install libusb: download from https://github.com/libusb/libusb/releases")
-            return False
-
-        self.dev = usb.core.find(idVendor=VID, idProduct=PID)
-        if self.dev is None:
-            print("ERROR: BB 9900 not found (0FCA:8001)")
-            print("Make sure the device is connected and Zadig WinUSB driver is installed")
-            return False
-
-        print("Device found: %04x:%04x" % (VID, PID))
-
-        # Try to claim the interface
-        try:
-            if self.dev.is_kernel_driver_active(0):
-                self.dev.detach_kernel_driver(0)
-        except (usb.core.USBError, NotImplementedError):
-            pass
-
-        try:
-            self.dev.set_configuration()
-        except usb.core.USBError:
-            pass  # might already be configured
-
-        try:
-            usb.util.claim_interface(self.dev, 0)
-        except usb.core.USBError as e:
-            print("WARNING: Could not claim interface: %s" % e)
-
-        # Try different endpoint pairs
-        for ep_pair in [(0x02, 0x82), (0x04, 0x84), (0x01, 0x81), (0x03, 0x83)]:
-            ep_out, ep_in = ep_pair
-            print("Trying EP pair 0x%02x/0x%02x..." % (ep_out, ep_in), end=" ")
-            try:
-                # Send a probe and see if we get a response
-                self.dev.write(ep_out, b'\x00' * 4, timeout=1000)
-                try:
-                    data = self.dev.read(ep_in, 4096, timeout=2000)
-                    print("RESPONDS (%d bytes)" % len(data))
-                    self.ep_out = ep_out
-                    self.ep_in = ep_in
-                    return True
-                except usb.core.USBTimeoutError:
-                    print("no response")
-            except usb.core.USBError as e:
-                print("error: %s" % e)
-
-        # If probing fails, default to EP2
-        print("No endpoint responded to probe. Defaulting to EP2 (0x02/0x82)")
-        self.ep_out = 0x02
-        self.ep_in = 0x82
-        return True
-
-    def write(self, data):
-        self.dev.write(self.ep_out, data, timeout=TIMEOUT)
-
-    def read(self, size=4096, timeout=TIMEOUT):
-        try:
-            return bytes(self.dev.read(self.ep_in, size, timeout=timeout))
-        except usb.core.USBTimeoutError:
-            return None
-
-    def barry_select_mode(self, mode_name="RIM Bypass"):
-        """Send Barry mode select packet."""
-        # Barry mode select: socket=0, cmd=SB_COMMAND_SELECT_MODE(0x01)
-        # Packet: [socket:2LE][size:2LE][cmd:1][unknown:1][socket:2LE][mode_name...]
-        name_bytes = mode_name.encode('ascii') + b'\x00' * (16 - len(mode_name))
-        pkt = struct.pack('<HHBBH', 0, 4 + 2 + 16, 0x01, 0xFF, 0)  # select mode
-        pkt += name_bytes[:16]
-        print("Select mode '%s'..." % mode_name)
-        self.write(pkt)
-        resp = self.read(timeout=5000)
-        if resp:
-            print("Mode select response (%d bytes):" % len(resp))
-            hexdump(resp)
-            return resp
-        print("No response to mode select")
-        return None
-
-    def bbdevmgr_pkt(self, cmd, ch_id=0xFF, flags=0, payload=b''):
-        """Build BbDevMgr packet."""
-        total_len = 8 + len(payload)
-        pkt = struct.pack('<BBHBBBB',
-                          0x00, 0x00,       # reserved
-                          total_len,         # total length LE
-                          cmd,               # command byte
-                          ch_id,             # channel ID
-                          flags,             # flags
-                          self.seq)          # sequence
-        self.seq = (self.seq + 1) & 0xFF
-        return pkt + payload
-
-    def bbdevmgr_send_recv(self, cmd, ch_id=0xFF, flags=0, payload=b'',
-                            label="", timeout=TIMEOUT):
-        pkt = self.bbdevmgr_pkt(cmd, ch_id, flags, payload)
-        print("\n--- %s ---" % label)
-        print("Send:"); hexdump(pkt)
-        self.write(pkt)
-        resp = self.read(timeout=timeout)
-        if resp:
-            print("Recv (%d bytes):" % len(resp)); hexdump(resp)
-        else:
-            print("No response (timeout)")
-        return resp
-
-    def do_auth(self, challenge_data):
-        """Process AUTH_CHALLENGE and send AUTH_RESPONSE."""
-        # Challenge format: [len1:2LE][len2:2LE][section1][section2]
-        if len(challenge_data) < 4:
-            print("Challenge too short")
-            return False
-
-        len1, len2 = struct.unpack_from('<HH', challenge_data, 0)
-        section1 = challenge_data[4:4 + len1]
-        section2 = challenge_data[4 + len1:4 + len1 + len2]
-
-        print("Challenge: len1=%d len2=%d" % (len1, len2))
-        print("Section 1:"); hexdump(section1)
-
-        # Parse TLV in section1 to find type=2 (RC4 nonce)
-        tlvs = parse_tlv(section1)
-        nonce = None
-        for type_id, value in tlvs:
-            print("TLV type=%d len=%d" % (type_id, len(value)))
-            if type_id == 2:
-                nonce = value
-                print("RC4 NONCE (type=2):"); hexdump(nonce)
-
-        if nonce is None:
-            print("ERROR: No TLV type=2 (RC4 nonce) in challenge")
-            return False
-
-        if not HAS_CRYPTO:
-            print("ERROR: No crypto library. Run: pip install pycryptodome")
-            print("       Or: pip install cryptography")
-            print("Nonce for manual use:"); hexdump(nonce)
-            return False
-
-        # RC4-encrypt the challenge data (sections 1+2 together)
-        all_data = section1 + section2
-        encrypted = rc4_encrypt(nonce, all_data)
-
-        # Build AUTH_RESPONSE payload: [total_len:2LE][len1:2LE][len2:2LE][encrypted]
-        resp_payload = struct.pack('<HHH', len1 + len2 + 4, len1, len2)
-        resp_payload += encrypted
-
-        # Send AUTH_RESPONSE (cmd=11)
-        result = self.bbdevmgr_send_recv(11, ch_id=0xFF, payload=resp_payload,
-                                          label="AUTH_RESPONSE")
-        if result and len(result) > 4:
-            cmd_byte = result[4] if len(result) > 4 else 0
-            if cmd_byte == 12:  # AUTH_SUCCESS
-                print("AUTH SUCCESS!")
-                return True
-            elif cmd_byte == 13:  # AUTH_FAILURE
-                print("AUTH FAILURE")
-                return False
-
+        print("ERROR: pywin32 not installed. Run: pip install pywin32")
         return False
 
-    def javadiag_dump(self):
-        """Send JAVADIAG_DUMP (0x93) and perform NVS read/write."""
-        # On the BbDevMgr channel, JAVADIAG_DUMP is sent as channel data
-        # First send 0x93 to initiate
-        # The device should respond with 0x64 ACK
+    pythoncom.CoInitialize()
 
-        print("\n=== JAVADIAG_DUMP ===")
+    # Try to instantiate BbDevMgr COM objects
+    # Known ProgIDs from the type library:
+    progids = [
+        'BBDEVMGRLib.BbDevMgr',
+        'BBDEVMGRLib.BBDevMgr',
+        'BBCFPCOMLib.BBCfpCom',
+        'BBCFPCOMLib.BbCfpCom',
+        'BbDevMgr.BbDevMgr',
+        'BBDevMgr.BBDevMgr',
+    ]
 
-        # Send 0x93 as channel data
-        resp = self.bbdevmgr_send_recv(0x93, ch_id=0xFF,
-                                        label="JAVADIAG_DUMP initiate")
-        if resp is None:
-            print("No response to JAVADIAG_DUMP")
-            return False
+    mgr = None
+    for pid in progids:
+        try:
+            mgr = win32com.client.Dispatch(pid)
+            print("  COM object created: %s" % pid)
+            break
+        except Exception as e:
+            pass
 
-        # Read NVS: sub-command 0x00
-        print("\n=== NVS READ (sub-cmd 0x00) ===")
-        resp = self.bbdevmgr_send_recv(0x00, ch_id=0xFF,
-                                        label="NVS READ request")
-        if resp:
-            print("NVS data received")
-            # Look for property 0x32 in the dump
-            self._parse_nvs_dump(resp)
+    if mgr is None:
+        print("  No BbDevMgr COM object found.")
+        print("  Is BB Desktop Software installed?")
+        # Try listing registered COM classes
+        try:
+            import winreg
+            for sub in ['BBDEVMGRLib', 'BBCFPCOMLib', 'BbDevMgr']:
+                try:
+                    key = winreg.OpenKey(winreg.HKEY_CLASSES_ROOT, sub)
+                    print("    Found registry key: %s" % sub)
+                    winreg.CloseKey(key)
+                except FileNotFoundError:
+                    pass
+            # Also check for the DLL/EXE
+            for path in [
+                r'C:\Program Files\Research In Motion\BlackBerry Desktop Software',
+                r'C:\Program Files (x86)\Research In Motion\BlackBerry Desktop Software',
+                r'C:\Program Files\Common Files\Research In Motion',
+                r'C:\Program Files (x86)\Common Files\Research In Motion',
+            ]:
+                if os.path.isdir(path):
+                    print("    Found: %s" % path)
+                    for f in os.listdir(path):
+                        if 'bbdevmgr' in f.lower() or 'cfp' in f.lower():
+                            print("      %s" % f)
+        except Exception:
+            pass
+        return False
 
-        return True
+    # Enumerate available methods
+    print("\n  COM methods available:")
+    try:
+        import win32com.client.gencache
+        ti = mgr._oleobj_.GetTypeInfo()
+        ta = ti.GetTypeAttr()
+        print("    %d methods:" % ta.cFuncs)
+        for i in range(ta.cFuncs):
+            fd = ti.GetFuncDesc(i)
+            names = ti.GetNames(fd.memid)
+            print("    [%d] %s (params=%d)" % (i, names[0] if names else '?', fd.cParams))
+    except Exception as e:
+        print("    (typeinfo error: %s)" % e)
+        # Try dir() instead
+        try:
+            attrs = [a for a in dir(mgr) if not a.startswith('_')]
+            print("    Attributes: %s" % ', '.join(attrs[:30]))
+        except:
+            pass
 
-    def javadiag_write_nvs(self, prop_id=0x32, value=0):
-        """Write NVS property via JAVADIAG_DUMP sub-command 0x68."""
-        print("\n=== NVS WRITE prop=0x%02x value=%d ===" % (prop_id, value))
+    # Try opening channels
+    channels_to_try = [
+        'RIMDeviceConfig',
+        'DesktopMgr',
+        'RIMDeviceFileAccess',
+        'BlackBerry_Backup',
+        'BBPIN',
+        'RIM_JavaLoader',
+    ]
 
-        # Sub-command 0x68: upload data to device
-        # Format: [sub_cmd:1][prop_id:1][value:4LE] (approximate — may need capture)
-        payload = struct.pack('<BBi', 0x68, prop_id, value)
-        resp = self.bbdevmgr_send_recv(0x68, ch_id=0xFF, payload=payload,
-                                        label="NVS WRITE 0x%02x = %d" % (prop_id, value))
+    for ch_name in channels_to_try:
+        print("\n  --- Trying channel: %s ---" % ch_name)
+        try:
+            # Try different open methods
+            for method in ['OpenChannelW', 'OpenChannelSafeW', 'OpenChannelRequestW']:
+                try:
+                    result = getattr(mgr, method)(ch_name)
+                    print("    %s('%s') = %s" % (method, ch_name, result))
+                    # If we got a channel, try sending NVS commands
+                    try_nvs_on_channel(mgr, ch_name)
+                    break
+                except AttributeError:
+                    pass
+                except Exception as e:
+                    print("    %s('%s'): %s" % (method, ch_name, e))
+        except Exception as e:
+            print("    Error: %s" % e)
 
-        # Completion signal
-        resp = self.bbdevmgr_send_recv(0x7A, ch_id=0xFF,
-                                        label="NVS WRITE complete (0x7A)")
+    pythoncom.CoUninitialize()
+    return True
 
-        return resp is not None
 
-    def _parse_nvs_dump(self, data):
-        """Try to find NVS properties in dumped data."""
-        print("Dump (%d bytes):" % len(data))
-        hexdump(data)
-        # Known BB 9900 bootrom NVS properties:
-        # 0x01, 0x02, 0x03, 0x04, 0x07, 0x0b, 0x3b, 0x41, 0x43, 0x49, 0x51
-        # Property 0x32 is ABSENT from the bootrom table (11 properties)
+def try_nvs_on_channel(mgr, ch_name):
+    """Once a channel is open, try to send NVS commands."""
+    print("    Channel '%s' opened — trying NVS operations" % ch_name)
 
+    # Try to find Send/Read/Write methods on the COM object
+    for method_name in dir(mgr):
+        if any(kw in method_name.lower() for kw in ['send', 'write', 'data', 'read', 'recv', 'channel']):
+            print("      Found method: %s" % method_name)
+
+    # Attempt raw data send if available
+    # 0x92 sub=0x02 prop=0x32 val=0x00
+    nvs_write_cmd = struct.pack('<BBI', 0x92, 0x02, 0x32) + b'\x00'
+    # 0x93 (JAVADIAG_DUMP)
+    jd_enter = b'\x93\x00\x00\x00'
+
+    for payload, label in [(jd_enter, '0x93 enter'), (nvs_write_cmd, '0x92 write')]:
+        for send_method in ['Send', 'SendData', 'Write', 'WriteData', 'SendPacket']:
+            try:
+                result = getattr(mgr, send_method)(payload)
+                print("      %s(%s) = %s" % (send_method, label, result))
+            except AttributeError:
+                pass
+            except Exception as e:
+                print("      %s(%s): %s" % (send_method, label, e))
+
+
+# ---- CFP COM Interface (direct NVS) ----
+
+def strategy_a2_cfp():
+    """Try BBCFPCOMLib — the Configuration Protocol COM interface.
+
+    cfp.exe uses this for NVS operations (NVRAM protocol):
+    GET_PERSIST_DATA, STORE_NVRAM_RECORD, GET_NVSIG_RTAS_CHALLENGE, etc.
+    """
+    try:
+        import win32com.client
+        import pythoncom
+    except ImportError:
+        return False
+
+    pythoncom.CoInitialize()
+
+    cfp_progids = [
+        'BBCFPCOMLib.BBCfpCom',
+        'BBCFPCOMLib.BbCfpCom',
+        'BBCFPCOMLib.BBCfp',
+        'BBCfpCom.BBCfpCom',
+    ]
+
+    cfp = None
+    for pid in cfp_progids:
+        try:
+            cfp = win32com.client.Dispatch(pid)
+            print("  CFP COM created: %s" % pid)
+            break
+        except:
+            pass
+
+    if cfp is None:
+        print("  No CFP COM object found")
+        pythoncom.CoUninitialize()
+        return False
+
+    # List CFP methods
+    print("  CFP methods:")
+    try:
+        attrs = [a for a in dir(cfp) if not a.startswith('_')]
+        for a in attrs:
+            print("    %s" % a)
+    except:
+        pass
+
+    # Try CFP operations
+    for method_name in [
+        'GetPersistData', 'GetDeviceInfo', 'ReadNVS', 'WriteNVS',
+        'StoreNvramRecord', 'GetNvsigRtasChallenge',
+        'Info', 'Open', 'Connect',
+    ]:
+        try:
+            result = getattr(cfp, method_name)()
+            print("    %s() = %s" % (method_name, repr(result)[:100]))
+        except AttributeError:
+            pass
+        except Exception as e:
+            print("    %s(): %s" % (method_name, e))
+
+    pythoncom.CoUninitialize()
+    return True
+
+
+# ---- Strategy B: USBPcap ----
+
+def strategy_b_usbpcap():
+    """Guide user through USBPcap capture of BbDevMgr traffic."""
+    print("""
+=== Strategy B: USBPcap Capture ===
+
+If BbDevMgr COM doesn't work directly, we can capture the wire format.
+
+1. Install USBPcap: https://desowin.org/usbpcap/
+   (Or use Wireshark which bundles USBPcap)
+
+2. Connect the BB 9900
+
+3. Find the USB root hub:
+   Open cmd as Administrator:
+     USBPcapCMD.exe
+   It lists root hubs. Find the one with "BlackBerry" under it.
+
+4. Start capture on that hub:
+     USBPcapCMD.exe -d "\\\\?\\USBPcap1" -o bb_capture.pcapng
+
+   Or in Wireshark: Capture > USBPcap > select the right hub
+
+5. While capturing, run BB Desktop Manager or BbDevMgr.exe directly:
+     - Open Desktop Manager, let it detect the device
+     - Or run this script's COM strategy (it'll attempt channel open)
+     - Or run cfp.exe if you have it
+
+6. Stop capture after a few seconds
+
+7. Copy bb_capture.pcapng to Linux for analysis
+
+The capture will reveal:
+  - Exact BbDevMgr packet framing (header before opcodes)
+  - AUTH_CHALLENGE content format
+  - Which channel name Desktop Manager uses
+  - Full NVS read/write wire format (if cfp.exe is used)
+""")
+
+    # Try to run USBPcap capture programmatically
+    usbpcap = None
+    for path in [
+        r'C:\Program Files\USBPcap\USBPcapCMD.exe',
+        r'C:\Program Files (x86)\USBPcap\USBPcapCMD.exe',
+    ]:
+        if os.path.isfile(path):
+            usbpcap = path
+            break
+
+    if usbpcap:
+        print("Found USBPcap at: %s" % usbpcap)
+        print("Listing USB root hubs...\n")
+        try:
+            result = subprocess.run([usbpcap], capture_output=True, text=True, timeout=10)
+            print(result.stdout)
+        except Exception as e:
+            print("  Error listing hubs: %s" % e)
+    else:
+        print("USBPcap not found. Install from https://desowin.org/usbpcap/")
+
+
+# ---- Strategy C: pyusb raw (corrected from Linux findings) ----
+
+def strategy_c_raw_usb():
+    """Raw USB approach — informed by all Linux findings.
+
+    This tries the BbDevMgr ChannelPacket format on the \MAIN pipe,
+    which on Windows maps to PID 0x8001 (RIM_JavaLoader is PID 0x8004).
+
+    Key insight: on Windows, PID 0x8001 is the BbDevMgr device path.
+    The \MAIN pipe via RimUsb.sys translates to bulk EP on PID 0x8001.
+    """
+    try:
+        import usb.core, usb.util
+    except ImportError:
+        print("  pyusb not installed. Run: pip install pyusb")
+        return False
+
+    # Try PID 0x8001 (BbDevMgr device) AND 0x8004 (charging/data)
+    for pid, label in [(0x8001, 'BbDevMgr'), (0x8004, 'Data')]:
+        dev = usb.core.find(idVendor=0x0FCA, idProduct=pid)
+        if dev is None:
+            print("  PID 0x%04x (%s): not found" % (pid, label))
+            continue
+
+        print("  PID 0x%04x (%s): found!" % (pid, label))
+        print("  Manufacturer: %s" % (dev.manufacturer or '?'))
+        print("  Product: %s" % (dev.product or '?'))
+
+        # List interfaces and endpoints
+        try:
+            cfg = dev.get_active_configuration()
+            for intf in cfg:
+                print("    Interface %d: class=0x%02x" % (intf.bInterfaceNumber, intf.bInterfaceClass))
+                for ep in intf:
+                    print("      EP 0x%02x: %s, maxPacket=%d" % (
+                        ep.bEndpointAddress,
+                        'IN' if ep.bEndpointAddress & 0x80 else 'OUT',
+                        ep.wMaxPacketSize))
+        except Exception as e:
+            print("    Config error: %s" % e)
+            print("    (May need Zadig: install WinUSB driver for this device)")
+
+    return True
+
+
+# ---- Main ----
 
 def main():
-    print("BB 9900 NVS Write Tool")
-    print("=" * 40)
+    print("BB 9900 NVS Property 0x32 Write Tool — Windows")
+    print("=" * 50)
     print("Target: Set NVS property 0x32 = 0 (signing bypass)")
     print()
 
-    bb = BB9900()
-    if not bb.open():
-        return 1
+    # Strategy A: COM
+    print("=== Strategy A: BbDevMgr COM Interface ===\n")
+    strategy_a_com()
 
-    # Strategy 1: Try Barry protocol to select RIM Bypass, then BbDevMgr
-    print("\n=== Strategy 1: Barry Bypass + BbDevMgr ===")
-    resp = bb.barry_select_mode("RIM Bypass")
+    # Strategy A2: CFP COM
+    print("\n=== Strategy A2: CFP COM Interface ===\n")
+    strategy_a2_cfp()
 
-    if resp:
-        # Try INFO_REQUEST
-        resp = bb.bbdevmgr_send_recv(1, ch_id=0, label="INFO_REQUEST")
-        if resp and len(resp) > 4 and resp[4] == 2:
-            print("INFO_REPLY received!")
+    # Strategy B: USBPcap instructions
+    print("\n=== Strategy B: USBPcap Capture ===")
+    strategy_b_usbpcap()
 
-            # CHANNEL_OPEN (bare, ch=0xFF)
-            resp = bb.bbdevmgr_send_recv(3, ch_id=0xFF, label="CHANNEL_OPEN bare")
-            if resp:
-                cmd = resp[4] if len(resp) > 4 else 0
-                if cmd == 4:
-                    print("OPEN_ACK received!")
-                elif cmd == 10:
-                    print("AUTH_CHALLENGE received!")
-                    # Auth challenge might come in OPEN_ACK or separately
-                    challenge_payload = resp[8:] if len(resp) > 8 else b''
-                    if bb.do_auth(challenge_payload):
-                        bb.javadiag_dump()
-                        bb.javadiag_write_nvs(0x32, 0)
+    # Strategy C: Raw USB (informed by Linux findings)
+    print("\n=== Strategy C: Raw USB (pyusb) ===\n")
+    strategy_c_raw_usb()
 
-                # Check for AUTH_CHALLENGE in next packet
-                auth = bb.read(timeout=3000)
-                if auth and len(auth) > 4 and auth[4] == 10:
-                    print("AUTH_CHALLENGE received (separate packet)")
-                    challenge_payload = auth[8:] if len(auth) > 8 else b''
-                    if bb.do_auth(challenge_payload):
-                        bb.javadiag_dump()
-                        bb.javadiag_write_nvs(0x32, 0)
+    print("""
+=== Summary ===
 
-    # Strategy 2: Try all EP pairs with raw BbDevMgr (no Barry)
-    print("\n=== Strategy 2: Raw BbDevMgr on all endpoints ===")
-    for ep_out, ep_in in [(0x04, 0x84), (0x01, 0x81), (0x03, 0x83)]:
-        try:
-            bb.ep_out = ep_out
-            bb.ep_in = ep_in
-            print("\nTrying EP 0x%02x/0x%02x..." % (ep_out, ep_in))
-            resp = bb.bbdevmgr_send_recv(1, ch_id=0, label="INFO_REQUEST on EP%d" % (ep_out))
-            if resp:
-                print("GOT RESPONSE on EP 0x%02x!" % ep_out)
-                break
-        except usb.core.USBError as e:
-            print("EP 0x%02x error: %s" % (ep_out, e))
+If none of the above worked automatically:
 
-    print("\n" + "=" * 40)
-    print("If no strategy worked, use BbDevMgr.exe on Windows:")
-    print("1. Install BlackBerry Desktop Manager (any version)")
-    print("2. Connect BB 9900")
-    print("3. Run USBPcap to capture the USB traffic")
-    print("4. In BbDevMgr.exe: Tools > Java Diagnostic Dump")
-    print("5. Save the capture (.pcap) and bring it to Linux for analysis")
-    print()
-    print("Volume backdoor (physical keyboard):")
-    print("  D, U, D, U, D + H  (down, up, down, up, down, then H)")
-    print("  This is ungated — no auth needed, zero risk.")
-    return 0
+1. BEST: Capture BbDevMgr traffic with USBPcap/Wireshark
+   Then copy the .pcapng to Linux for protocol analysis.
+   This gives us the exact wire format for all BbDevMgr operations.
+
+2. ALTERNATIVE: Try the Volume Backdoor (no USB needed):
+   D,U,D,U,D on volume keys → type 'H' → type 'BORKV' → type 'UIBDU'
+   This is a physical keyboard sequence, ungated by signing.
+
+3. MANUAL: If BB Desktop Software is installed, check:
+   C:\\Program Files (x86)\\Research In Motion\\BlackBerry Desktop Software\\
+   for BbDevMgr.exe, cfp.exe, or other tools.
+   Run them manually while USBPcap captures.
+""")
 
 
 if __name__ == '__main__':
-    sys.exit(main())
+    main()

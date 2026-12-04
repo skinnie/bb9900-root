@@ -250,6 +250,12 @@ class BarryConnection:
         if self.dev is None:
             print("  Device gone after attribute exchange")
             return False
+        for iface in range(2):
+            try:
+                if self.dev.is_kernel_driver_active(iface):
+                    self.dev.detach_kernel_driver(iface)
+            except Exception:
+                pass
         usb.util.claim_interface(self.dev, 0)
         print("  Barry handshake complete")
         return True
@@ -303,15 +309,20 @@ class BarryConnection:
         return bypass
 
     def send_channel_pkt(self, pkt):
-        """Send a ChannelPacket directly on socket 0.
+        """Send a ChannelPacket on the bypass socket (or socket 0 if no bypass).
 
-        The 8-byte ChannelPacket header IS the Barry socket-0 header:
-        [sock=0 u16][len u16][cmd][ch][flags][seq]. The old code added a
-        second [sock][size] frame, which made every command get RESET_REPLY.
+        After prepare_bypass(), BbDevMgr sub-protocol runs INSIDE the Bypass
+        socket. The ChannelPacket payload is wrapped in Barry socket framing.
         """
-        raw = pkt.to_bytes()
-        print(f"  TX: {raw.hex()[:80]}{'...' if len(raw) > 40 else ''}")
-        self.bulk_write(raw)
+        if hasattr(self, 'bypass_sock') and self.bypass_sock is not None:
+            inner = pkt.to_bytes()[4:]  # strip the [0,0,len,len] socket-0 header
+            frame = struct.pack('<HH', self.bypass_sock, 4 + len(inner)) + inner
+            print(f"  TX sock={self.bypass_sock}: {frame.hex()[:80]}{'...' if len(frame) > 40 else ''}")
+            self.bulk_write(frame)
+        else:
+            raw = pkt.to_bytes()
+            print(f"  TX: {raw.hex()[:80]}{'...' if len(raw) > 40 else ''}")
+            self.bulk_write(raw)
         self.seq += 1
 
     def send_barry(self, sock, payload):
@@ -329,9 +340,20 @@ class BarryConnection:
             print(f"  RX raw ({len(data)}B): {data.hex()[:80]}{'...' if len(data) > 40 else ''}")
             if len(data) < 8:
                 continue
-            if data[4] == 0x13:
+            # Auto-ACK sequence packets on socket 0
+            if data[0] == 0 and data[1] == 0 and len(data) >= 8 and data[4] == 0x13:
                 self.bulk_write(self.build_cp(0x13, data[5], pl=data[8:12] if len(data) >= 12 else b'\x00' * 4))
                 continue
+            # Parse data from bypass socket or socket 0
+            sock = data[0] | (data[1] << 8)
+            if hasattr(self, 'bypass_sock') and self.bypass_sock is not None and sock == self.bypass_sock:
+                # Data from bypass socket — parse inner as channel packet
+                inner = data[4:]
+                if len(inner) >= 4:
+                    pkt = ChannelPacket.from_bytes(b'\x00\x00' + struct.pack('<H', len(inner)+4) + inner)
+                    if pkt:
+                        print(f"  Parsed (bypass): {pkt}")
+                    return pkt
             pkt = ChannelPacket.from_bytes(data)
             if pkt:
                 print(f"  Parsed: {pkt}")
@@ -453,20 +475,33 @@ def run_auth(conn, channel_name=""):
 
     # BbDevMgr.exe sends CHANNEL_OPEN_REQUEST with NO payload and channel_id=0xFF
     # Previous attempts that sent a channel name as payload crashed the device
+    chan_id_to_try = 0xFF
+    if channel_name:
+        if channel_name.startswith('0x'):
+            chan_id_to_try = int(channel_name, 16)
+            channel_name = ''
+        elif channel_name.isdigit():
+            chan_id_to_try = int(channel_name)
+            channel_name = ''
+
     if channel_name:
         print(f"\n[2] Sending CHANNEL_OPEN_REQUEST with name '{channel_name}'...")
         name_bytes = channel_name.encode('ascii') + b'\x00'
-        open_req = ChannelPacket(cmd=3, channel_id=0xFF, seq=conn.seq, payload=name_bytes)
+        open_req = ChannelPacket(cmd=3, channel_id=chan_id_to_try, seq=conn.seq, payload=name_bytes)
     else:
-        print(f"\n[2] Sending CHANNEL_OPEN_REQUEST (no payload, ch=0xFF per BbDevMgr RE)...")
-        open_req = ChannelPacket(cmd=3, channel_id=0xFF, seq=conn.seq)
+        print(f"\n[2] Sending CHANNEL_OPEN_REQUEST (no payload, ch=0x{chan_id_to_try:02X})...")
+        open_req = ChannelPacket(cmd=3, channel_id=chan_id_to_try, seq=conn.seq)
     conn.send_channel_pkt(open_req)
 
     # Read responses — expect OPEN_ACK then AUTH_CHALLENGE
     auth_challenge = None
     assigned_channel = None
     for i in range(5):
-        resp = conn.recv_channel_pkt(timeout=3000)
+        try:
+            resp = conn.recv_channel_pkt(timeout=3000)
+        except Exception as e:
+            print(f"  Response {i}: USB error: {e}")
+            break
         if resp is None:
             print(f"  Response {i}: timeout")
             continue
@@ -477,6 +512,7 @@ def run_auth(conn, channel_name=""):
         if resp.cmd == 4:  # CHANNEL_OPEN_ACK
             assigned_channel = resp.channel_id
             print(f"  Channel assigned: {assigned_channel}")
+            time.sleep(0.1)  # brief pause before reading next
         elif resp.cmd == 10:  # AUTH_CHALLENGE
             auth_challenge = resp
             break
@@ -555,10 +591,112 @@ def main():
 
         bypass_ch = conn.prepare_bypass()
         if bypass_ch is None:
-            print("Desktop-first Bypass setup failed")
+            print("Desktop-first failed — trying Bypass directly...")
+            bypass = conn.select_mode('RIM Bypass')
+            if bypass is not None:
+                conn.open_channel(bypass)
+                bypass_ch = bypass
+            else:
+                print("Bypass also rejected")
+                conn.release()
+                return
+        conn.bypass_sock = bypass_ch
+        print(f"Barry init complete — Bypass ch={bypass_ch}")
+    elif mode == 'desktop':
+        conn = BarryConnection()
+        conn.claim()
+        print("Device found, starting Barry init...")
+
+        if not conn.barry_init():
+            print("Barry init failed")
             conn.release()
             return
-        print(f"Barry init complete — Desktop first, Bypass ch={bypass_ch}")
+
+        desktop_ch = conn.select_mode('RIM Desktop')
+        if desktop_ch is None:
+            print("Desktop mode rejected")
+            conn.release()
+            return
+        conn.open_channel(desktop_ch)
+        conn.bypass_sock = None
+        # Send BbDevMgr channel packets on the desktop socket
+        conn.desktop_sock = desktop_ch
+        print(f"Barry init complete — Desktop ch={desktop_ch}")
+
+        # Override send/recv to use desktop socket directly
+        orig_send = conn.send_channel_pkt
+        def desktop_send(pkt):
+            raw = pkt.to_bytes()
+            frame = struct.pack('<HH', desktop_ch, len(raw)) + raw
+            print(f"  TX desk={desktop_ch}: {frame.hex()[:80]}{'...' if len(frame) > 40 else ''}")
+            conn.bulk_write(frame)
+            conn.seq += 1
+        conn.send_channel_pkt = desktop_send
+
+        orig_recv = conn.recv_channel_pkt
+        def desktop_recv(timeout=BARRY_TIMEOUT):
+            while True:
+                data = conn.bulk_read(65536, timeout)
+                if data is None:
+                    return None
+                print(f"  RX ({len(data)}B): {data.hex()[:80]}{'...' if len(data) > 40 else ''}")
+                if len(data) < 4:
+                    continue
+                sock = data[0] | (data[1] << 8)
+                # Auto-ack sequence packets
+                if sock == 0 and len(data) >= 8 and data[4] == 0x13:
+                    conn.bulk_write(conn.build_cp(0x13, data[5], pl=data[8:12] if len(data) >= 12 else b'\x00'*4))
+                    continue
+                if sock == desktop_ch and len(data) > 4:
+                    inner = data[4:]
+                    if len(inner) >= 8:
+                        pkt = ChannelPacket.from_bytes(inner)
+                        if pkt:
+                            print(f"  Parsed desk: {pkt}")
+                            return pkt
+                    # If inner is too short for ChannelPacket, return raw
+                    print(f"  Desktop raw inner ({len(inner)}B): {inner.hex()}")
+                    return ChannelPacket(cmd=inner[0] if inner else 0, payload=inner[1:] if len(inner)>1 else b'')
+        conn.recv_channel_pkt = desktop_recv
+    elif mode == 'hybrid':
+        # Barry handshake (attributes + ExtProp + re-enum) then BbDevMgr ChannelPackets directly
+        conn = BarryConnection()
+        conn.claim()
+        print("Device found, starting Barry init...")
+
+        if not conn.barry_init():
+            print("Barry init failed")
+            conn.release()
+            return
+
+        # DON'T select any mode — send BbDevMgr ChannelPackets directly
+        conn.bypass_sock = None
+        print("Barry handshake done, sending BbDevMgr directly (no mode)")
+
+        def hybrid_send(pkt):
+            raw = pkt.to_bytes()
+            print(f"  TX: {raw.hex()[:80]}{'...' if len(raw) > 40 else ''}")
+            conn.bulk_write(raw)
+            conn.seq += 1
+        conn.send_channel_pkt = hybrid_send
+
+        def hybrid_recv(timeout=BARRY_TIMEOUT):
+            while True:
+                data = conn.bulk_read(65536, timeout)
+                if data is None:
+                    return None
+                print(f"  RX ({len(data)}B): {data.hex()[:80]}{'...' if len(data) > 40 else ''}")
+                if len(data) < 8:
+                    continue
+                # Auto-ack sequence on socket 0
+                if data[0] == 0 and data[1] == 0 and data[4] == 0x13:
+                    conn.bulk_write(conn.build_cp(0x13, data[5], pl=data[8:12] if len(data) >= 12 else b'\x00'*4))
+                    continue
+                pkt = ChannelPacket.from_bytes(data)
+                if pkt:
+                    print(f"  Parsed: {pkt}")
+                    return pkt
+        conn.recv_channel_pkt = hybrid_recv
     elif mode == 'raw':
         conn = RawUSBConnection()
         conn.claim()
