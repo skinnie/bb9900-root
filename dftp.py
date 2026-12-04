@@ -114,9 +114,15 @@ class BB9900:
 
 def parse_response(resp):
     text = resp.decode('ascii', errors='replace')
-    lines = text.split('\r\n')
-    status_line = lines[0] if lines else ''
-    status = int(status_line.split()[1]) if len(status_line.split()) >= 2 else 0
+    # Find the DFTP status line (may be preceded by UPDATE echo)
+    status = 0
+    for line in text.split('\r\n'):
+        if line.startswith('DFTP/'):
+            parts = line.split()
+            if len(parts) >= 2:
+                try: status = int(parts[1])
+                except ValueError: pass
+            break
     body_start = text.find('\r\n\r\n')
     body = resp[body_start + 4:] if body_start >= 0 else b''
     return status, body
