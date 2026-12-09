@@ -1493,10 +1493,55 @@ def cmd_cod_info(bb, args):
 
 
 def cmd_cod_strip(bb, args):
-    """Strip all signatures from a .cod file."""
+    """Strip all signatures from a .cod file (handles ZIP-container cods)."""
+    import zipfile, io
     path = args.cod_file
     with open(path, 'rb') as f:
         raw = f.read()
+
+    only_list = None
+    if getattr(args, 'only', None):
+        only_list = [s.strip() for s in args.only.split(',') if s.strip()]
+
+    def _entry_matches_only(name, only):
+        if only is None:
+            return True
+        base = name.rsplit('/', 1)[-1]
+        if base.endswith('.cod'):
+            base = base[:-4]
+        for suf in only:
+            # match "-2" against "net_rim_crypto-2" and bare "-2.cod"
+            if base.endswith(suf):
+                return True
+            if suf == base:
+                return True
+        return False
+
+    if raw[:2] == b'PK':
+        zin = zipfile.ZipFile(io.BytesIO(raw))
+        buf = io.BytesIO()
+        total_stripped = 0
+        stripped_names = []
+        with zipfile.ZipFile(buf, 'w', zipfile.ZIP_STORED) as zout:
+            for name in zin.namelist():
+                data = zin.read(name)
+                code, sigs = cod_parse_sigs(data)
+                if sigs and _entry_matches_only(name, only_list):
+                    total_stripped += len(sigs)
+                    stripped_names.append(name)
+                    zout.writestr(name, code)
+                else:
+                    zout.writestr(name, data)
+        if not total_stripped:
+            print("No matching signatures found in %s" % path)
+            return 0
+        out = args.output or (path.replace('.cod', '-stripped.cod'))
+        with open(out, 'wb') as f:
+            f.write(buf.getvalue())
+        print("Stripped %d sigs across %d sibs (%s) → %s" % (
+            total_stripped, len(stripped_names), ','.join(stripped_names), out))
+        return 0
+
     code, sigs = cod_parse_sigs(raw)
     if not sigs:
         print("No signatures found in %s" % path)
@@ -1505,6 +1550,85 @@ def cmd_cod_strip(bb, args):
     with open(out, 'wb') as f:
         f.write(code)
     print("Stripped %d sigs, wrote %d bytes → %s" % (len(sigs), len(code), out))
+    return 0
+
+
+def cmd_cod_patch_verifier(bb, args):
+    """Patch net_rim_crypto-2.cod `CodeModuleSignatureVerifier.checkModuleSignature`
+    to always return true, so the module boots when any sibling's sigs are stripped.
+
+    Validated on device 2026-12-09: without this patch, stripping ANY sibling's
+    sigs produces a boot-time NPE before browser opens (runtime per-sibling trust
+    state consumer dereferences null). With this patch, the sig-stripped bundle
+    boots clean (599-entry module store, VM 7.1.4.74).
+
+    Anchor sequence (9 bytes, unique in sib-2):
+      `0e 38 96 03 23 18 38 39 08`
+      = enter, iload_1, ifne +3, iconst_0, ireturn, iload_1, iload_2, invokestatic_lib
+
+    Patched to:
+      `0e 2c 18 03 23 18 38 39 08`
+      = enter, iconst_1, ireturn, (unreachable leftovers)
+    """
+    import zipfile, io
+    anchor = bytes.fromhex("0e3896032318383908")
+    patched = bytes.fromhex("0e2c18032318383908")
+    assert len(anchor) == len(patched)
+
+    path = args.cod_file
+    with open(path, 'rb') as f:
+        raw = f.read()
+
+    def _patch_one_sib(data):
+        hits = []
+        start = 0
+        while True:
+            i = data.find(anchor, start)
+            if i < 0:
+                break
+            hits.append(i)
+            start = i + 1
+        if len(hits) != 1:
+            return None, hits
+        out = bytearray(data)
+        out[hits[0]:hits[0] + len(patched)] = patched
+        return bytes(out), hits
+
+    if raw[:2] == b'PK':
+        zin = zipfile.ZipFile(io.BytesIO(raw))
+        buf = io.BytesIO()
+        patched_any = False
+        with zipfile.ZipFile(buf, 'w', zipfile.ZIP_STORED) as zout:
+            for name in zin.namelist():
+                data = zin.read(name)
+                if name.endswith("-2.cod"):
+                    new_data, hits = _patch_one_sib(data)
+                    if new_data is None:
+                        print("sib %s: %d anchor hits (need exactly 1), skipping" % (name, len(hits)))
+                        zout.writestr(name, data)
+                    else:
+                        print("sib %s: patched at 0x%X" % (name, hits[0]))
+                        zout.writestr(name, new_data)
+                        patched_any = True
+                else:
+                    zout.writestr(name, data)
+        if not patched_any:
+            print("No sib-2 verifier anchor found — nothing patched")
+            return 1
+        out_path = args.output or path.replace('.cod', '-vbp.cod')
+        with open(out_path, 'wb') as f:
+            f.write(buf.getvalue())
+        print("Wrote %s (%d bytes)" % (out_path, len(buf.getvalue())))
+        return 0
+
+    new_data, hits = _patch_one_sib(raw)
+    if new_data is None:
+        print("Bare cod: %d anchor hits (need exactly 1), aborting" % len(hits))
+        return 1
+    out_path = args.output or path.replace('.cod', '-vbp.cod')
+    with open(out_path, 'wb') as f:
+        f.write(new_data)
+    print("Patched at 0x%X → %s" % (hits[0], out_path))
     return 0
 
 
@@ -1567,6 +1691,10 @@ def main():
     p = sub.add_parser('cod-strip', help='Strip signatures from .cod (offline)')
     p.add_argument('cod_file', help='Path to .cod file')
     p.add_argument('-o', '--output', help='Output path (default: -stripped.cod)')
+    p.add_argument('--only', help='Comma-separated list of sibling names to strip (e.g. "-2,-10"); others keep their sigs. Match is by suffix of ZIP entry name.')
+    p = sub.add_parser('cod-patch-verifier', help='Patch sib-2 checkModuleSignature to always-return-true (verifier bypass for sig-strip loads)')
+    p.add_argument('cod_file', help='Path to net_rim_crypto.cod')
+    p.add_argument('-o', '--output', help='Output path (default: -vbp.cod)')
     p = sub.add_parser('cod-sign', help='Add dummy signatures to .cod (offline)')
     p.add_argument('cod_file', help='Path to .cod file')
     p.add_argument('-k', '--keys', default='0x33,0x545252', help='Comma-separated key IDs')
@@ -1577,7 +1705,7 @@ def main():
         ap.print_help()
         return 0
 
-    offline_verbs = {'cod-info', 'cod-strip', 'cod-sign'}
+    offline_verbs = {'cod-info', 'cod-strip', 'cod-sign', 'cod-patch-verifier'}
     bb = None if args.verb in offline_verbs else BB9900(verbose=True)
 
     verbs = {
@@ -1598,6 +1726,7 @@ def main():
         'desktop':        cmd_desktop,
         'cod-info':       cmd_cod_info,
         'cod-strip':      cmd_cod_strip,
+        'cod-patch-verifier': cmd_cod_patch_verifier,
         'cod-sign':       cmd_cod_sign,
     }
 
