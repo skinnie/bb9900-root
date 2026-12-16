@@ -44,3 +44,10 @@ policy_modify
 # Chrome download fragments
 Unconfirmed *.crdownload
 berryssh/
+
+# 2026-12-16: new session artifacts
+external_refs/
+ghidra_amss/
+ghidra_crot/
+sfi_extract/
+COORD.md

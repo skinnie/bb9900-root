@@ -181,6 +181,333 @@ class CodFile:
         self._parse_mini_header()
         return count  # old count == new slot index (0-based)
 
+    def append_identifier_from_refs(self, encoded: bytes,
+                                     refs_path: "str | Path") -> int:
+        """Append encoded identifier bytes (plus 0x00 terminator, padded to 2)
+        to the end of DataBytes, using an instrumented-coddec REF_DUMP file as
+        the ground-truth list of u16 positions to bump.
+
+        refs_path points to a file whose lines look like:
+          REF_DUMP: file=0x<hex> kind=<kind> val=0x<hex> origin=<...>
+
+        For each such line whose val >= insert_data and val != 0xFFFF, we
+        bump the u16 at `file` by +N.  Mini-header offsets at data_off+10..+36
+        are bumped by name (not in REF_DUMP).  Verified on net_rim_crypto-10
+        2026-12-11: grown sib parses cleanly through instrumented coddec.
+
+        Build the refs file against the UNMODIFIED stock sib with the
+        instrumented coddec at
+        `/media/skinnie/05a64eef-3fdf-450f-aaf7-09748f80297c/gmaps-bb/tools/coddec`.
+        """
+        import re
+        if not encoded or encoded[-1] == 0:
+            raise ValueError("encoded must be non-empty and not NUL-terminated")
+        payload = bytes(encoded) + b"\x00"
+        if len(payload) & 1:
+            payload += b"\x00"
+        n = len(payload)
+        insert_data = self.mh["initStaticData"]
+        insert_file = self.data_off + insert_data
+
+        pat = re.compile(r"file=0x([0-9a-fA-F]+) kind=\S+ val=0x([0-9a-fA-F]+)")
+        refs: list[tuple[int, int]] = []
+        for line in Path(refs_path).read_text().splitlines():
+            m = pat.search(line)
+            if m:
+                refs.append((int(m.group(1), 16), int(m.group(2), 16)))
+
+        # Mini-header +10..+36 u16s — bump by name (REF_DUMP omits these).
+        for _name, rel in _MINI_HEADER_U16_FIELDS:
+            pos = self.data_off + rel
+            v = struct.unpack_from("<H", self.raw, pos)[0]
+            if v != 0xFFFF and v >= insert_data:
+                struct.pack_into("<H", self.raw, pos, (v + n) & 0xFFFF)
+
+        # Every REF_DUMP position whose val lives in post-DataBytes.
+        for fp, val in refs:
+            if val == 0xFFFF or val < insert_data:
+                continue
+            cur = struct.unpack_from("<H", self.raw, fp)[0]
+            if cur != val:
+                # The refs file is stale or the file was pre-modified; skip
+                # silently — REF_DUMP captured a snapshot of stock, so file
+                # should still match until we splice.
+                continue
+            struct.pack_into("<H", self.raw, fp, (val + n) & 0xFFFF)
+
+        # File-header dataSize.
+        new_data_size = self.data_size + n
+        if new_data_size > 0xFFFF:
+            raise ValueError(f"dataSize overflow: {new_data_size}")
+        struct.pack_into("<H", self.raw, FH_DATA_SIZE, new_data_size)
+
+        # Splice.
+        self.raw = self.raw[:insert_file] + payload + self.raw[insert_file:]
+        self._parse_header()
+        self._parse_mini_header()
+        return insert_data
+
+    def append_identifier(self, encoded: bytes) -> int:
+        """Append encoded identifier bytes (plus 0x00 terminator) to the end
+        of DataBytes section.  Returns the data-section offset of the new
+        identifier's first byte (suitable as a classref pkg/cls value).
+
+        End-of-DataBytes = mh['initStaticData'] (first field after DataBytes).
+        Every u16 offset in the post-DataBytes region that stores a
+        data-section offset >= insert_data must shift by +N.  See the
+        databytes_grow_spec.md for the full enumeration.  Covered here (for
+        aliasesFlag=true, Version>=76):
+          - 14 mini-header u16s                    (A)
+          - numClassDefs classdef-entry offsets    (B)
+          - 4-u16 headers <cr,nm,tl,atl>: routineFixups, staticRoutineFixups,
+            virtualRoutineFixups, fieldsFixups, staticFieldsFixups  (C/D/E/H/J)
+            Bump cr/tl/atl iff >= insert_data; nm is a DataBytes offset, stays.
+          - 1-u16 headers <cr>: classCodeFixups  (F)
+          - file-header dataSize
+        Tables that do NOT need entry-level bumps in aliases mode:
+          - classDataFixups (empty), localFieldsFixups (MemberRefLocal is u8+u8
+            = pure ordinals), moduleCodeFixups (u8 + varint = no offsets),
+            interfaceMethodRefs (empty), typeLists (classref ordinals, not
+            offsets), initStaticData (DataBytes-internal offsets only).
+        """
+        if not encoded or encoded[-1] == 0:
+            raise ValueError("encoded must be non-empty and not NUL-terminated")
+        payload = bytes(encoded) + b"\x00"
+        if len(payload) & 1:
+            payload += b"\x00"
+        n = len(payload)
+
+        insert_data = self.mh["initStaticData"]  # end of DataBytes
+        insert_file = self.data_off + insert_data
+
+        def _bump(pos: int) -> None:
+            """Bump a u16 at file position `pos` by +n if the value is a
+            real data-section offset.  0xffff is the TypeLists.Something
+            sentinel and must stay put; 0 is nullTypeList (<insert_data so
+            the >= check already skips it)."""
+            v = struct.unpack_from("<H", self.raw, pos)[0]
+            if v == 0xFFFF:
+                return
+            if v >= insert_data:
+                struct.pack_into("<H", self.raw, pos, (v + n) & 0xFFFF)
+
+        # A: mini-header offsets
+        for name, rel in _MINI_HEADER_U16_FIELDS:
+            pos = self.data_off + rel
+            v = struct.unpack_from("<H", self.raw, pos)[0]
+            if v >= insert_data:
+                struct.pack_into("<H", self.raw, pos, (v + n) & 0xFFFF)
+
+        # Collector for B'''.
+        _all_routine_code_offsets: list[int] = []
+
+        # B: classdef u16 entries at +52
+        num_cdef = self.raw[self.data_off + 5]
+        cdef_entry_ds: list[int] = []
+        for i in range(num_cdef):
+            pos = self.data_off + 52 + i * 2
+            v = struct.unpack_from("<H", self.raw, pos)[0]
+            cdef_entry_ds.append(v)  # pre-bump data-section offset
+            if v >= insert_data:
+                struct.pack_into("<H", self.raw, pos, (v + n) & 0xFFFF)
+
+        # B': per-ClassDefLocal body walk.  Each ClassDef is 40 bytes of
+        # header + routine/field/interface blobs.  Within the 40-byte header
+        # bytes +24..+39 hold eight CLASS-DEF-RELATIVE u16 offsets:
+        #   +24 virtualRoutines  +26 nonVirtualRoutines  +28 staticRoutines
+        #   +30 fieldsDefinitions  +32 staticFieldsDefinitions
+        #   +34 interfaces  +36 fieldDefAttrs  +38 staticFieldDefAttrs
+        # (relative — stay put when we grow DataBytes.)
+        #
+        # Non-static FieldDefLocal: 4 bytes = u16 nameIdent (DataBytes-internal,
+        # don't bump) + u16 typeList (data-section-relative, BUMP if >= insert).
+        # Static FieldDefLocal: 6 bytes = above + u16 address (NOT an offset,
+        # don't bump).
+        for cd_ds in cdef_entry_ds:
+            cd_file = self.data_off + cd_ds
+            fields_rel = struct.unpack_from("<H", self.raw, cd_file + 30)[0]
+            sfields_rel = struct.unpack_from("<H", self.raw, cd_file + 32)[0]
+            ifaces_rel = struct.unpack_from("<H", self.raw, cd_file + 34)[0]
+            # Non-static field defs (4 B each)
+            for fpos in range(cd_file + fields_rel, cd_file + sfields_rel, 4):
+                _bump(fpos + 2)
+            # Static field defs (6 B each)
+            for fpos in range(cd_file + sfields_rel, cd_file + ifaces_rel, 6):
+                _bump(fpos + 2)
+
+            # Routine code offsets collected per ClassDef; sequential pass below.
+            vrt_rel = struct.unpack_from("<H", self.raw, cd_file + 24)[0]
+            nvrt_rel = struct.unpack_from("<H", self.raw, cd_file + 26)[0]
+            srt_rel = struct.unpack_from("<H", self.raw, cd_file + 28)[0]
+            flds_rel = struct.unpack_from("<H", self.raw, cd_file + 30)[0]
+            routine_table_bounds = [
+                (cd_file + vrt_rel,  cd_file + nvrt_rel),
+                (cd_file + nvrt_rel, cd_file + srt_rel),
+                (cd_file + srt_rel,  cd_file + flds_rel),
+            ]
+            for tstart, tend in routine_table_bounds:
+                for rpos in range(tstart, tend, 2):
+                    code_offset = struct.unpack_from("<H", self.raw, rpos)[0]
+                    if code_offset == 0:
+                        continue
+                    _all_routine_code_offsets.append(code_offset)
+
+        # B'': InterfaceMethodRefs sit between mh['interfaceRefs'] and
+        # mh['classRefs'].  Entry is 8 B: u8+u8 classDefRef ordinals,
+        # u16 name (DataBytes ident, no bump), u16 protoTypeList (BUMP),
+        # u16 typeList (BUMP).
+        imr_start = self.data_off + self.mh["interfaceRefs"]
+        imr_end = self.data_off + self.mh["classRefs"]
+        for epos in range(imr_start, imr_end, 8):
+            _bump(epos + 4)
+            _bump(epos + 6)
+
+        # B''': Sequential walk of routines in code section.  Each routine
+        # occupies:
+        #   stackmaps (prev_end ... hdr_start)  — 4 B each, +2 is typeList u16
+        #   header (hdr_start ... code_offset)  — 9 B flag1=true, 14 B flag1=false
+        #                                          typeList/protoTypeList u16s inside
+        #   bytecode (code_offset ... + l1)
+        #   exception handlers if attributes & 0x40:
+        #     2 B first-start u16 + N * (6 B body + 2 B next-start u16) terminator
+        # flag1 = byte at code_offset - 5 is > 1 (per RoutineLocal.read:62)
+        # Our codfile version is >=78 so no post-bytecode verifySlack(2).
+        _all_routine_code_offsets.sort()
+        prev_end = 0
+        for code_offset in _all_routine_code_offsets:
+            code_file = HEADER_LEN + code_offset
+            flag1 = self.raw[code_file - 5] > 1
+            hdr_size = 9 if flag1 else 14
+            hdr = code_file - hdr_size
+
+            # Walk stackmaps [prev_end_file, hdr) – 4 B each, bump u16 at +2.
+            sm_start_file = HEADER_LEN + prev_end
+            for epos in range(sm_start_file, hdr, 4):
+                _bump(epos + 2)
+
+            # Header typeList + protoTypeList.
+            if flag1:
+                tl_positions = (hdr + 0, hdr + 2)
+                bc_len = self.raw[hdr + 4] - 2  # byte - 2
+                attrs = self.raw[hdr + 5]        # u8
+            else:
+                tl_positions = (hdr + 2, hdr + 4)
+                bc_len = struct.unpack_from("<H", self.raw, hdr + 6)[0]
+                attrs = struct.unpack_from("<H", self.raw, hdr + 8)[0]
+            for tl_pos in tl_positions:
+                _bump(tl_pos)
+
+            # Compute post-bytecode position (bytecode end in code-offset space).
+            post_bc = code_offset + bc_len
+            if attrs & 0x40:
+                # Walk exception handlers in-situ to find the terminator.
+                pos = HEADER_LEN + post_bc
+                while True:
+                    k2 = struct.unpack_from("<H", self.raw, pos)[0]
+                    pos += 2
+                    if k2 == 0xFFFF:
+                        break
+                    pos += 6  # ExceptionHandler body skip
+                post_bc = pos - HEADER_LEN
+            prev_end = post_bc
+
+        # C/D/E/H/J: walk each 4-u16-header fixup table and bump cr/tl/atl.
+        # Mini-header start/end offsets have been bumped already -- but the
+        # TABLE BODIES still live at pre-splice file positions (splice not
+        # done yet).  Use the ORIGINAL mini-header values for walking.
+        orig_mh = dict(self.mh)
+        for name, rel in _MINI_HEADER_U16_FIELDS:
+            pos = self.data_off + rel
+            v = struct.unpack_from("<H", self.raw, pos)[0]
+            if v >= insert_data:
+                orig_mh[name] = v - n
+            else:
+                orig_mh[name] = v
+
+        # Table boundaries (aliases-mode layout).  In aliases mode the +28
+        # mini-header slot ("classDataFixups") stores an unrelated value
+        # (exportStrings aliasing), so classCodeFixups directly abuts
+        # fieldsFixups.
+        _NEXT = {
+            "routineFixups":       "staticRoutineFixups",
+            "staticRoutineFixups": "virtualRoutineFixups",
+            "virtualRoutineFixups":"classCodeFixups",
+            "classCodeFixups":     "fieldsFixups",
+            "fieldsFixups":        "localFieldsFixups",
+            "staticFieldsFixups":  "moduleOrNative",
+        }
+        # AdvancedMemberRef (4-u16 header): only the routine-fixup trio uses
+        # it (mebbeIsRoutineFixups=true at coddec DataSection:323-330).
+        FOUR_U16_TABLES = [
+            "routineFixups", "staticRoutineFixups", "virtualRoutineFixups",
+        ]
+        # MemberRef (3-u16 header): fields/staticFields use mebbeIsRoutineFixups
+        # =false at coddec DataSection:337-340, so no advancedTypeList.
+        THREE_U16_TABLES = ["fieldsFixups", "staticFieldsFixups"]
+        # MemberRefLocal via _aaV(2-arg): just u16 cr + varint deltas.
+        ONE_U16_TABLES = ["classCodeFixups"]
+
+        for tbl in FOUR_U16_TABLES:
+            self._bump_fixup_table_nu16(
+                orig_mh[tbl], orig_mh[_NEXT[tbl]], insert_data, n,
+                header_u16s=4, bump_mask=(True, False, True, True),
+            )
+        for tbl in THREE_U16_TABLES:
+            self._bump_fixup_table_nu16(
+                orig_mh[tbl], orig_mh[_NEXT[tbl]], insert_data, n,
+                header_u16s=3, bump_mask=(True, False, True),
+            )
+        for tbl in ONE_U16_TABLES:
+            self._bump_fixup_table_nu16(
+                orig_mh[tbl], orig_mh[_NEXT[tbl]], insert_data, n,
+                header_u16s=1, bump_mask=(True,),
+            )
+
+        # Update file-header dataSize.
+        new_data_size = self.data_size + n
+        if new_data_size > 0xFFFF:
+            raise ValueError(f"dataSize overflow: {new_data_size}")
+        struct.pack_into("<H", self.raw, FH_DATA_SIZE, new_data_size)
+
+        # Splice.
+        self.raw = self.raw[:insert_file] + payload + self.raw[insert_file:]
+        self._parse_header()
+        self._parse_mini_header()
+        return insert_data
+
+    def _bump_fixup_table_nu16(self, start_ds: int, end_ds: int,
+                               insert_data: int, n: int,
+                               header_u16s: int,
+                               bump_mask: tuple) -> None:
+        """Walk a fixup table in-place and conditionally bump the per-entry
+        u16 header fields.  Format:
+          <count> then abs(count) entries, each 2-byte aligned,
+          with `header_u16s` u16s (optionally bumped per `bump_mask`)
+          + uvarint extent + extent bytes of varint-delta payload.
+        4-u16 and 3-u16 tables use `<i16 signed count>`, 1-u16 uses
+        `<u16 unsigned count>`.  abs() handles both.
+        """
+        if end_ds <= start_ds:
+            return
+        assert len(bump_mask) == header_u16s
+        pos = self.data_off + start_ds
+        count_s = struct.unpack_from("<h", self.raw, pos)[0]
+        pos += 2
+        count = abs(count_s)
+        for _ in range(count):
+            while pos & 1:
+                pos += 1
+            for i, bump in enumerate(bump_mask):
+                fpos = pos + i * 2
+                if bump:
+                    v = struct.unpack_from("<H", self.raw, fpos)[0]
+                    if v != 0xFFFF and v >= insert_data:
+                        struct.pack_into("<H", self.raw, fpos,
+                                         (v + n) & 0xFFFF)
+            pos += header_u16s * 2
+            extent, pos = _read_uvarint(bytes(self.raw), pos)
+            pos += extent
+
     def save(self, path: Path) -> None:
         path.write_bytes(bytes(self.raw))
 

@@ -467,6 +467,73 @@ In deep 507 (OS Version 0.0.0.0, no modules):
 **The RESET trick only works on a stable device (not in 507).** Must recover
 OS modules first, then try RESET trick for BootLoader access.
 
+### CORRECTION (2026-12-05): OS was intact; RESET trick still fails on working OS
+
+Earlier this session I assumed the device had only ~23 of ~469 modules and tried
+to bulk-reload all .cod files. WRONG PREMISE: the device boots to a **real
+BlackBerry home screen** (user confirmed), so the OS was intact in flash the whole
+time — the ~23 entries in `bulk_load_done.txt` are just modules I piled on top of a
+working OS. `deviceinfo` reporting "OS Version 0.0.0.0" is a loader-mode quirk, not
+proof of a wiped OS. Reload effort ABANDONED; `bulk_load_done.txt` is meaningless.
+
+Diagnostic facts observed 2026-12-05:
+- Device cycles 0FCA:8004 (loader) ⇄ 0FCA:0001 (handheld) during boot, settles at 8004.
+- Booted-OS composite descriptor at 8004 = Intf0 vendor/Barry (class 0xff, EP 0x01..0x04/0x81..0x84) + Intf1 USB Mass Storage (class 0x08 sub 0x06 proto 0x50).
+- `bjavaloader load` on the booted OS → "Controller: requested mode not supported" (booted OS doesn't offer bootrom JavaLoader for raw module load); mid-boot wedge → hangs (exit 124) or "error setting desktop mode".
+- `bl_open_v5.py` on the fully-booted device: JavaLoader ACCEPTED ch=6, Barry RESET → RESET_REPLY (no reboot, stable), but **BootLoader REJECTED** through all four variants (no-USB-reset re-neg, USB-reset re-neg, full re-neg).
+- So a fully-booted OS is NECESSARY but NOT SUFFICIENT for the RESET trick. The pcap's
+  accepted BootLoader differs from our rejected one in the exact post-RESET sequence
+  (pcap did Desktop×14 + Bypass×8 before the RESET+BootLoader). Extracting the exact
+  RESET→BootLoader-ACCEPTED packet window + whether USB re-enumerates — see flash2.pcap.
+
+### ROOT CAUSE of the regression (2026-12-05): OS state degraded since 11-29
+
+pcap RE (flash2.pcap, confirmed by two fork passes):
+- BootLoader is ACCEPTED only while the device is in LOADER mode (OS halted). The
+  pcap device was at 0x8004 loader the WHOLE capture (placed there before capture).
+- Sequence: loader-8004 → BootLoader REJECTED → Barry RESET → device re-enumerates
+  to 0x0001 → re-read descriptors + SET_CONFIGURATION(1) + fresh ECHO/attr negotiate
+  → BootLoader ACCEPTED (at 0x0001) → 0x8001 RAMLoader → flash. USB address constant
+  but idProduct genuinely changes 8004→0001 (logical re-enum, no SET_ADDRESS).
+
+Why it worked 11-29 but not today:
+- 11-29: device had PROPER OS (0fca:8004, OS 7.1.0.1098, 693 modules). After Barry
+  RESET it came back at **0x8004** (bb_flash_linux try_bootloader waits for 8004) and
+  BootLoader was accepted. NOT 507-dependent *given a proper OS*.
+- 2026-12-05: device OS is DEGRADED — deviceinfo reads OS 0.0.0.0, and after Barry
+  RESET it comes back at **0x0001** (handheld), where the loader window is transient
+  (control xfers + exactly ONE bulk xfer succeed, then the OS boots and seizes USB,
+  EP 0x02 stalls). bb_flash_linux --info today: 5/5 attempts "No 8004" — device sticks
+  at 0001. The intact-but-degraded OS always boots; cannot hold loader mode by timing.
+- My v6/v7/v8 openers confirmed: catching the transient post-RESET 0001 lets control
+  transfers + SET_CONFIG through, but the single-bulk-then-stall kills the handshake.
+
+CONCLUSION (SUPERSEDED — see below): thought OS was degraded. It is NOT.
+
+### CORRECTION 2 (2026-12-05, later): device OS is HEALTHY — "degraded" theory WRONG
+
+`bjavaloader dir` (works fine): **698/698 modules, all version 7.1.0.1098**, dated
+Oct 21 2013. This is the FULL proper OS = the exact 11-29 working state. The
+"OS Version 0.0.0.0" from `bjavaloader deviceinfo` is a LOADER-MODE QUIRK, not a real
+version — ignore it. DO NOT ERASE ANYTHING; the device is in good shape.
+- `bjavaloader erase -f net_rim_os` → "module not found: net_rim_os" (kernel module has
+  a different name on this build; irrelevant — we are NOT erasing).
+- `bjavaloader dir` and `bjavaloader load` both work (JavaLoader channel fully healthy).
+- deviceinfo HANGS intermittently (Desktop-mode negotiation on this build); dir/load/erase
+  (pure JavaLoader ops) work when the device is freshly USB-reset + ~8s settle at 8004.
+
+So the RESET trick regressed for a reason OTHER than OS state (OS is identical to 11-29).
+Still-unexplained: 6/6 BootLoader REJECTED today even when device returns to 8004 after
+RESET_REPLY and re-negotiates. Candidate causes to test (all non-destructive):
+  (a) bb_flash_linux.py was edited today (mtime Dec 5 11:49) — the 11-29 logic may have
+      been altered. Compare/retry the documented 4-step sequence precisely.
+  (b) The pcap's BootLoader-accept was PRECEDED by RIM Desktop×14 + RIM Bypass×8 attempts
+      — my openers skip these; they may be load-bearing state transitions. Replicate full.
+  (c) try_bootloader crashes at attempt ~6 with "Resource busy" (handle leak in _claim on
+      reconnect) — fix handle release so 60 retries actually run; trick may be probabilistic.
+André 2026-12-05 "both in parallel": (1) RESET-trick RE (above); (2) Qualcomm EDL — but
+EDL is lower priority now that the device is confirmed healthy and was flashable on 11-29.
+
 ## BbDevMgr Protocol — FULLY DECODED (2026-11-28)
 
 Full static RE of BbDevMgr.exe done. See `bbdevmgr_auth_decoded.md` for complete details.
@@ -2802,7 +2869,421 @@ but won't accept erase/load/dir commands. Mass storage auto-mounts as /media/ski
 Workaround: use jl_load_cod.py which speaks raw JL protocol over USB vendor interface.
 **Must load ALL sub-cods** for multi-part modules (nasbox has 3: nasbox.cod, nasbox-1.cod, nasbox-2.cod).
 
-### Next: Local HTTPS Proxy App (bbproxy)
+### Firmware TLS RE — Definitive Analysis (2026-12-04)
+
+The BB 9900 firmware has **THREE independent TLS implementations**, none supporting beyond TLS 1.0:
+
+**1. Qualcomm SecSSL** (native BB connection framework — browser + Java apps)
+- Source: secssli.c, secsslhsp.c, secsslcsp.c, secsslrx.c, secssltx.c, secsslalp.c, secssltask.c
+- Multiple copies at VA ranges: 0x40CB (app proc), 0x412B (HSP/crypto), 0x42DC-0x4306 (secondary)
+- **Hardcoded version limit**: `SSLCONF: Only support SECSSL_SSL_VER_30 and SECSSL_SSL_VER_TLS10` (0x415BFC1C)
+- Configuration via XML (secssltest_cfginput.cpp)
+- Session params: SECSSL_SES_SSL_VERSION, SECSSL_SES_CS_LIST, SECSSL_SES_SERVER_NAME_LIST etc.
+- Cipher suites (exhaustive):
+  - RSA--RC4--{MD5,SHA}
+  - RSA--AES128--CBC--SHA
+  - RSA--{DES,3DES}-CBC--SHA
+  - DH-RSA/DH-ANO/DH-DSS/DHE-RSA/DHE-DSS/DH-E with AES128-CBC-SHA, DES/3DES-CBC-SHA, RC4-MD5
+  - NULL--NULL--NULL
+- NO ECDHE, NO AES-GCM, NO SHA-256 MAC, NO AES-256
+- PRF uses MD5+SHA-1 only (confirmed by hash update strings in HSP code)
+- Handshake state machine at secsslhsp.c handles: ServerHello, Certificate, ServerKeyExchange, ServerHelloDone, ChangeCipherSpec, Finished
+
+**2. OpenSSL 1.0.0i** (19 Apr 2012) — wpa_supplicant WiFi EAP-TLS only
+- tls_connection_* wrappers at 0x42EEB000
+- wpa_supplicant v0.5.7-Devicescape at 0x42E0D755
+- Also TLS 1.0 max (no "TLSv1.1 part" or "TLSv1.2 part" strings)
+- Cipher string: "ALL:!aNULL:!eNULL:!SSLv2"
+
+**3. BBNSL** (BlackBerry Network Security Layer) — NFC bridge, NOT an SSL wrapper
+- C++ code at 0x4315-0x4319 (Bridge.cpp, BridgeManager.cpp, BridgeWorker.cpp, BridgeConnection.cpp)
+- Actually NFC Open Framework Client bridge code — NOT TLS related
+- NESSUS_TLS=1 build define, NESSUS version string at 0x41F342FE
+
+**Available but NOT wired to TLS:**
+- Certicom Security Builder: SHA-256, SHA-384, SHA-512, ECDH, ECDSA, AES, secp256r1/P-384/P-521
+- hu_RegisterSbSHA256 at 0x401BFEDC — SHA-256 IS registered in the firmware
+- SECAPI: secapi_hsh_create_hmac() at 0x40C97C80 — HMAC creation API exists
+
+**Previous verdict (REVISED): System-wide TLS upgrade was judged not feasible. That was premature.**
+
+### Firmware TLS RE — Deeper Analysis (2026-12-05)
+
+**Architecture**: Qualcomm MSM7x30 dual-processor. SecSSL runs on MODEM processor (flat AMSS region 0x40000000+). Browser/Java apps on APP processor (embedded ELFs at 0x43128A40+). SSL connections from apps go via RPC to modem's SecSSL.
+
+**SFI structure**: Flat AMSS modem image + 4 embedded ELFs:
+- ELF#1 (0x43128A40): 560KB CODE, VAddr 0x2000-0x8B1D0 — NFC bridge + threading
+- ELF#2 (0x431B90FC): 5MB CODE, VAddr 0x2000-0x507900 — apps proc main
+- ELF#3 (0x436C4634): 7.9MB RO, VAddr 0x630000-0xDCFADC — WebKit/WebCore browser engine
+- ELF#4 (0x43E7393C): 3.5MB CODE, VAddr 0x2000-0x370904 — additional apps proc code
+
+**SecSSL copies (3 complete, 1 secondary HSP)**:
+- Copy 1: secssli at 0x40CB (session management, debug strings 0x40CBAA-0x40CBC8)
+- Copy 2: secssl.c at 0x412B7408, secsslhsp at 0x412BAB, secssltx/rx at 0x412BD (HSP/crypto/PRF)
+- Copy 3: secssltask at 0x42FDEA84, secssli at 0x42FFF2B4 (duplicate of Copy 1)
+- Copy 4: secsslhsp at 0x43029FC7, secsslcsp at 0x430546B5 (duplicate of Copy 2 HSP)
+
+**TLS PRF implementation found** (the critical code for TLS 1.2 upgrade):
+- P_hash function: 0x412BCD area
+  - "P_Hash: 1st HMAC failed (err=%d)" at 0x412BCD5F
+  - "P_hash: Nxt Rnd HMAC failed (err=%d)" at 0x412BCD3A
+  - "P_Hash: 2nd HMAC failed (err=%d)" at 0x412BCD19
+- TLS PRF: calls P_hash twice (MD5+SHA-1 XOR) then returns
+  - "TLS: MD5 PRF failed (err=%d)" at 0x412BCD80
+  - "TLS: SHA PRF failed (err=%d)" at 0x412BCD9D
+
+**TLS PRF label strings** (used as seeds in key derivation):
+- "master secret" at 0x414C7132 (SecSSL), 0x427C65DA (OpenSSL)
+- "key expansion" at 0x414C719A (SecSSL), 0x424C424A (OpenSSL)
+- "client finished" at 0x40ED50DE (before server finished), 0x423E1D06
+- "server finished" at 0x40ED5106, 0x423E1D16
+
+**Key derivation hash strings** (at 0x42FDE7CF area):
+- "SEC: HS Server MD5 Hash (%d bytes)"
+- "SEC: HS Client MD5 Hash (%d bytes)"
+- "SEC: HS Server SHA Hash (%d bytes)"
+- "SEC: HS Client SHA Hash (%d bytes)"
+- "SEC: Server MAC Secret (%d bytes)"
+- "SEC: Client MAC Secret (%d bytes)"
+
+**SECAPI hash modes** used by SecSSL:
+- SECAPI_HSH_MD5_HMODE_FINAL, SECAPI_HSH_SHA_HMODE_FINAL (0x40ED5116/0x40ED514A)
+- SECAPI_HSH_MD5_HMODE_ATOMIC, SECAPI_HSH_SHA_HMODE_ATOMIC (0x412BCE22/0x412BCE51)
+- SECAPI_HSH_HMODE_CONTINUE (0x412BA9E9)
+
+**TLS 1.2 upgrade feasibility — REVISED assessment:**
+The upgrade path is narrower than TLS 1.3 but potentially achievable:
+1. Use cipher TLS_RSA_WITH_AES_128_CBC_SHA (0x002F) — already in SecSSL, works in TLS 1.2
+2. Same HMAC-SHA-1 MAC as TLS 1.0 — no data transfer code change needed
+3. PRF change: replace MD5+SHA-1 XOR with single SHA-256 P_hash call
+4. SHA-256 available via SECAPI/Certicom Security Builder (hu_RegisterSbSHA256)
+5. P_hash function already takes a hash algorithm parameter
+
+**Remaining unknowns** (Ghidra analysis in progress on blissbuild):
+- Exact location of version validation code (CMP against version value)
+- How the version field is stored in the session structure
+- Whether P_hash can accept SHA-256 as algorithm ID
+- The ClientHello construction function (writes version + cipher list)
+- Whether signature_algorithms extension is needed (some servers accept TLS 1.2 without it)
+
+**Ghidra headless analysis** running on /media/skinnie/blissbuild/bb9900_ghidra/BB9900sfi
+(ARM:LE:32:v7, base 0x40000000, full 69MB binary). Will provide cross-references.
+
+### Handshake Hash Function — Fully Disassembled (0x40ED4DFE-0x40ED505E)
+
+The TLS Finished computation + key derivation. This is the PATCH TARGET.
+
+**Function signature**: `int handshake_hash(session_ctx, md5_instance, sha_instance, client_or_server, ...)`
+- Push: `{r0-r7, lr}`, stack frame 0x44
+- Arguments: r0=session_ctx, sp+0x48=MD5_instance, sp+0x4c=SHA_instance, sp+0x50=MD5_hash, sp+0x68=SHA_hash, sp+0x70=is_server
+- Labels "client finished" (ADR +0x2F0) and "server finished" (ADR +0x2E8) copied to stack
+
+**Algorithm flow (TLS 1.0)**:
+1. Finalize MD5 (r1=7=MD5_FINAL, blx 0x40EFDC08), check return
+2. Finalize SHA-1 (r1=5=SHA_FINAL, blx 0x40EFDC0C), check return
+3. MD5 PRF: finalize again with extra params (blx 0x40EFDC0C with r1=7)
+4. P_MD5 computation (blx 0x40EF8918), expect 0x10 bytes
+5. SHA-1 PRF: finalize again (blx 0x40EFDC0C with r1=5)
+6. P_SHA1 computation (blx 0x40EF8918), expect 0x14 bytes
+7. Debug log hash results (IDs 0xa-0xf via blx 0x40EFDC10/14)
+8. Combined PRF (blx 0x40EF8EF8), label length 0xf
+9. P_MD5 key derivation (blx 0x40EF8EF4), expect 0x10
+10. P_SHA1 key derivation (blx 0x40EF8EF8), expect 0x14
+11. Full key block gen (blx 0x40EF8EF8), expect 0x30 (48 bytes)
+12. Key derivation (blx 0x40EFDD8C, params 0x33/0xc/0x30)
+13. Cleanup: 3x context free (blx 0x40EF63CC)
+
+**Critical insight**: BLX 0x40EFDC0C serves BOTH MD5 and SHA — the mode in r1 determines algorithm.
+
+**Identified BLX targets**:
+- 0x40EFDC08 / 0x40EFDC0C: SECAPI hash finalize (mode in r1)
+- 0x40EF8918: P_hash computation (returns digest size)
+- 0x40EF8EF8 / 0x40EF8EF4: PRF computation variants
+- 0x40EFDD8C: Key derivation
+- 0x40EF63CC: Context free
+- 0x40EF5100 / 0x40EF5104: Abort/assert on size mismatch
+- 0x40ED4C4A: Error logging
+
+**Veneer region 0x40EFDC00**: 8-byte entries, NOT standard ARM LDR PC veneers.
+Raw pattern: `1FE5 xxxx yyyy 04F0` per entry. Does NOT decode as valid ARM or Thumb.
+Ghidra will resolve the actual function dispatch.
+
+### SHA-256 Availability in Firmware
+
+**11 SHA-256 implementations found** (by IV/K constant search):
+- 0x400FD7C8 (AMSS core, IV+K at +0x20) — likely Certicom/SECAPI
+- 0x4039AC74, 0x4039ADCC (AMSS)
+- 0x4050CEE8 (AMSS, K at +0x20)
+- 0x406807A6 (AMSS)
+- 0x41884832 (AMSS/late region)
+- 0x4192865E (DATA region)
+- 0x427432CE (ELF#2 — apps proc)
+- 0x42D806AE, 0x42DCD11E (ELF area)
+- 0x430EFD38 (ELF#3 — WebKit)
+
+**SHA-256 registration**: `hu_RegisterSbSHA256` at 0x401BFEDC (Certicom Security Builder)
+Full Certicom crypto suite: SHA-256, RSA, ECC (secp256r1, secp384r1, secp521r1), ECDSA, KDF
+
+**HMAC-SHA-256 available**: `hmacWithSHA256` OID at 0x430B360F, `OpenSSL HMAC method` at 0x430BE4BF
+
+### SECAPI Hash Mode — No SHA-256 Mode Exists
+
+**Confirmed modes (from debug strings)**:
+- SECAPI_HSH_MD5_HMODE_ATOMIC (0x412BCE22)
+- SECAPI_HSH_SHA_HMODE_ATOMIC (0x412BCE51)
+- SECAPI_HSH_HMODE_CONTINUE (0x412BA9E9) — generic, no algorithm suffix
+- SECAPI_HSH_MD5_HMODE_FINAL = 7 (from disassembly)
+- SECAPI_HSH_SHA_HMODE_FINAL = 5 (from disassembly)
+
+**NO SECAPI_HSH_SHA256 modes found** in any debug string. The SECAPI hash layer only supports MD5 and SHA-1.
+
+**Implication**: The TLS 1.2 patch CANNOT simply pass a SHA-256 mode to the existing SECAPI hash function. Must either:
+1. Add SHA-256 support to the SECAPI hash dispatcher (binary patch)
+2. Bypass SECAPI — call Certicom SHA-256 directly from the new handshake function
+3. Use one of the 11 SHA-256 implementations directly
+
+### Patch Plan — Free Space
+
+**18KB free at 0x4067B86C** (AMSS flat region, largest contiguous zero block).
+Within Thumb-2 BL range (±16MB) of the handshake function at 0x40ED4DFE.
+Sufficient for a complete replacement handshake hash function + SHA-256 wrapper.
+
+**Patch strategy (pending Ghidra cross-refs)**:
+1. Write new handshake_hash_tls12() at 0x4067B86C using single SHA-256 PRF
+2. Redirect caller of old function to new one
+3. New function calls Certicom SHA-256 directly (addresses from Ghidra)
+4. Version negotiation: change ClientHello version from 0x0301 to 0x0303
+5. Patch both copies (0x40ED + duplicate at 0x423E area)
+
+### VERSION-DEPENDENT DISPATCH — SSL 3.0 vs TLS 1.0 (2026-12-05)
+
+**CORRECTION (2026-12-05 session 2)**: The version at session+0x15E is NOT an enum 0-3.
+It is the TLS **wire version in little-endian** halfword format:
+- 0x0003 = SSL 3.0 (wire: 03 00)
+- 0x0103 = TLS 1.0 (wire: 03 01)
+- 0x0203 = TLS 1.1 (wire: 03 02)
+- 0x0303 = TLS 1.2 (wire: 03 03) — NOT currently accepted by firmware
+
+**Proof**: ServerHello handler at 0x40ED7F24-7F2E:
+```
+ldrb r1, [r3, #0x14]       ; major = 3
+ldrb r2, [r3, #0x15]       ; minor = 1
+lsls r0, r1, #8; orrs r0, r2  ; r0 = 0x0301 (BE)
+rev16 r7, r0                ; r7 = 0x0103 (LE) → stored at session+0x15E
+```
+
+**Version acceptance** (same pattern in setter 0x40ED40D6 and ServerHello 0x40ED7F30):
+```
+cmp r0, #3        → accepts 0x0003 (SSL 3.0)
+(sub chain)       → accepts 0x0103 (TLS 1.0)
+(sub chain)       → accepts 0x0203 (TLS 1.1)
+(else)            → REJECTS all others including 0x0303 (TLS 1.2)
+```
+
+**Version dispatch at 0x40ED7C42**: `cmp r0, #3` checks for **SSL 3.0** (not TLS 1.2):
+```
+ldrh r0, [r0, #0x1e]       ; LE wire version
+cmp r0, #3                  ; SSL 3.0?
+bne old_path                ; no → TLS 1.0 Finished (0x40ED4DFE)
+bl 0x40ED5946               ; yes → SSL 3.0 Finished
+```
+
+**Function reclassification**:
+- 0x40ED5946 = **SSL 3.0 Finished** (separate MD5+SHA-1 halves, SSL 3.0 construction)
+- 0x40ED4DFE = **TLS 1.0 Finished** (combined PRF = P_MD5 XOR P_SHA1)
+- 0x40ED59BC = **SSL 3.0 Client Finished** (clone hashes, label=0)
+
+**SSL3 Finished** (0x40ED5946) — calls SSL3_HASH_CORE (0x40ED55A8) twice:
+- Mode=7 (MD5), mode=5 (SHA1)
+- Uses HMAC with ipad/opad construction
+- Output fields: 0x1518 (MD5), 0x1548 (SHA-1) for server; 0x088F, 0x089F for client
+- Publish types: 0x0A/0x0B (server via v_DC14), 0x0D/0x0E (client via v_DC10)
+
+**SSL3_HASH_CORE** (0x40ED55A8) — 416 bytes:
+- Mode dispatch: cmp #7 → r6=0x10,r5=0x30 (MD5); else r6=0x14,r5=0x28 (SHA1)
+- Proper HMAC structure: ipad=0x36, opad=0x5c
+- Reads master_secret via stream_read (0x40EF8EF8)
+- Writes output via stream_write (0x40EF8914)
+
+**Config handler** (0x41DC0EAA) — accepts version values 0-3 (SSL3.0 through TLS1.2).
+Stores as 2-bit field in bits 4-5 of config byte at [0x4BDFB998 + 5].
+NOTE: This is a SEPARATE config mechanism from the session version at +0x15E.
+
+**REVISED PATCH STRATEGY (2026-12-05 session 2)**:
+No existing TLS 1.2 path — must ADD one. The patch needs:
+1. **Accept 0x0303** in version setter (0x40ED40CE) and ServerHello handler (0x40ED7F30)
+2. **Force offered version** = 0x0303 (in version setter at store time)
+3. **Add TLS 1.2 dispatch** at both server dispatches (0x40ED7C42, 0x40ED7FFE):
+   - Check negotiated == 0x0303 → branch to new tls12_finished
+   - Else fall through to existing SSL 3.0 / TLS 1.0 handling
+4. **Add TLS 1.2 client dispatch** (find client-side version dispatch)
+5. **Hook hash_header + hash_func** to maintain parallel SHA-256 running+clone contexts
+6. **New tls12_finished** at 0x4067B86C: SHA-256 based PRF computation
+7. **Fix ClientHello** cipher_suites and extensions for TLS 1.2 compatibility
+
+**Copy 2 at 0x423E1A70**: has ZERO callers (dead code, likely never executed).
+
+### TLS 1.2 Firmware Patch — BUILT 2026-12-05
+
+Patch script: `scratchpad/tls12_patch.py` (Keystone assembler, 1978 bytes code)
+Patched firmware: `firmware/UMTS/rim0x07001204_tls12.sfi`
+Original backup: `firmware/UMTS/rim0x07001204.sfi.bak`
+
+**VERSION ENCODING CORRECTION (LE wire format, NOT enum):**
+- session+0x15C = offered version, session+0x15E = negotiated version
+- 0x0003=SSL 3.0, 0x0103=TLS 1.0, 0x0203=TLS 1.1, 0x0303=TLS 1.2
+- `cmp r0, #3` checks SSL 3.0, NOT TLS 1.2 (previous session was wrong)
+- No existing TLS 1.2 code path; must be added entirely
+
+**Patch layout at 0x4067B86C (3880B / 18KB free space):**
+Assembled by `scratchpad/sha256_patch.py --apply`:
+- K constants (256B), sha256_init (76B), sha256_transform (372B)
+- sha256_update (134B), sha256_final (128B), hmac_sha256 (170B)
+- prf_sha256 (122B), memcpy_104 (16B)
+- hash_header_hook (148B): captures 4-byte handshake header to SHA-256
+- hash_func_hook (140B): captures handshake body to SHA-256 (mode-aware)
+- server_wrapper (264B): SHA-256 PRF server verify_data
+- client_wrapper (264B): SHA-256 PRF client verify_data
+- Data area: CTX_RUN, CTX_CLN (104B each), flags, temps, labels
+- vval1 (36B): set_max_version validates+upgrades TLS1.0/1.1→1.2
+- vval2 (30B): ServerHello validates TLS 1.2 (0x0303)
+- vdsp1 (20B), vdsp2 (20B): version dispatch hooks
+
+**11 firmware patch points (4 bytes each = b.w branch):**
+1. 0x40ED40E6: ver_setter reject → accept_check
+2. 0x40ED40F2: ver_setter store → force 0x0303
+3. 0x40ED5270: hash_func → hash_func_hook
+4. 0x40ED53AE: hash_header → hash_header_hook
+5. 0x40ED5B9A: clt_dispatch_1 → trampoline
+6. 0x40ED5EE0: clt_dispatch_2 → trampoline
+7. 0x40ED6B20: clt_dispatch_3 → trampoline
+8. 0x40ED7C42: svr_dispatch_1 → trampoline
+9. 0x40ED7F40: serverhello reject → accept_check
+10. 0x40ED7FFE: svr_dispatch_2 → trampoline
+11. 0x414C6B98: prf_entry → tls12_hook (master secret + key expansion)
+
+**Version format**: session+0x15E stores rev16(wire_version):
+SSL3.0=0x0003, TLS1.0=0x0103, TLS1.1=0x0203, TLS1.2=0x0303.
+Wrappers check `movw r1,#0x0303; cmp r0,r1` (not simple #3).
+
+**21 assembled functions** (2436 bytes total at PATCH_BASE 0x4067B86C):
+sha256_init, sha256_transform, sha256_update, sha256_final, hmac_sha256,
+prf_sha256 (single-iteration for finished msgs), prf_sha256_multi
+(multi-iteration for master secret/key expansion), prf_hook (PRF
+interception: version check → cache inputs → run original → compute
+SHA-256 PRF → overwrite output handle linked list), memcpy_ctx,
+hash_header_hook, hash_func_hook, tls12_server_finished,
+tls12_client_finished, ver_accept, ver_sh, ver_force, svr_dsp1,
+svr_dsp2, clt_dsp1, clt_dsp2, clt_dsp3
+
+**Output field IDs (from firmware literal pools):**
+- Server MD5: 0x15180000, Server SHA-1: 0x15480000
+- Client MD5: 0x085F0000, Client SHA-1: 0x086F0000
+- Master secret: 0x07A90000 (read via stream_read 0x40EF8EF8)
+
+**PRF function (0x414C6B98) internals:**
+- Entry: push {r0-r7,lr}; sub sp,#0x24 (4 bytes replaceable with b.w)
+- Calling convention: r0=seed_handle, r1=seed_len(0x4D), r2=secret_handle,
+  r3=secret_len, [sp]=output_handle_ptr_addr, [sp+4]=output_len
+- Output handle uses linked list: node+0x10=data_buf, node+0x22=data_len,
+  node+0x08=next_node
+- Called from master secret derivation (0x414C6F1A) and key expansion
+  (0x414C71FA) — both need SHA-256 PRF for TLS 1.2
+
+**PRF hook design:**
+- For TLS 1.2 (session+0x15E == 0x0303): cache seed+secret from handles,
+  run original PRF (which produces wrong MD5+SHA1 output), then compute
+  correct SHA-256 PRF and overwrite the output handle's linked list data
+- For non-TLS-1.2: execute original instructions and continue (transparent)
+- Keystone CBZ range pitfall: CBZ max offset = 126 bytes; replaced with
+  cmp+beq.w for distances > 126
+
+**Emulator-verified (Unicorn ARM):**
+- SHA-256 init/update/final: 3 test vectors (empty, abc, 100×'a')
+- HMAC-SHA256: standard test vector
+- PRF-SHA256 single-iteration: 12-byte output
+- PRF-SHA256 multi-iteration: 12B, 32B, 48B (master secret), 104B (key expansion)
+- All match Python hashlib/hmac reference
+
+**Known gaps (before testing on device):**
+- ClientHello may need signature_algorithms extension for TLS 1.2 servers
+  (RFC 5246 §7.4.1.4.1 — many servers require it)
+- Cipher suite: using existing TLS_RSA_WITH_AES_128_CBC_SHA (0x002F) which
+  maps to SHA-256 PRF under TLS 1.2 (RFC 5246 §7.4.9)
+- Global SHA-256 state: single-session only (INIT_FLG/SESS_PTR)
+- Same-pointer session reuse won't trigger reinit (rare edge case)
+
+**Explicit IV for CBC cipher suites (TLS 1.1+ requirement):**
+- TLS 1.0: implicit IV (running IV = last ciphertext block of previous record)
+- TLS 1.1+: explicit IV (random 16B prepended to each record)
+- Record format change: [encrypted] → [IV(16B)][encrypted]
+
+**CRITICAL FINDING: Qualcomm crypto engine already supports TLS 1.1+ explicit IV!**
+- CCS handler at 0x40ED3632 has 3-way version check at 0x40ED3762:
+  - SSL 3.0 (version == 0x0003): mode = 1
+  - TLS 1.0 (version == 0x0103): mode = 2
+  - TLS 1.1+ (all others): mode = 3 ← EXPLICIT IV MODE
+- Mode is passed as [sp+4] parameter to CIPHER_B at 0x40ED3790
+- BOTH encrypt and decrypt contexts use the same mode (checks at 0x40ED3762 and 0x40ED37C4)
+- The Qualcomm team implemented crypto for TLS 1.1+ but capped version at 1.0
+- Our version-uncapping patch triggers mode=3, which should handle explicit IV natively
+- **Hypothesis: no additional record layer hooks needed for AES-CBC**
+- Verification: device test with AES-128-CBC-SHA will confirm
+
+SecSSL source structure (Z:\M7630AAABQMNZM1260065\AMSS\...\securemsm\ssl\src\):
+- secssltx.c — record layer TX (send/encrypt)
+- secsslrx.c — record layer RX (receive/decrypt)
+- secsslhsp.c — handshake protocol (our hooks are here)
+- secsslcsp.c — ChangeCipherSpec protocol
+- secsslalp.c — alert protocol
+- secsslkeygen.c — key generation
+- secsslasn.c, secsslcert.c, secssli.c, secssltask.c, secssleap.c, secsslhttp.c
+
+Record layer details:
+- Record send veneer: 0x40EFDD94 (Qualcomm dispatch, 4 callers in handshake code)
+- Record layer behind dispatch veneers — can't trace statically
+- Cipher veneers: CIPHER_A=0x40EFDBE4, CIPHER_B=0x40EFDBE8, CIPHER_C=0x40EFDBEC
+- 103 cipher veneer calls found in SSL handshake+lib area
+- IV field IDs: 0x083A0000 (client write IV), 0x084A0000 (server write IV)
+  - Referenced in CCS handler literal pool at 0x40ED3894/0x40ED3898
+  - Written by key expansion at 0x414C742C/0x414C7444
+- Cipher parameter table at 0x414C724E:
+  - AES-128-CBC-SHA: MAC=20, key=16, IV=16 (at 0x414C732C)
+  - RC4-SHA: MAC=20, key=16, IV=0 (at 0x414C72C4)
+  - 3DES-CBC-SHA: MAC=20, key=24, IV=8 (at 0x414C730A)
+  - RC4-MD5: MAC=16, key=16, IV=0 (at 0x414C7360)
+- No TLS extensions (no SNI, no signature_algorithms) in SecSSL ClientHello
+  - Version check at 0x414C738C: SSL 3.0 → 0x414C6F88, TLS 1.x → 0x414C7080
+  - No TLS extensions (no SNI, no signature_algorithms) in SecSSL ClientHello
+  - AES S-box at 0x40F7C23E (crypto library); AES likely hardware-accelerated by CE
+  - Encryption functions NOT yet located — need device traffic capture to trace
+
+**Test plan (device):**
+1. Flash patched firmware via dload (flash_tls12.py --apply)
+2. Run tls12_test_server.sh on X230 (AES mode: openssl s_server + AES-128-CBC-SHA)
+3. On BB browser, navigate to https://<X230-ip>:4443/
+4. Observe server log for:
+   a. ClientHello: verify client_version = 0x0303 (TLS 1.2)
+   b. ServerHello: verify selected cipher = AES128-SHA
+   c. ChangeCipherSpec + Finished: if handshake completes → mode=3 works!
+   d. If Finished fails → explicit IV not handled, need record layer hooks
+5. If handshake succeeds, test with real HTTPS sites (NAS, etc.)
+6. If fails at Finished, capture with tcpdump mode to analyze record format
+Expected: mode=3 in CIPHER_B already handles explicit IV natively
+
+**Deliverables:**
+- tls12/tls12_patch.py: patch assembler (--apply generates patched SFI)
+- tls12/flash_tls12.py: targeted dload patcher (--verify/--apply/--revert)
+- tls12/test_sha256.py: Unicorn emulator test suite
+- tls12/tls12_test_server.sh: test server (aes/capture modes)
+- firmware/UMTS/rim0x07001204_tls12.sfi: patched firmware ready to flash
+
+**Working solution (parallel track): MiniTls13 (Java, Bouncy Castle J2ME)**
+- TLS 1.3 handshake proven on device
+- NasBox (WebDAV browser) working on device via MiniTls13
+- BbProxy (local HTTP→HTTPS proxy) built, enables native browser access via TLS 1.3
+
+### BbProxy — Local HTTPS Proxy App
 
 Build a BB app that acts as an HTTP proxy on 127.0.0.1:8080:
 - BB browser proxy → localhost:8080

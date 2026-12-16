@@ -241,8 +241,9 @@ class BBFlash:
         payload = rest[8:] if len(rest) > 8 else b''
         return crc_recv == crc_calc, size, seq, region, payload
 
-    def drain_seq(self, timeout=500):
-        """Drain and ACK any pending SEQ_HANDSHAKE packets."""
+    def drain_seq(self, timeout=20):
+        """Drain and ACK any pending SEQ_HANDSHAKE packets.
+        Short timeout (20ms) so the write hot-loop doesn't block 500ms/chunk."""
         while True:
             r = self.rx(timeout)
             if r is None:
@@ -303,6 +304,53 @@ class BBFlash:
         ok, size, seq, region, payload = self.bl_cmd(2, 0x000DF0)
         log("  crc_ok=%s region=0x%06x" % (ok, region))
         return ok
+
+    def write_chunk(self, offset, data):
+        """Write 256 bytes at offset (region 0x0004F0).
+
+        Decoded from flash2.pcap: [offset:4LE][chunklen:4LE][data:256].
+        """
+        assert len(data) == 256, f"write_chunk needs exactly 256 bytes, got {len(data)}"
+        payload = struct.pack('<II', offset, 256) + data
+        ok, size, seq, region, resp = self.bl_cmd(3, 0x0004F0, payload)
+        if region & 0xFF == 0xFF:
+            return True
+        log("  write_chunk at 0x%08x: region=0x%06x (expected 0x0004FF)" % (offset, region))
+        return False
+
+    def write_firmware(self, fw_data, base_addr=0x40000000, progress_cb=None):
+        """Write full firmware image via BootLoader write protocol.
+
+        1. init_write
+        2. write 256-byte chunks
+        3. Reports progress via callback(bytes_written, total_bytes)
+        """
+        total = len(fw_data)
+        log("Writing %d bytes (%d chunks of 256)..." % (total, (total + 255) // 256))
+
+        if not self.init_write():
+            log("ERROR: init_write failed!")
+            return False
+
+        offset = 0
+        while offset < total:
+            chunk = fw_data[offset:offset+256]
+            if len(chunk) < 256:
+                chunk = chunk + b'\xFF' * (256 - len(chunk))
+
+            if not self.write_chunk(base_addr + offset, chunk):
+                log("ERROR: write_chunk failed at offset 0x%08x" % offset)
+                return False
+
+            offset += 256
+            if progress_cb:
+                progress_cb(offset, total)
+            elif offset % (256 * 100) == 0:
+                pct = offset * 100 // total
+                log("  %d%% (%d / %d)" % (pct, offset, total))
+
+        log("Write complete: %d bytes" % total)
+        return True
 
 
 def _try_open_bl(bb):
@@ -491,6 +539,46 @@ def do_507_then_bootloader(bb):
     return False
 
 
+def do_write_firmware(bb, fw_path):
+    """Erase AMSS, write firmware from file, reset."""
+    if not os.path.isfile(fw_path):
+        log("ERROR: firmware file not found: %s" % fw_path)
+        return
+
+    with open(fw_path, 'rb') as f:
+        fw_data = f.read()
+    log("Loaded firmware: %s (%d bytes)" % (fw_path, len(fw_data)))
+
+    if not try_bootloader(bb):
+        return
+
+    log("*** STEP 1: Erase AMSS ***")
+    if not bb.erase_flash():
+        log("ERROR: erase failed!")
+        return
+
+    log("*** STEP 2: Write firmware ***")
+    t0 = time.time()
+
+    def progress(written, total):
+        if written % (256 * 256) == 0 or written >= total:
+            elapsed = time.time() - t0
+            rate = written / elapsed if elapsed > 0 else 0
+            eta = (total - written) / rate if rate > 0 else 0
+            log("  %d / %d bytes (%.1f%%) %.0f B/s ETA %.0fs" % (
+                written, total, written*100/total, rate, eta))
+
+    if not bb.write_firmware(fw_data, progress_cb=progress):
+        log("ERROR: write failed!")
+        log("*** DEVICE MAY BE IN INCONSISTENT STATE ***")
+        log("*** DO NOT RESET — try re-running write ***")
+        return
+
+    elapsed = time.time() - t0
+    log("Write complete in %.1f seconds (%.0f B/s)" % (elapsed, len(fw_data)/elapsed))
+    log("Reset device to boot with new firmware.")
+
+
 def main():
     p = argparse.ArgumentParser(description='BB 9900 BootLoader (Linux, decoded from pcap)')
     p.add_argument('--info', action='store_true', help='Read flash info only')
@@ -498,12 +586,16 @@ def main():
     p.add_argument('--interrupt', action='store_true', help='Erase + USB reset = dload')
     p.add_argument('--trigger-507', action='store_true',
                    help='Erase net_rim_os to get 507 state, then open BootLoader')
+    p.add_argument('--write-firmware', metavar='FILE',
+                   help='Erase AMSS and write firmware from .sfi file')
     args = p.parse_args()
 
     bb = BBFlash()
 
     if args.trigger_507:
         do_507_then_bootloader(bb)
+    elif args.write_firmware:
+        do_write_firmware(bb, args.write_firmware)
     elif args.info:
         do_info(bb)
     elif args.erase_only:
