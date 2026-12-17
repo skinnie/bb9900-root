@@ -5,8 +5,13 @@ Requires: device already in 0fca:8001 RAMLoader state (use ramload_fix.py
 to get there from BootROM 0fca:0001).
 
 Protocol (from flash2.pcap RE + static LDRAppend analysis):
-  B0 handshake → D9 (read buffer B) → F5/F8 (partition query) →
+  47-frame preamble (from pcap) → D9 (read buffer B) →
+  F5/F8 (file/partition query) →
   [EE(block) → FD(block,data) × N] × M → C0(0x40) commit → EF reset
+
+Host sends ONLY: EE, FD, C0(0x40C0), EF(0x80EF).
+Replies: EE→0xDE, FD→0xDF, C0→0x06, EF→0xC7.
+DE and DF are REPLY opcodes, NOT host commands (do not send them).
 
 No signature verification exists in LDRAppend's write path (confirmed
 by 6-layer static audit of 0x40012F20→0x40015E0C→0x4000779C→0x40009580).
@@ -92,7 +97,7 @@ class LDRFlash:
 
     def b0_handshake(self):
         log("B0 handshake...")
-        r = self.sock2_cmd(0x00B0)
+        r = self.sock2_cmd(0x00B0, b"\x00" * 8)
         cmd, payload, _ = self.parse_sock2_reply(r)
         if cmd == 0x00D0:
             log("  B0 OK, reply:", payload.hex() if payload else "(empty)")
@@ -117,57 +122,61 @@ class LDRFlash:
 
     # --- F5/F8 partition query ---
 
-    def query_partitions(self):
-        log("Querying partitions via F5/F8...")
+    def query_partitions(self, max_index=8):
+        """Query file/partition entries via F5/F8.
+
+        F5 entries are filesystem-level (NFC_java, OlympiaW, Saas.elf),
+        not raw NAND partitions. Reply is 68-byte payload:
+          [u32 idx][u32 start_block][u32 end_block][u32 size_or_offset]
+          [u32 magic 0x5770A1A9][u32 flags][u32 0x34][u32 x]
+          [name at payload+32, NUL-terminated]
+        """
+        log("Querying entries via F5/F8...")
         parts = []
-        for i in range(4):
+        for i in range(max_index):
             payload = struct.pack("<I", i)
             r = self.sock2_cmd(0x00F5, payload)
             cmd, data, _ = self.parse_sock2_reply(r)
             if cmd is None:
                 log("  F5(%d) no reply" % i)
-                continue
-            # F8 reply expected
-            if cmd == 0x00F8 and data and len(data) >= 8:
-                start = struct.unpack_from("<I", data, 0)[0]
-                end = struct.unpack_from("<I", data, 4)[0]
-                parts.append((i, start, end))
-                log("  Part %d: blocks 0x%04X - 0x%04X (%d blocks)" %
-                    (i, start, end, end - start))
+                break
+            if cmd == 0x00F8 and data and len(data) >= 12:
+                idx = struct.unpack_from("<I", data, 0)[0]
+                start = struct.unpack_from("<I", data, 4)[0]
+                end = struct.unpack_from("<I", data, 8)[0]
+                name = ""
+                if len(data) >= 40:
+                    name_bytes = data[32:]
+                    nul = name_bytes.find(0)
+                    if nul >= 0:
+                        name = name_bytes[:nul].decode("ascii", errors="replace")
+                parts.append((i, start, end, name))
+                log("  %d: blocks 0x%04X - 0x%04X (%d blocks) %s" %
+                    (i, start, end, end - start, name))
+            elif cmd == 0x0015:
+                log("  F5(%d) rejected (0x15) — no more entries" % i)
+                break
             else:
                 log("  F5(%d) reply cmd=0x%04X len=%d" %
                     (i, cmd or 0, len(data) if data else 0))
-                # Try reading F8 as separate response
-                r2 = self.rx_sock2(2000)
-                cmd2, data2, _ = self.parse_sock2_reply(r2)
-                if cmd2 == 0x00F8 and data2 and len(data2) >= 8:
-                    start = struct.unpack_from("<I", data2, 0)[0]
-                    end = struct.unpack_from("<I", data2, 4)[0]
-                    parts.append((i, start, end))
-                    log("  Part %d: blocks 0x%04X - 0x%04X (%d blocks)" %
-                        (i, start, end, end - start))
         return parts
 
     # --- EE erase block(s) ---
     # EE erases flash blocks and flushes pending write data.
-    # Packet layout: +4=block(4), +8=byte_span(4), ..., +20=mode_M(4), +24=count_N(4)
-    # Short form (len < 0x24): erases one block, span S at +8
-    # Extended form (len >= 0x24): erases N blocks starting at B, N at +24
-    # Reply on success: 0xDE with 01 00 00 00
+    # 36-byte payload (from pcap analysis):
+    #   Bulk erase (1 block):  block | 0x00010000 | 0*5 | 3 | 1
+    #   Wipe (N blocks):       block | 0x00800000 | 0*5 | 1 | 0x80
+    #   Write-phase first EE:  block | 0x10000 | 0 | checksum | size | 0x104 | ... | 2 | 1
+    # Reply on success: 0xDE with payload 01 00 00 00.
     # Flag 0x40030D30 set to 1 on success.
 
     def ee_erase(self, block, num_blocks=1):
-        if num_blocks == 1:
-            payload = struct.pack("<I", block)
-            payload += struct.pack("<I", BLOCK_SIZE)
-            r = self.sock2_cmd(0x00EE, payload)
-        else:
-            payload = struct.pack("<I", block)
-            payload += struct.pack("<I", num_blocks * BLOCK_SIZE)
-            payload += b"\x00" * 16
-            payload += struct.pack("<I", 0)  # M != 3, so erase runs
-            payload += struct.pack("<I", num_blocks)
-            r = self.sock2_cmd(0x00EE, payload)
+        payload = struct.pack("<I", block)
+        payload += struct.pack("<I", num_blocks * 0x10000)
+        payload += b"\x00" * 20  # 5 zero u32s
+        payload += struct.pack("<I", 3)  # mode=3 (bulk erase)
+        payload += struct.pack("<I", num_blocks)
+        r = self.sock2_cmd(0x00EE, payload, timeout=15000)
         cmd, data, _ = self.parse_sock2_reply(r)
         if cmd == 0x00DE:
             return True
@@ -183,6 +192,10 @@ class LDRFlash:
         payload = struct.pack("<I", block) + b"\x00" * 4 + data_chunk
         r = self.sock2_cmd(0x00FD, payload, timeout=10000)
         cmd, data, _ = self.parse_sock2_reply(r)
+        if cmd == 0x00DF:
+            return True
+        if cmd is not None:
+            log("  FD reply: 0x%04X (expected 0xDF)" % cmd)
         return cmd is not None
 
     # --- C0 commit ---
@@ -283,6 +296,11 @@ def main():
 
     ldr = LDRFlash(dev)
 
+    # NOTE: B0 alone may NOT be enough to establish the sock-2 response
+    # path. The working flow in ramload_fix.py replays the full 47-frame
+    # pcap preamble (frames 10228..10542) before any command. If B0 alone
+    # doesn't get replies to D9/F5, import the preamble replay from
+    # ramload_fix.py's rl_flash module.
     if not ldr.b0_handshake():
         log("ERROR: B0 handshake failed")
         return 1
@@ -298,11 +316,11 @@ def main():
     if args.query_partitions:
         parts = ldr.query_partitions()
         if parts:
-            log("\nPartition table:")
-            for idx, start, end in parts:
-                log("  %d: 0x%04X - 0x%04X (%d blocks, ~%.1f MB)" %
+            log("\nFile/partition entries:")
+            for idx, start, end, name in parts:
+                log("  %d: 0x%04X - 0x%04X (%d blocks, ~%.1f MB) %s" %
                     (idx, start, end, end - start,
-                     (end - start) * BLOCK_SIZE / (1024 * 1024)))
+                     (end - start) * BLOCK_SIZE / (1024 * 1024), name))
         return 0
 
     if not args.input:
