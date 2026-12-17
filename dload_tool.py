@@ -366,6 +366,107 @@ def cmd_info(proto):
     proto.param_request()
 
 
+def cmd_dump_sbl(proto, outdir='.'):
+    """Dump SBL region from NAND for analysis."""
+    import os
+    os.makedirs(outdir, exist_ok=True)
+
+    # Read first 256 bytes at address 0 to find MIBIB / partition table
+    print("=== Probing NAND address ranges ===")
+    probes = [
+        (0x00000000, 0x100, "nand_0x00000000.bin", "NAND base / MIBIB"),
+        (0x40000000, 0x100, "nand_0x40000000.bin", "AMSS base (verify mapping)"),
+        (0x40000150, 0x20,  None,                   "AMSS entry point (ARM vectors)"),
+    ]
+    for addr, size, fname, desc in probes:
+        try:
+            data = proto.nand_read(addr, min(size, 0x200))
+            print(f"  0x{addr:08X} ({desc}): OK, {len(data)} bytes")
+            print(f"    First 16: {data[:16].hex()}")
+            if fname:
+                path = os.path.join(outdir, fname)
+                with open(path, 'wb') as f:
+                    f.write(data)
+                print(f"    Saved: {path}")
+        except RuntimeError as e:
+            print(f"  0x{addr:08X} ({desc}): FAILED — {e}")
+
+    # Dump first 1 MB from NAND base (should contain SBL)
+    print("\n=== Dumping first 1 MB from NAND base ===")
+    try:
+        result = bytearray()
+        total = 0x100000  # 1 MB
+        chunk = 0x200
+        for off in range(0, total, chunk):
+            data = proto.nand_read(off, chunk)
+            result.extend(data)
+            if off % 0x10000 == 0:
+                print(f"  {off:#x}/{total:#x} ({100*off//total}%)")
+        path = os.path.join(outdir, "sbl_dump_1mb.bin")
+        with open(path, 'wb') as f:
+            f.write(result)
+        print(f"  Saved {len(result)} bytes to {path}")
+    except RuntimeError as e:
+        print(f"  Dump stopped at offset 0x{off:X}: {e}")
+        if result:
+            path = os.path.join(outdir, "sbl_dump_partial.bin")
+            with open(path, 'wb') as f:
+                f.write(result)
+            print(f"  Partial dump saved: {path} ({len(result)} bytes)")
+
+
+def cmd_flip_test(proto):
+    """1-byte flip test: change AMSS version string, see if SBL catches it."""
+    # Version string "5.1.0.705" at SFI offset 0x2A8 → VA 0x400002A8
+    test_va = 0x400002A8
+    print(f"Reading AMSS version string at VA 0x{test_va:08X}...")
+    orig = proto.nand_read(test_va, 16)
+    print(f"  Original: {orig.hex()}")
+    try:
+        print(f"  As text:  {orig.decode('ascii', errors='replace')}")
+    except Exception:
+        pass
+
+    # Flip last digit: '5' (0x35) → '6' (0x36)
+    flipped = bytearray(orig)
+    flip_offset = None
+    for i, b in enumerate(flipped):
+        if b == 0x35:  # '5'
+            flip_offset = i
+            flipped[i] = 0x36  # '6'
+            break
+
+    if flip_offset is None:
+        print("  Could not find '5' byte to flip. Manual test needed.")
+        return
+
+    print(f"  Flipping byte {flip_offset}: 0x35→0x36 ('5'→'6')")
+    print(f"  Flipped: {bytes(flipped).hex()}")
+    print()
+    print("This will write 1 modified byte to NAND.")
+    print("If the device boots after reset → SBL doesn't check this region.")
+    print("If App Error 200 → SBL verifies the full image.")
+    print()
+    resp = input("Write flipped byte and reset? [y/N] ")
+    if resp.lower() != 'y':
+        print("Aborted. Original bytes untouched.")
+        return
+
+    # Write just the flipped byte
+    proto.nand_write(test_va + flip_offset, bytes([0x36]))
+    verify = proto.nand_read(test_va, 16)
+    print(f"  Verify: {verify.hex()}")
+
+    resp2 = input("Reset device now? [y/N] ")
+    if resp2.lower() == 'y':
+        proto.reset()
+        print("Device resetting. Watch dmesg for boot result.")
+        print("If App Error 200, re-enter dload mode and restore:")
+        print(f"  sudo python3 dload_tool.py unlock")
+        print(f"  sudo python3 dload_tool.py nand_write 0x{test_va + flip_offset:08X} 35")
+        print(f"  sudo python3 dload_tool.py reset")
+
+
 def main():
     parser = argparse.ArgumentParser(description='BB 9900 dload protocol tool')
     sub = parser.add_subparsers(dest='command')
@@ -384,6 +485,11 @@ def main():
     p_write = sub.add_parser('nand_write', help='Write to NAND')
     p_write.add_argument('addr', help='Hex address')
     p_write.add_argument('data', help='Hex data string')
+
+    p_sbl = sub.add_parser('dump_sbl', help='Dump SBL region from NAND')
+    p_sbl.add_argument('outdir', nargs='?', default='.', help='Output directory')
+
+    sub.add_parser('flip_test', help='1-byte flip test on AMSS version string')
 
     # Also support: dload_tool.py test (offline CRC/HDLC test, no USB)
     sub.add_parser('test', help='Offline self-test (no USB needed)')
@@ -416,6 +522,10 @@ def main():
             cmd_nand_read(proto, args.addr, args.length, args.outfile)
         elif args.command == 'nand_write':
             cmd_nand_write(proto, args.addr, args.data)
+        elif args.command == 'dump_sbl':
+            cmd_dump_sbl(proto, args.outdir)
+        elif args.command == 'flip_test':
+            cmd_flip_test(proto)
     finally:
         dev.close()
 
