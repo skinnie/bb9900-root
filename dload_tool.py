@@ -142,15 +142,27 @@ class DloadDevice:
         self.ep_in = None
         self.ep_out = None
 
-    def open(self):
+    def open(self, wait=True, timeout=60):
         import usb.core
         import usb.util
+        import time
         self.dev = usb.core.find(idVendor=self.VID, idProduct=self.PID)
+        if self.dev is None and wait:
+            print(f"Waiting for {self.VID:04x}:{self.PID:04x} (Qualcomm dload)...")
+            print("Now: remove battery → plug USB → hold trackpad → insert battery")
+            print(f"Will wait up to {timeout}s. Press Ctrl+C to abort.")
+            deadline = time.time() + timeout
+            while self.dev is None and time.time() < deadline:
+                time.sleep(1)
+                remaining = int(deadline - time.time())
+                self.dev = usb.core.find(idVendor=self.VID, idProduct=self.PID)
+                if self.dev is None:
+                    print(f"  ... waiting ({remaining}s left)", end='\r', flush=True)
+            print()
         if self.dev is None:
             raise RuntimeError(
-                f"Device {self.VID:04x}:{self.PID:04x} not found.\n"
-                "Is the device in download mode? (USB icon on screen)\n"
-                "Run with sudo if permission denied."
+                f"Device {self.VID:04x}:{self.PID:04x} not found after {timeout}s.\n"
+                "Try a different key combo (trackpad+vol-down, or power button)."
             )
         self.dev.set_configuration()
         cfg = self.dev.get_active_configuration()
