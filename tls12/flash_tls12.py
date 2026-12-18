@@ -16,7 +16,7 @@ Usage:
 import sys, os, struct, argparse
 
 sys.path.insert(0, '/media/skinnie/05a64eef-3fdf-450f-aaf7-09748f80297c/bb9900hack')
-from dload_tool import DloadProtocol
+from dload_tool import DloadDevice, DloadProtocol
 
 FW_ORIG = '/media/skinnie/05a64eef-3fdf-450f-aaf7-09748f80297c/bb9900hack/firmware/UMTS/rim0x07001204.sfi.bak'
 FW_PATCHED = '/media/skinnie/05a64eef-3fdf-450f-aaf7-09748f80297c/bb9900hack/firmware/UMTS/rim0x07001204_tls12.sfi'
@@ -169,7 +169,9 @@ def main():
     patches = load_patch_data()
     print(f"Loaded {len(patches)} patch regions ({sum(len(p[3]) for p in patches)} bytes total)")
 
-    proto = DloadProtocol()
+    dev = DloadDevice()
+    dev.open()
+    proto = DloadProtocol(dev)
     proto.unlock()
 
     if args.verify:

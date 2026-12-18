@@ -73,15 +73,18 @@ cd "$HERE/out"
 cp "$DISK/bbotp/bb/res/icon.png" .
 cat > nasbox.rapc <<EOR
 MIDlet-Name: nasbox
-MIDlet-Version: 1.0.0
+MIDlet-Version: 2.0.0
 MIDlet-Vendor: NasBox
-MIDlet-Description: NAS file browser over HTTPS/WebDAV
+MIDlet-Description: NAS browser + audio + sync over TLS 1.3
 MIDlet-Jar-URL: nasbox.jar
 MIDlet-Jar-Size: $(stat -c %s nasbox.jar)
 MicroEdition-Profile: MIDP-2.0
 MicroEdition-Configuration: CLDC-1.1
-MIDlet-1: NasBox,icon.png,
+MIDlet-1: NasBox,icon.png,NasBox
 RIM-MIDlet-Flags-1: 0
+MIDlet-2: NasBox Sync,,NasBox
+RIM-MIDlet-Flags-2: 1
+RIM-MIDlet-Position-2: 0
 EOR
 
 echo "RAPC..."

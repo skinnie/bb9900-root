@@ -3291,3 +3291,48 @@ Build a BB app that acts as an HTTP proxy on 127.0.0.1:8080:
 - Fetches content over TLS 1.3, returns to browser as plain HTTP
 - Makes native BB browser + media player work with modern HTTPS sites
 - Primary use case: NAS music/podcasts via Tailscale Funnel
+
+### Consolidated status (2026-12-18)
+
+See `CONCLUSIONS_2026-12-18.md` for full verified findings. Summary:
+
+**Device state:** App Error 606 (net_rim_crypto erased, USB timeout during reload).
+Recovery via `autoloader_9900_for_chevka.exe` on P5Q Windows (proven multiple times).
+
+**No Qualcomm dload (05C6:9008) on 9900.** All 4 keys × 2 USB orders tested.
+9900 wraps everything as `0fca:0001`. Right convenience key = one-step cold-boot
+entry to BootROM (~10s window).
+
+**LDR/RAMLoader (0fca:8001) NAND write is FULLY WORKING:**
+- Protocol: preamble replay → DC (CRC read) → EE (erase) → FD (write) → C0 (commit)
+- Mapping: blob offset 0 = SFI file offset 0x08; block = 0x179 + (blob_offset-0x0c)/0x10000
+- Write verified on device: patched Ce_CodeSigning_verify + hash_verify_loop + secure-API gate
+- Post-write DC CRC readback matched patched bytes exactly
+- Tool: `bb_ldr_group.py` (pre-DC stock check, mode=2 erase/write, C0, post-DC verify)
+
+**Boot chain REJECTS patched AMSS:**
+- Patched group 0x191..0x198 (4 functions → return success): red flash, stays at 0fca:0001
+- Verifier is in BootROM (mask ROM at 0xFFFE6A0C), not in SFI code
+- SFI hash table at 0x5C4730 (~300 KiB, 32-byte hashes per region)
+- Signature blob at 0x5C46D8 (56B) + root hash at 0x5C4710 (32B)
+- CFP signature records at blob 0x123BD70 are all 0xFF (unsigned); real RIMOS sigs at 0x3137714
+- Unsigned LDRAppend also rejected by BootROM RAM-image verifier
+
+**Three Java security gates (catch-22 for module patching):**
+1. Load-time signature hash verification — rejects modified+signed modules (0x6f)
+2. Linker secureIndex check — unsigned can't reference controlled classes
+3. Linker native-method check — unsigned can't call native methods
+All three in SFI (BootROM-protected). Standalone TLS 1.2 (bbtls.cod, Bouncy Castle)
+works but can't patch stock apps without gate bypass.
+
+**Remaining #10 paths:**
+1. SFI metadata-signature bypass — blank hash table / signature blob, test if boot skips check
+2. BootROM verifier RE — fuzz channel1 opcodes for read primitive, dump BootROM at 0xFFFE0000+
+3. PSIRT 000036557 (2014) audit — SignedFileImage / RIMOS trailer parsing lengths/counts
+4. If read/exec primitive found: patch/disable SFI verifier or tethered RAM boot
+
+**TLS 1.2 firmware patch (ready, blocked on #10):**
+- 2436 bytes at 0x4067B86C: SHA-256 + HMAC + PRF-SHA256 (21 functions), emulator-verified
+- 11 branch patches, AES-128-CBC-SHA cipher, explicit IV via Qualcomm mode=3
+- flash_tls12.py: targeted patcher (--verify/--apply/--revert)
+- Needs boot chain bypass before it can be applied

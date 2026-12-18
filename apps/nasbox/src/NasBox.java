@@ -4,26 +4,57 @@ import net.rim.device.api.ui.container.*;
 import net.rim.device.api.system.*;
 import javax.microedition.io.Connector;
 import javax.microedition.io.StreamConnection;
+import javax.microedition.io.file.FileConnection;
+import javax.microedition.media.Manager;
+import javax.microedition.media.Player;
+import javax.microedition.media.PlayerListener;
 import javax.microedition.rms.RecordStore;
 import java.io.*;
+import java.util.Calendar;
+import java.util.Date;
+import java.util.Enumeration;
+import java.util.Timer;
+import java.util.TimerTask;
 import java.util.Vector;
 
 public class NasBox extends UiApplication {
     static final long GUID = 0xABCD000074A50000L;
+    static final long SYNC_STORE_KEY = 0xABCD000074A50001L;
+    static final String LOCAL_BASE = "file:///SDCard/Music/NAS/";
 
     String host, user, pass;
     int port;
     boolean useTls;
     String currentPath = "/";
 
+    // Sync settings
+    String syncFolder = "/podcasts/";
+    int syncNetMode = 0;      // 0=WiFi+3G, 1=WiFi only
+    int syncDay = -1;          // -1=every day, 1=Sun..7=Sat
+    int syncHour = 3;          // hour of day (0-23)
+    boolean syncEnabled = false;
+    long lastSyncTime = 0;
+
+    static NasBox instance;
+
     public static void main(String[] a) {
-        new NasBox().enterEventDispatcher();
+        boolean bg = ApplicationManager.getApplicationManager().inStartup();
+        NasBox app = new NasBox(bg);
+        app.enterEventDispatcher();
     }
 
-    NasBox() {
+    NasBox(boolean background) {
+        instance = this;
         try { EventLogger.register(GUID, "NasBox", EventLogger.VIEWER_STRING); } catch (Throwable t) {}
         loadSettings();
-        pushScreen(new ConnectScreen());
+        loadSyncSettings();
+        if (background) {
+            log("NasBox sync service started");
+            startSyncTimer();
+        } else {
+            pushScreen(new ConnectScreen());
+            startSyncTimer();
+        }
     }
 
     void log(String s) {
@@ -63,6 +94,220 @@ public class NasBox extends UiApplication {
         } catch (Throwable t) { log("saveSettings: " + t); }
     }
 
+    // --- Sync settings via PersistentStore ---
+
+    void loadSyncSettings() {
+        try {
+            PersistentObject po = PersistentStore.getPersistentObject(SYNC_STORE_KEY);
+            Object o = po.getContents();
+            if (o instanceof String) {
+                String[] parts = split((String) o, '\n');
+                if (parts.length >= 6) {
+                    syncFolder = parts[0];
+                    syncNetMode = Integer.parseInt(parts[1]);
+                    syncDay = Integer.parseInt(parts[2]);
+                    syncHour = Integer.parseInt(parts[3]);
+                    syncEnabled = "1".equals(parts[4]);
+                    lastSyncTime = Long.parseLong(parts[5]);
+                }
+            }
+        } catch (Throwable t) {}
+    }
+
+    void saveSyncSettings() {
+        try {
+            String s = syncFolder + "\n" + syncNetMode + "\n" + syncDay + "\n"
+                + syncHour + "\n" + (syncEnabled ? "1" : "0") + "\n" + lastSyncTime;
+            PersistentObject po = PersistentStore.getPersistentObject(SYNC_STORE_KEY);
+            po.setContents(s);
+            po.commit();
+        } catch (Throwable t) { log("saveSyncSettings: " + t); }
+    }
+
+    // --- Sync timer (checks every 30 min) ---
+
+    Timer syncTimer;
+
+    void startSyncTimer() {
+        if (syncTimer != null) return;
+        syncTimer = new Timer();
+        syncTimer.schedule(new TimerTask() {
+            public void run() { checkSyncSchedule(); }
+        }, 60000, 1800000);
+    }
+
+    void checkSyncSchedule() {
+        if (!syncEnabled) return;
+        if (host == null || host.length() == 0) return;
+
+        Calendar cal = Calendar.getInstance();
+        cal.setTime(new Date());
+        int curHour = cal.get(Calendar.HOUR_OF_DAY);
+        int curDay = cal.get(Calendar.DAY_OF_WEEK);
+
+        if (syncDay >= 0 && curDay != syncDay) return;
+        if (curHour != syncHour) return;
+
+        long now = System.currentTimeMillis();
+        if (now - lastSyncTime < 3600000) return;
+
+        if (syncNetMode == 1 && !isWifiConnected()) {
+            log("Sync skipped: WiFi not connected");
+            return;
+        }
+
+        log("Auto-sync triggered");
+        lastSyncTime = now;
+        saveSyncSettings();
+        new Thread() { public void run() { doSync(); } }.start();
+    }
+
+    static boolean isWifiConnected() {
+        try {
+            int state = WLANInfo.getWLANState();
+            return (state == WLANInfo.WLAN_STATE_CONNECTED);
+        } catch (Throwable t) { return false; }
+    }
+
+    // --- Sync engine ---
+
+    volatile boolean syncing;
+    String syncStatus = "";
+
+    void doSync() {
+        if (syncing) return;
+        syncing = true;
+        syncStatus = "Syncing...";
+        int downloaded = 0;
+        int skipped = 0;
+        try {
+            String folder = syncFolder;
+            if (!folder.endsWith("/")) folder += "/";
+
+            String xml = propfind(folder);
+            Vector entries = parsePropfind(xml, folder);
+            syncStatus = "Found " + entries.size() + " items";
+            log(syncStatus);
+
+            ensureLocalDir("");
+
+            for (int i = 0; i < entries.size(); i++) {
+                DavEntry e = (DavEntry) entries.elementAt(i);
+                if (e.isDir) {
+                    syncDir(e.href, e.name);
+                    continue;
+                }
+                if (!isAudio(e.name)) { skipped++; continue; }
+
+                String localName = sanitizeFilename(e.name);
+                if (localFileExists("", localName)) {
+                    skipped++;
+                    continue;
+                }
+
+                syncStatus = "Downloading: " + e.name;
+                log(syncStatus);
+                try {
+                    byte[] data = httpGet(e.href);
+                    saveToCard("", localName, data);
+                    downloaded++;
+                    log("Saved: " + localName + " (" + friendlySize(data.length) + ")");
+                } catch (Throwable t) {
+                    log("Download failed: " + e.name + " - " + t.getMessage());
+                }
+            }
+
+            syncStatus = "Sync done: " + downloaded + " new, " + skipped + " skipped";
+            log(syncStatus);
+        } catch (Throwable t) {
+            syncStatus = "Sync error: " + t.getMessage();
+            log(syncStatus);
+        } finally {
+            syncing = false;
+        }
+    }
+
+    void syncDir(String remotePath, String dirName) {
+        try {
+            if (!remotePath.endsWith("/")) remotePath += "/";
+            String xml = propfind(remotePath);
+            Vector entries = parsePropfind(xml, remotePath);
+
+            String localDir = sanitizeFilename(dirName);
+            ensureLocalDir(localDir);
+
+            for (int i = 0; i < entries.size(); i++) {
+                DavEntry e = (DavEntry) entries.elementAt(i);
+                if (e.isDir) continue;
+                if (!isAudio(e.name)) continue;
+
+                String localName = sanitizeFilename(e.name);
+                if (localFileExists(localDir, localName)) continue;
+
+                log("Downloading: " + localDir + "/" + e.name);
+                try {
+                    byte[] data = httpGet(e.href);
+                    saveToCard(localDir, localName, data);
+                    log("Saved: " + localDir + "/" + localName);
+                } catch (Throwable t) {
+                    log("Download failed: " + e.name + " - " + t.getMessage());
+                }
+            }
+        } catch (Throwable t) {
+            log("syncDir failed: " + dirName + " - " + t.getMessage());
+        }
+    }
+
+    // --- SD Card file operations ---
+
+    void ensureLocalDir(String subDir) {
+        try {
+            String path = LOCAL_BASE;
+            FileConnection fc = (FileConnection) Connector.open(path, Connector.READ_WRITE);
+            if (!fc.exists()) fc.mkdir();
+            fc.close();
+            if (subDir.length() > 0) {
+                path = LOCAL_BASE + subDir + "/";
+                fc = (FileConnection) Connector.open(path, Connector.READ_WRITE);
+                if (!fc.exists()) fc.mkdir();
+                fc.close();
+            }
+        } catch (Throwable t) { log("ensureLocalDir: " + t); }
+    }
+
+    boolean localFileExists(String subDir, String name) {
+        try {
+            String path = LOCAL_BASE + (subDir.length() > 0 ? subDir + "/" : "") + name;
+            FileConnection fc = (FileConnection) Connector.open(path, Connector.READ);
+            boolean exists = fc.exists();
+            fc.close();
+            return exists;
+        } catch (Throwable t) { return false; }
+    }
+
+    void saveToCard(String subDir, String name, byte[] data) throws Exception {
+        String path = LOCAL_BASE + (subDir.length() > 0 ? subDir + "/" : "") + name;
+        FileConnection fc = (FileConnection) Connector.open(path, Connector.READ_WRITE);
+        if (!fc.exists()) fc.create();
+        OutputStream os = fc.openOutputStream();
+        os.write(data);
+        os.close();
+        fc.close();
+    }
+
+    static String sanitizeFilename(String name) {
+        StringBuffer sb = new StringBuffer();
+        for (int i = 0; i < name.length(); i++) {
+            char c = name.charAt(i);
+            if (c == '/' || c == '\\' || c == ':' || c == '*'
+                || c == '?' || c == '"' || c == '<' || c == '>' || c == '|')
+                sb.append('_');
+            else
+                sb.append(c);
+        }
+        return sb.toString();
+    }
+
     // --- Connect Screen ---
 
     class ConnectScreen extends MainScreen {
@@ -88,6 +333,15 @@ public class NasBox extends UiApplication {
             menu.add(new MenuItem("Connect", 100, 10) {
                 public void run() { doConnect(); }
             });
+            menu.add(new MenuItem("Sync Settings", 200, 10) {
+                public void run() { pushScreen(new SyncSettingsScreen()); }
+            });
+            menu.add(new MenuItem("Sync Now", 300, 10) {
+                public void run() {
+                    doConnect();
+                    new Thread() { public void run() { doSync(); } }.start();
+                }
+            });
             super.makeMenu(menu, instance);
         }
 
@@ -105,6 +359,74 @@ public class NasBox extends UiApplication {
             saveSettings();
             currentPath = "/";
             pushScreen(new FileListScreen());
+        }
+    }
+
+    // --- Sync Settings Screen ---
+
+    static final String[] SYNC_NET_MODES = {"WiFi + 3G", "WiFi only"};
+    static final String[] SYNC_DAYS = {"Every day", "Sunday", "Monday", "Tuesday",
+        "Wednesday", "Thursday", "Friday", "Saturday"};
+
+    class SyncSettingsScreen extends MainScreen {
+        EditField folderF;
+        ObjectChoiceField netModeF, dayF, hourF;
+        CheckboxField enabledF;
+
+        SyncSettingsScreen() {
+            setTitle("Sync Settings");
+
+            enabledF = new CheckboxField("Auto-sync enabled", syncEnabled);
+            folderF = new EditField("NAS folder: ", syncFolder);
+            netModeF = new ObjectChoiceField("Network: ", SYNC_NET_MODES, syncNetMode);
+            dayF = new ObjectChoiceField("Day: ", SYNC_DAYS, syncDay + 1);
+
+            String[] hours = new String[24];
+            for (int i = 0; i < 24; i++) {
+                hours[i] = (i < 10 ? "0" : "") + i + ":00";
+            }
+            hourF = new ObjectChoiceField("Hour: ", hours, syncHour);
+
+            add(enabledF);
+            add(new SeparatorField());
+            add(folderF);
+            add(new SeparatorField());
+            add(new RichTextField("Downloads to: SDCard/Music/NAS/"));
+            add(new SeparatorField());
+            add(netModeF);
+            add(dayF);
+            add(hourF);
+            add(new SeparatorField());
+            String lastSync = lastSyncTime > 0
+                ? new Date(lastSyncTime).toString() : "Never";
+            add(new RichTextField("Last sync: " + lastSync));
+            if (syncing) add(new RichTextField("Status: " + syncStatus));
+        }
+
+        protected void makeMenu(Menu menu, int instance) {
+            menu.add(new MenuItem("Save", 100, 10) {
+                public void run() { doSave(); }
+            });
+            menu.add(new MenuItem("Sync Now", 200, 10) {
+                public void run() {
+                    doSave();
+                    new Thread() { public void run() { doSync(); } }.start();
+                    Dialog.alert("Sync started in background");
+                }
+            });
+            super.makeMenu(menu, instance);
+        }
+
+        void doSave() {
+            syncEnabled = enabledF.getChecked();
+            syncFolder = folderF.getText().trim();
+            if (syncFolder.length() == 0) syncFolder = "/";
+            syncNetMode = netModeF.getSelectedIndex();
+            syncDay = dayF.getSelectedIndex() - 1;
+            syncHour = hourF.getSelectedIndex();
+            saveSyncSettings();
+            Dialog.inform("Sync settings saved");
+            close();
         }
     }
 
@@ -128,6 +450,12 @@ public class NasBox extends UiApplication {
             menu.add(new MenuItem("Open", 100, 10) {
                 public void run() { openSelected(); }
             });
+            menu.add(new MenuItem("Save to Card", 150, 10) {
+                public void run() { saveSelectedToCard(); }
+            });
+            menu.add(new MenuItem("Save All Audio", 160, 10) {
+                public void run() { saveAllAudioToCard(); }
+            });
             menu.add(new MenuItem("Refresh", 200, 10) {
                 public void run() { new Thread() { public void run() { loadDir(); } }.start(); }
             });
@@ -135,6 +463,66 @@ public class NasBox extends UiApplication {
                 public void run() { goUp(); }
             });
             super.makeMenu(menu, instance);
+        }
+
+        void saveSelectedToCard() {
+            int idx = list.getSelectedIndex();
+            if (idx < 0 || idx >= entries.size()) return;
+            final DavEntry e = (DavEntry) entries.elementAt(idx);
+            if (e.isDir) { Dialog.alert("Select a file, not a folder"); return; }
+            statusField.setText("Saving: " + e.name + "...");
+            new Thread() {
+                public void run() {
+                    try {
+                        byte[] data = httpGet(e.href);
+                        ensureLocalDir("");
+                        String localName = sanitizeFilename(e.name);
+                        saveToCard("", localName, data);
+                        final String msg = "Saved: " + localName + " (" + friendlySize(data.length) + ")";
+                        log(msg);
+                        invokeLater(new Runnable() {
+                            public void run() { statusField.setText(msg); }
+                        });
+                    } catch (final Throwable t) {
+                        log("Save failed: " + t);
+                        invokeLater(new Runnable() {
+                            public void run() { statusField.setText("Save failed: " + t.getMessage()); }
+                        });
+                    }
+                }
+            }.start();
+        }
+
+        void saveAllAudioToCard() {
+            statusField.setText("Saving all audio files...");
+            new Thread() {
+                public void run() {
+                    int saved = 0, skipped = 0;
+                    ensureLocalDir("");
+                    for (int i = 0; i < entries.size(); i++) {
+                        DavEntry e = (DavEntry) entries.elementAt(i);
+                        if (e.isDir || !isAudio(e.name)) continue;
+                        String localName = sanitizeFilename(e.name);
+                        if (localFileExists("", localName)) { skipped++; continue; }
+                        try {
+                            byte[] data = httpGet(e.href);
+                            saveToCard("", localName, data);
+                            saved++;
+                            final String msg = "Saved " + saved + ": " + e.name;
+                            invokeLater(new Runnable() {
+                                public void run() { statusField.setText(msg); }
+                            });
+                        } catch (Throwable t) {
+                            log("Save failed: " + e.name + " - " + t);
+                        }
+                    }
+                    final String msg = "Done: " + saved + " saved, " + skipped + " already on card";
+                    log(msg);
+                    invokeLater(new Runnable() {
+                        public void run() { statusField.setText(msg); }
+                    });
+                }
+            }.start();
         }
 
         protected boolean navigationClick(int status, int time) {
@@ -150,6 +538,18 @@ public class NasBox extends UiApplication {
                 currentPath = e.href;
                 if (!currentPath.endsWith("/")) currentPath += "/";
                 UiApplication.getUiApplication().pushScreen(new FileListScreen());
+            } else if (isAudio(e.name)) {
+                Vector playlist = new Vector();
+                int startIdx = 0;
+                for (int i = 0; i < entries.size(); i++) {
+                    DavEntry de = (DavEntry) entries.elementAt(i);
+                    if (!de.isDir && isAudio(de.name)) {
+                        if (de == e) startIdx = playlist.size();
+                        playlist.addElement(de);
+                    }
+                }
+                UiApplication.getUiApplication().pushScreen(
+                    new AudioPlayerScreen(playlist, startIdx));
             } else {
                 UiApplication.getUiApplication().pushScreen(new FileViewScreen(e));
             }
@@ -173,7 +573,8 @@ public class NasBox extends UiApplication {
                 final String[] labels = new String[parsed.size()];
                 for (int i = 0; i < parsed.size(); i++) {
                     DavEntry e = (DavEntry) parsed.elementAt(i);
-                    labels[i] = (e.isDir ? "[DIR] " : "") + e.name
+                    String prefix = e.isDir ? "[DIR] " : (isAudio(e.name) ? "[>] " : "");
+                    labels[i] = prefix + e.name
                         + (e.size > 0 ? " (" + friendlySize(e.size) + ")" : "");
                 }
                 UiApplication.getUiApplication().invokeLater(new Runnable() {
@@ -224,6 +625,192 @@ public class NasBox extends UiApplication {
                     public void run() { content.setText("Error: " + t.getMessage()); }
                 });
             }
+        }
+    }
+
+    // --- Audio Player Screen ---
+
+    static boolean isAudio(String name) {
+        String n = name.toLowerCase();
+        return n.endsWith(".mp3") || n.endsWith(".aac") || n.endsWith(".m4a")
+            || n.endsWith(".wma") || n.endsWith(".wav") || n.endsWith(".ogg")
+            || n.endsWith(".amr") || n.endsWith(".flac");
+    }
+
+    static String audioContentType(String name) {
+        String n = name.toLowerCase();
+        if (n.endsWith(".mp3")) return "audio/mpeg";
+        if (n.endsWith(".aac")) return "audio/aac";
+        if (n.endsWith(".m4a")) return "audio/mp4";
+        if (n.endsWith(".wma")) return "audio/x-ms-wma";
+        if (n.endsWith(".wav")) return "audio/wav";
+        if (n.endsWith(".ogg")) return "audio/ogg";
+        if (n.endsWith(".amr")) return "audio/amr";
+        if (n.endsWith(".flac")) return "audio/flac";
+        return "audio/mpeg";
+    }
+
+    class AudioPlayerScreen extends MainScreen implements PlayerListener {
+        Vector playlist;
+        int trackIdx;
+        Player player;
+        RichTextField trackField, statusField, progressField;
+        volatile boolean closing;
+
+        AudioPlayerScreen(Vector playlist, int startIdx) {
+            this.playlist = playlist;
+            this.trackIdx = startIdx;
+            setTitle("NAS Audio");
+            DavEntry e = (DavEntry) playlist.elementAt(trackIdx);
+            trackField = new RichTextField("Track: " + e.name);
+            statusField = new RichTextField("Loading...");
+            progressField = new RichTextField(trackInfo());
+            add(trackField);
+            add(new SeparatorField());
+            add(statusField);
+            add(progressField);
+            add(new SeparatorField());
+            add(new RichTextField("Menu: Play/Pause, Next, Prev, Stop"));
+            startPlayback();
+        }
+
+        String trackInfo() {
+            return "Track " + (trackIdx + 1) + " of " + playlist.size();
+        }
+
+        protected void makeMenu(Menu menu, int instance) {
+            if (player != null) {
+                int state = player.getState();
+                if (state == Player.STARTED) {
+                    menu.add(new MenuItem("Pause", 100, 10) {
+                        public void run() { doPause(); }
+                    });
+                } else {
+                    menu.add(new MenuItem("Play", 100, 10) {
+                        public void run() { doResume(); }
+                    });
+                }
+            }
+            menu.add(new MenuItem("Next", 200, 10) {
+                public void run() { nextTrack(); }
+            });
+            menu.add(new MenuItem("Previous", 300, 10) {
+                public void run() { prevTrack(); }
+            });
+            menu.add(new MenuItem("Stop", 400, 10) {
+                public void run() { stopPlayback(); }
+            });
+            super.makeMenu(menu, instance);
+        }
+
+        protected boolean keyChar(char c, int status, int time) {
+            if (c == ' ') {
+                if (player != null && player.getState() == Player.STARTED) doPause();
+                else doResume();
+                return true;
+            }
+            return super.keyChar(c, status, time);
+        }
+
+        void startPlayback() {
+            stopPlayer();
+            final DavEntry e = (DavEntry) playlist.elementAt(trackIdx);
+            updateUI("Loading: " + e.name, e.name);
+            new Thread() {
+                public void run() {
+                    try {
+                        byte[] audioData = httpGet(e.href);
+                        if (closing) return;
+                        log("Audio loaded: " + audioData.length + " bytes");
+                        ByteArrayInputStream bais = new ByteArrayInputStream(audioData);
+                        player = Manager.createPlayer(bais, audioContentType(e.name));
+                        player.addPlayerListener(AudioPlayerScreen.this);
+                        player.realize();
+                        player.prefetch();
+                        player.start();
+                        updateUI("Playing", e.name);
+                    } catch (final Throwable t) {
+                        log("Play fail: " + t);
+                        updateUI("Error: " + t.getMessage(), e.name);
+                    }
+                }
+            }.start();
+        }
+
+        void updateUI(final String status, final String track) {
+            invokeLater(new Runnable() {
+                public void run() {
+                    statusField.setText(status);
+                    if (track != null) trackField.setText("Track: " + track);
+                    progressField.setText(trackInfo());
+                }
+            });
+        }
+
+        void doPause() {
+            try {
+                if (player != null && player.getState() == Player.STARTED) {
+                    player.stop();
+                    updateUI("Paused", null);
+                }
+            } catch (Throwable t) { log("Pause err: " + t); }
+        }
+
+        void doResume() {
+            try {
+                if (player != null && player.getState() == Player.PREFETCHED) {
+                    player.start();
+                    DavEntry e = (DavEntry) playlist.elementAt(trackIdx);
+                    updateUI("Playing", e.name);
+                }
+            } catch (Throwable t) { log("Resume err: " + t); }
+        }
+
+        void nextTrack() {
+            if (trackIdx < playlist.size() - 1) {
+                trackIdx++;
+                startPlayback();
+            }
+        }
+
+        void prevTrack() {
+            if (trackIdx > 0) {
+                trackIdx--;
+                startPlayback();
+            }
+        }
+
+        void stopPlayback() {
+            stopPlayer();
+            updateUI("Stopped", null);
+        }
+
+        void stopPlayer() {
+            if (player != null) {
+                try { player.stop(); } catch (Throwable t) {}
+                try { player.deallocate(); } catch (Throwable t) {}
+                try { player.close(); } catch (Throwable t) {}
+                player = null;
+            }
+        }
+
+        public void playerUpdate(Player p, String event, Object data) {
+            if (event.equals(PlayerListener.END_OF_MEDIA)) {
+                if (trackIdx < playlist.size() - 1) {
+                    trackIdx++;
+                    startPlayback();
+                } else {
+                    updateUI("Playlist complete", null);
+                }
+            } else if (event.equals(PlayerListener.ERROR)) {
+                updateUI("Player error: " + data, null);
+            }
+        }
+
+        public boolean onClose() {
+            closing = true;
+            stopPlayer();
+            return super.onClose();
         }
     }
 
