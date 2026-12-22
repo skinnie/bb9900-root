@@ -4,6 +4,20 @@
 > [FINDINGS_2026-12-22.md](FINDINGS_2026-12-22.md) and
 > [FINDINGS_2026-12-21.md](FINDINGS_2026-12-21.md).
 
+## Late update (2026-12-22)
+
+- Reboot-persistent `/store` and NVS writes verified; USB mass storage must be
+  disconnected for `/store` alias access.
+- NVS tag `0x32` is a time offset, not the signing policy flag.
+- Unsigned module auto-start remains blocked by the RRT signature gate; dummy
+  signatures are rejected (`0x6f`).
+- **Reboot-persistent one-tap root re-entry is proven**: home-screen shortcut
+  in DB `0x41` → `http://192.168.1.73:8080/reentry`; after clean
+  shutdown/power-on, tapping it runs the full browser exploit chain
+  (`REENTRY_DONE`). Browser history also persists.
+- Practical persistent-control progress: ~90%. Fully automatic zero-touch
+  boot root remains blocked by the RRT gate.
+
 ## Current status (2026-12-22)
 
 - **Browser exploit → kernel code execution is confirmed.** The sort-UAF

@@ -127,3 +127,61 @@ it to `0`.
 - Never `readdir()` on `/dev/*` device nodes.
 - Never `mmap` `/dev/graphics/driver` with a non-zero offset.
 - Keep every test reversible and zero raw scratch before returning.
+
+
+## Late 2026-12-22 update — persistence, re-entry, and auto-start findings
+
+### Verified persistent primitives
+
+- `/store` alias works only while USB mass storage is disconnected; host
+  `BLACKBERRY1/2` mounts hold the mmc1 partition and make alias opens return
+  `fd=-1`.
+- `/store` file writes persist across reboot:
+  - `/store/tmp/p138.txt` = `PERSIST_STAGE138`
+  - `/store/applications/BP3.cod` = 1,632-byte COD (`de c0 ff ff` header)
+- NVS tag `8` write/read/delete persists across reboot:
+  - write value `0x53454731`, used length `0x344 → 0x368`
+  - post-reboot readback matched, delete restored used length to `0x360`
+- NVS write path commits internally: `0x4024aaf4` calls `0x4024a96c`.
+
+### NVS tag 0x32 clarification
+
+- `0x401a24cc` adds `ctx+0x198/0x19c` (tag `0x32`) to clock `0x401a244c`.
+- `0x401a22d0` adds `ctx+0x1a0/0x1a4/0x1a8` (tag `0x31`) to a clock value.
+- Both are time offsets/counters; tag `0x32` low word changes with time.
+  Do not treat it as a code-signing policy flag.
+
+### VFS path cache (complete live set)
+
+| Path | Node | Mount | Hash | Len |
+|---|---|---|---|---|
+| `sys/net` | `0x605001e8` | `0x6050026c` | `0x0b0664b4` | 7 |
+| `media/usd` | `0x60500324` | `0x605003ac` | `0x0af41f24` | 9 |
+| `media/mmc` | `0x60500464` | `0x605004ec` | `0x0af43183` | 9 |
+| `sys/media/mmc` | `0x605005a4` | `0x60500630` | `0x01f641f3` | 13 |
+
+### Auto-start / RRT gate
+
+- `BootProbe` module 158 (`uid=0x6B2A91ED`) installed, but no auto-start.
+- Dummy signatures (`0x33`, `0x545252`) rejected with JavaLoader `0x6f`.
+- `/store/applications/BP3.cod` not auto-loaded.
+- RRT/AppManager gate requires valid RSA signature for key `0x545252`; no
+  data-only bypass found.
+
+### Browser DB / re-entry
+
+- Live DB IDs: Browser Bookmarks `0x17`, Browser Folders `0x1a`, Browser
+  Options `0x1c`, Icon Arrangement `0x41`.
+- DB `0x41` shortcut target:
+  `sc.0.net_rim_bb_browser_daemon.{"uid":867793597,"target":"http://192.168.1.73:8080/reentry"}`.
+- `/reentry` serves the full stage124 exploit chain; after clean
+  shutdown/power-on the shortcut persisted and `REENTRY_*` beacons completed
+  through `REENTRY_DONE`.
+- Browser history also persists and can load `/reentry`.
+
+### Safety notes
+
+- Never open `/services/*`, never stat/open `/media/*`, never `readdir()` on
+  `/dev/*`, never `mmap /dev/graphics/driver` with a non-zero offset.
+- Keep `/store` alias operations while USB mass storage is disconnected.
+- Restore every temporary node/table/hook write in the same stage.

@@ -3,6 +3,40 @@
 Canonical, up-to-date snapshot of the project. Supersedes older handoff notes
 where they conflict.
 
+## Latest update — persistent re-entry and persistence validation (2026-12-22 late)
+
+- **USB mass storage was the post-reboot `/store` blocker**: the alias and
+  `/store` enumeration failed while `BLACKBERRY1/2` were mounted on the host;
+  unplugging USB restored the alias immediately (stages 130/132).
+- **VFS path-cache nodes enumerated** (stage 134): `sys/net`, `media/usd`,
+  `media/mmc` (`/store`, node `0x60500464`, mount `0x605004ec`), and
+  `sys/media/mmc` (`/system`, node `0x605005a4`, mount `0x60500630`).
+- **`/store` writes persist across a real reboot**: `/store/tmp/p138.txt`
+  (`PERSIST_STAGE138`) and `/store/applications/BP3.cod` (valid COD header)
+  were written via the alias and read back after reboot (stages 138–141).
+- **NVS writes persist across a real reboot**: tag `8 = 0x53454731` was
+  written, verified, persisted across reboot, then deleted cleanly
+  (stages 142–148). The write path commits internally (`0x4024aaf4` calls
+  `0x4024a96c`).
+- **NVS tag `0x32` is a time offset, not the signing policy**: `0x401a24cc`
+  adds `ctx+0x198/0x19c` (tag `0x32`) to the clock from `0x401a244c`;
+  `0x401a22d0` similarly adds `ctx+0x1a0/0x1a4/0x1a8` (tag `0x31`). The low
+  word of tag `0x32` changes with time. Do not write it as a policy bypass.
+- **Unsigned module auto-start remains blocked**: `BootProbe` (module 158,
+  `uid=0x6B2A91ED`) installed via JavaLoader/OTA but produced no boot beacon;
+  dummy signatures (`0x33`, `0x545252`) were rejected by JavaLoader (`0x6f`);
+  `/store/applications/BP3.cod` was not auto-loaded. Round-2/3 offline reviews
+  found no data-only RRT/signature bypass.
+- **Reboot-persistent one-tap root re-entry is proven**: a home-screen
+  shortcut stored in DB `0x41` (Icon Arrangement) points to
+  `http://192.168.1.73:8080/reentry`; after a clean shutdown/power-on the
+  shortcut persisted, loaded `/reentry`, and ran the full browser exploit
+  chain (`REENTRY_LOADED` … `REENTRY_DONE`). Browser history also persisted.
+- **Current position:** in-session root, persistent `/store` and NVS writes,
+  and one-tap browser re-entry are all confirmed. Remaining gap is fully
+  automatic zero-touch boot execution, blocked by the RRT signature gate.
+  Practical persistent-control progress is ~90%.
+
 ## Major update — kernel code execution + safe `/store` access (2026-12-22)
 
 - **Arbitrary kernel R/W** via KGSL shared-memory wrappers and a forged
