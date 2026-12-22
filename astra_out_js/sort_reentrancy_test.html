@@ -1,0 +1,44 @@
+<!doctype html>
+<html><head><meta charset="utf-8"><title>sort trigger test</title>
+<style>body{background:#fff;color:#000;font-family:monospace;font-size:16px;padding:8px;} pre{white-space:pre-wrap;}</style>
+</head><body><pre id="out">loading...</pre>
+<script>
+var out = document.getElementById('out');
+function beacon(s) { try { (new Image()).src = "/b?e=" + encodeURIComponent(s) + "&t=" + (new Date().getTime()); } catch (e) {} }
+function log(s) { out.innerHTML += s + "\n"; beacon(s); }
+function yieldThen(fn) { setTimeout(fn, 250); }
+
+log("PAGE_LOADED");
+log("STAGE1_CONTROL_START");
+yieldThen(function () {
+    try {
+        var a = [];
+        for (var i = 0; i < 8; i++) a[i] = 8 - i;
+        var n = 0;
+        var r = a.sort(function (x, y) { n++; return x - y; });
+        log("STAGE1_OK " + r.join(",") + " calls=" + n);
+    } catch (e) { log("STAGE1_EXC " + e); }
+
+    log("STAGE2_TRIGGER_START");
+    yieldThen(function () {
+        try {
+            var arr = [];
+            for (var i = 0; i < 64; i++) arr[i] = 1000000 + i;
+            var calls = 0;
+            log("BEFORE_SORT");
+            var res = arr.sort(function (x, y) {
+                calls++;
+                if (calls === 1) {
+                    arr[512] = 2000000;
+                    log("GREW length=" + arr.length);
+                }
+                if (calls <= 4) beacon("cmp" + calls);
+                return x - y;
+            });
+            log("SORT_RETURNED calls=" + calls + " len=" + res.length);
+        } catch (e) { log("TRIGGER_EXC " + e); }
+        log("DONE");
+    });
+});
+</script>
+</body></html>

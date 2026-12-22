@@ -1,3 +1,9 @@
+> **Update 2026-12-20:** Boot-chain verification findings here still
+> stand, but subsequent tests (v9/v10/v11 up to 0.342) confirmed that any
+> modified OSBL is rejected at boot. The active route is now the confirmed
+> Olympia JavaScriptCore `Array.prototype.sort` UAF (CVE-2012-3748 class).
+> See [STATUS.md](STATUS.md) and [FINDINGS_2026-12-20.md](FINDINGS_2026-12-20.md).
+
 # BB 9900 bootloader/TLS 1.2 — consolidated conclusions (2026-12-18)
 
 For sharing with Claude. This supersedes/corrects parts of `FINDINGS_2026-12-17.md`.

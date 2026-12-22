@@ -8,6 +8,48 @@ This is a research project documenting the BB 9900's USB protocols,
 code signing behavior, and filesystem access — all from Linux,
 no Windows or BlackBerry Desktop Manager required.
 
+## Current Status (2026-12-22)
+
+- **Device baseline:** BlackBerry Bold 9900 (HWID `0x07001204`), stock
+  chevka **7.1.0.342 / OSBL 5.1.0.276**; recoverable with the stock
+  `autoloader_9900_for_chevka.exe` on Windows.
+- **Bootloader/OSBL patching is closed on the current evidence:** patched
+  OSBL builds v7/v9/v10/v11 flash correctly but are rejected at boot
+  (5 red blinks, `0fca:0001`); the boot chain enforces the RIMOS signature
+  trailers. E5/CREAD is session-encrypted with a non-recoverable key;
+  unsigned/patched LDRAppend is rejected at JUMP; DC is a CRC32 block oracle
+  with no fallback OSBL copy in readable NAND.
+- **Browser engine exploit — native ARM code execution (2026-12-21):**
+  the Olympia JavaScriptCore `Array.prototype.sort` comparator-reentrancy
+  UAF (CVE-2012-3748 class, WebKit bug 97603) is present in both 342 and
+  1098. On stock 342 the full chain now works live on hardware: addrof,
+  fake `SparseArrayValueMap` arbitrary read/write, fake `JSArray` vtable
+  dispatch through OWK callback gadget `0x39de94`, JSC `reprotectRegion`
+  (`0x6542fc`) -> syscall `0x3d` at OWK `0x25e970` (`prot=5`, RX), ARM
+  shellcode execution from the reclaimed `A_S` heap page, clean return to
+  JavaScript, and marker readback (`S16_GOT 305419896` / `S16_SUCCESS`).
+- **Kernel code execution + safe `/store` access (2026-12-22):**
+  KGSL shared-memory forged `memdesc` gives arbitrary kernel read/write.
+  Redirecting `/dev/null`'s read handler (`0x4be375fc`) to a stub in the RX
+  page executed code in kernel mode; the stub wrote `0xdeadbeef` to kernel
+  data `0x4be2bd80`, then the handler and marker were restored. A safe
+  reversible rename of the live `media/mmc` mount entry to `tmp/mmc12`
+  provided native `/store` (mmc1) access alongside `/system` (mmc2).
+  Remaining gap: reboot-persistent root (~75–80% overall).
+- **Post-exploit browser sandbox (2026-12-21):** native syscall harness now
+  covers `open/close/read/write/stat/fstat/lseek/readdir/mkdir/unlink/rmdir/
+  mprotect/ftruncate/isatty/mmap/poll`; root is an ephemeral sandbox
+  (`/etc`+`/tmp` writes vanish on reboot). Safe boundaries recorded:
+  `open("/services/*")` and `/media/*` access shut the phone down;
+  `readdir` on `/dev/*` nodes freezes it. OS image/policy globals at
+  `0x40000000` are not mapped in the browser process.
+- **Detailed current snapshot:** [STATUS.md](STATUS.md).
+- **Latest findings:** [FINDINGS_2026-12-22.md](FINDINGS_2026-12-22.md),
+  [FINDINGS_2026-12-21.md](FINDINGS_2026-12-21.md),
+  [FINDINGS_2026-12-20.md](FINDINGS_2026-12-20.md),
+  [astra_out_js/KERNEL_RW_ROOT_PROGRESS.md](astra_out_js/KERNEL_RW_ROOT_PROGRESS.md),
+  and [astra_out_js/JS_SORT_REVIEW.md](astra_out_js/JS_SORT_REVIEW.md).
+
 ## Key Findings
 
 ### Code signing is a warning, not fatal
@@ -54,6 +96,22 @@ then the RAMLoader handles flash erase (cmd `0xEE`) and
 write (cmd `0xFD`, 16 KB pages).  No NVS operations in this path.
 
 ## Tools
+
+### Flash / analysis / browser-test additions (2026-12-19/20)
+
+- `ldr_dc_scan.py`, `ldr_dc_full.py`, `ldr_dc_gap.py`, `ldr_dc_prefix100.py`,
+  `ldr_dc_overflow.py` — RAMLoader DC CRC32 oracle mapping/probing.
+- `ldr_restore_full.py`, `ldr_restore_stock.py` — LDR stock-block restore
+  helpers (see STATUS.md warning about the fallback replay path).
+- `ldr_cread_probe.py`, `ldr_e5_map.py`, `ldr_nand_dump.py` — E5/CREAD probes.
+- `build_v9_opencode.py` .. `build_v11_opencode.py` — patched autoloader
+  builders (all rejected at boot).
+- `astra_out/` — SFI metadata / DC oracle / factory image static analysis.
+- `astra_out_js/` — JavaScriptCore `Array.prototype.sort` review, function
+  map, on-device browser test pages (`sort_reentrancy_test.html`,
+  `sort_reclaim_test.html`, `sort_addrof_test.html`), and the full
+  native-code-execution page (`sort_codeexec_stage16.js` / `.html`).
+
 
 ### bb9900_rootkit.py
 

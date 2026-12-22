@@ -67,20 +67,33 @@ def wait_any_rim(timeout=20.0):
 
 def main():
     # ---- 1. wait for BootROM 0001 ----
-    log("waiting for 0fca:0001 (fresh boot: must see device disappear first) ...")
     bb = R.BBRam()
-    if not os.environ.get('BB_NOWAIT'):
+    if os.environ.get('BB_DIRECT'):
+        log("BB_DIRECT: skipping all wait, connecting to 0001 immediately ...")
+    elif not os.environ.get('BB_NOWAIT'):
+        log("waiting for 0fca:0001 (fresh boot: must see device disappear first) ...")
         t0 = time.time()
         while time.time() - t0 < 600:
             if usb.core.find(idVendor=0x0fca) is None:
                 break
             time.sleep(0.2)
         log("device gone (or 10 min) — now waiting for fresh 0fca:0001 ...")
-    bb.dev = bb.find(0x0001, timeout=28800)
-    if not bb.dev:
-        log("ERROR: no 0fca:0001"); return 1
-    log("found 0001 at bus %d addr %d" % (bb.dev.bus, bb.dev.address))
-    bb.claim()
+    else:
+        log("BB_NOWAIT: skipping disappear wait, finding 0001 ...")
+    for _attempt in range(60):
+        bb.dev = bb.find(0x0001, timeout=28800)
+        if not bb.dev:
+            log("ERROR: no 0fca:0001"); return 1
+        log("found 0001 at bus %d addr %d" % (bb.dev.bus, bb.dev.address))
+        try:
+            bb.claim()
+            break
+        except Exception as e:
+            log("claim failed (%s), retrying ..." % e)
+            time.sleep(0.3)
+            bb.dev = None
+    else:
+        log("ERROR: could not claim 0001 after 60 attempts"); return 1
     bb.seq = 0
     bb.handshake(include_extprop=False)
     log("handshake done")
@@ -434,7 +447,7 @@ def main():
             for bi in range(8):
                 block = start + bi
                 blk = data[bi*BLK:(bi+1)*BLK]
-                params = struct.pack('<II', block, BLK) + b'\x00'*20 + struct.pack('<II', int(os.environ.get('WRITE_MODE','2'),0), 1)
+                params = struct.pack('<II', block, BLK) + b'\x00'*20 + struct.pack('<II', int(os.environ.get('WRITE_MODE','3'),0), 1)
                 ee = rl_pkt(ch, 0x00EE, params)
                 log("GROUP: block 0x%x EE" % block)
                 bb.tx(ee); got = read_full(5.0)
@@ -505,6 +518,67 @@ def main():
                 except Exception as e:
                     log("GROUP: EF exception: %s" % e)
             log("=== FLASH_GROUP done ok=%s ===" % ok)
+            return 0
+        if os.environ.get('FLASH_SFI'):
+            sfi_path = '/media/skinnie/05a64eef-3fdf-450f-aaf7-09748f80297c/bb9900hack/firmware/UMTS/rim0x07001204.sfi'
+            sfi = bytearray(open(sfi_path, 'rb').read())
+            BLK = 0x10000
+            SFI_HDR = 0x14
+            g3_off = SFI_HDR + (0x191 - 0x179) * BLK
+            struct.pack_into('<HH', sfi, 0x2B4, 0, 0)
+            sfi[g3_off+0x2DCB4:g3_off+0x2DCB4+8] = bytes.fromhex('0100a0e31eff2fe1')
+            sfi[g3_off+0x2CCF4:g3_off+0x2CCF4+8] = bytes.fromhex('0100a0e31eff2fe1')
+            sfi[g3_off+0x0D878:g3_off+0x0D878+8] = bytes.fromhex('0000a0e31eff2fe1')
+            sfi_data = sfi[SFI_HDR:]
+            n_full = len(sfi_data) // BLK
+            remainder = len(sfi_data) % BLK
+            n_blocks = n_full + (1 if remainder else 0)
+            if remainder:
+                sfi_data += b'\xff' * (BLK - remainder)
+            log("FLASH_SFI: %d blocks (%d full + %d bytes remainder), patches applied" % (n_blocks, n_full, remainder))
+            c1, c2 = struct.unpack_from('<HH', sfi, 0x2B4)
+            log("FLASH_SFI: verify counts zeroed: %d,%d" % (c1, c2))
+            drain_all("pre-sfi", quiet=0.3, max_total=1.0)
+            ok = True
+            t_start = time.time()
+            for bi in range(n_blocks):
+                block = 0x179 + bi
+                blk = sfi_data[bi*BLK:(bi+1)*BLK]
+                params = struct.pack('<II', block, BLK) + b'\x00'*20 + struct.pack('<II', 2, 1)
+                ee = rl_pkt(ch, 0x00EE, params)
+                bb.tx(ee); got = read_full(5.0)
+                if got is None or len(got) < 8 or struct.unpack_from('<H', got, 6)[0] != 0x00DE:
+                    log("FLASH_SFI: block 0x%x EE not DE -- abort (got %s)" % (block, got.hex() if got else None)); ok = False; break
+                drain_all("sfi-ee", quiet=0.08, max_total=0.3)
+                offs = [(0, 16364), (16364, 16364), (32728, 16364), (49092, 16364), (65456, 80)]
+                for idx, (o, ln) in enumerate(offs):
+                    params = struct.pack('<I', block) + b'\x00'*4 + blk[o:o+ln]
+                    frame = rl_pkt(ch, 0x00FD, params)
+                    bb.tx(frame); got = read_full(5.0)
+                    if got is None:
+                        log("FLASH_SFI: block 0x%x FD %d NO REPLY -- abort" % (block, idx+1)); ok = False; break
+                    drain_all("sfi-fd", quiet=0.06, max_total=0.2)
+                if not ok: break
+                if bi % 50 == 0 or bi == n_blocks - 1:
+                    elapsed = time.time() - t_start
+                    rate = (bi+1) / elapsed if elapsed > 0 else 0
+                    eta = (n_blocks - bi - 1) / rate if rate > 0 else 0
+                    log("FLASH_SFI: %d/%d blocks (%.0fs elapsed, ~%.0fs left)" % (bi+1, n_blocks, elapsed, eta))
+            if ok:
+                c0 = rl_pkt(ch, 0x40C0, b'')
+                log("FLASH_SFI: sending C0")
+                bb.tx(c0); got = read_full(10.0)
+                log("FLASH_SFI: C0 reply %s" % (got.hex() if got else None))
+                drain_all("sfi-c0", quiet=0.3, max_total=1.0)
+                if not os.environ.get('BB_NOWAIT'):
+                    ef = rl_pkt(ch, 0x80EF, b'')
+                    log("FLASH_SFI: sending EF")
+                    try:
+                        bb.tx(ef); got = read_full(5.0)
+                        log("FLASH_SFI: EF reply %s" % (got.hex() if got else None))
+                    except Exception as e:
+                        log("FLASH_SFI: EF exception: %s" % e)
+            log("=== FLASH_SFI done ok=%s (%.0fs) ===" % (ok, time.time() - t_start))
             return 0
         if os.environ.get('RESTORE8'):
             sfi_path = '/media/skinnie/05a64eef-3fdf-450f-aaf7-09748f80297c/bb9900hack/firmware/UMTS/rim0x07001204.sfi'
