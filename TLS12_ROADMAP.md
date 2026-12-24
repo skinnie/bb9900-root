@@ -80,3 +80,31 @@ Primitives already present in `net_rim_crypto.cod` (verified via disasm 2026-12-
 - Baseline: `cert_dump/modules/net_rim_crypto_BACKUP.cod` (stock).
 
 Related memory: [[bb9900-tls12-patch-plan]], [[bb9900-stock-tls-location]], [[bb9900-cod-signing]], [[bb9900-root-access]].
+
+---
+
+## Current live implementation state (2026-12-24)
+
+The plan above was the early module/class map. The active implementation
+route is now **in-memory bytecode/data patching of stock `net_rim_crypto-10`**
+after the browser → kernel R/W → `/reentry` chain, not firmware reflashing.
+
+- Working baseline: `TLSPRF`/digest operands changed to `SHA256Digest`,
+  `Finished` seed length/offset 32, D1/D6 class/string data updated; verified
+  against the TLS 1.2 test server (`analyze3`: `dig sha256`, `mac sha1`,
+  `macok True`, `vdmatch True`, Finished `len=48` implicit IV).
+- In progress: explicit-IV CBC framing in `SSLRecordProtocol.generateEncryptor`
+  (logical `0x63a7`) and `SSLBlockDecryptor.read` (logical `0x205f`), with
+  per-boot page scan + section RW + byte writes + `DCCIMVAC`/`ICIALLU`.
+- Current blocker: `generateEncryptor` patch calls `engine.setIV(iv)` via
+  `invokevirtual_short` on the interface-typed `BlockEncryptorEngine`
+  return from `getEncryptorEngine()`; `setIV` is only on concrete
+  `AESCBCEncryptorEngine`/`CBCEncryptorEngine`. Next step is the no-`setIV`
+  variant (`state.getIV().getData()` prepended to wire + decryptor
+  extra-block shift), then per-record IV reset.
+- Full notes, boot #11 layout, bytecode hex, and external-repo relevance:
+  see [FINDINGS_2026-12-24.md](FINDINGS_2026-12-24.md).
+- Related external projects: `wumbomumbo/SocketTLS` is an app-level
+  BouncyCastle TLS 1.2 library (fallback/reference only, not system-wide);
+  `stanw47/Blackberry-9930-Research` is a same-platform RRT/boot-chain/
+  browser research cross-check.

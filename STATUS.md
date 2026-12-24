@@ -1,9 +1,37 @@
-# BB 9900 Project Status — 2026-12-22
+# BB 9900 Project Status — 2026-12-24
 
 Canonical, up-to-date snapshot of the project. Supersedes older handoff notes
 where they conflict.
 
-## Latest update — persistent re-entry and persistence validation (2026-12-22 late)
+## Latest update — system-wide TLS 1.2 in-place patch (2026-12-24)
+
+- **Working TLS 1.2 PRF/Finished baseline:** in-memory patches to stock
+  `net_rim_crypto-10` (P5/P8 digest code, D1/D6 data, `Finished` transcript
+  length 32) make the stock stack complete the TLS 1.2 handshake with the
+  test server. `analyze3` verifies `dig sha256`, `mac sha1`,
+  `iv 16 implicit`, `macok True`, `vdmatch True` (Finished `len=48`).
+- **Explicit-IV record framing (in progress):** patched
+  `SSLRecordProtocol.generateEncryptor` (logical `0x63a7`, P6 `+0x537`)
+  and `SSLBlockDecryptor.read` (logical `0x205f`, P2 `+0x1ef`). Byte-level
+  write readback is verified (`byte0=0x0e`, `byte4=0x0c→0x7c`), but the
+  first post-patch ClientHello still fails before emission: TCP accepts,
+  no ClientHello bytes, server times out, phone stays alive.
+- **Isolated cause:** `getEncryptorEngine()` is declared as the interface
+  `BlockEncryptorEngine` (crypto-1 class #17, only `encrypt`,
+  `getBlockLength`, `getAlgorithm`). Calling `engine.setIV(iv)` via
+  `invokevirtual_short slot4` on that interface-typed local is invalid;
+  `setIV` exists only on the concrete `AESCBCEncryptorEngine` /
+  `CBCEncryptorEngine`. Cache-clean (`DCCIMVAC` before `ICIALLU`) was also
+  added; the clean fallback is `ENC_v4` (no `engine.setIV`, prepend
+  `state.getIV().getData()` bytes) plus the decryptor extra-block shift.
+- **Details / external repo review:** see
+  [FINDINGS_2026-12-24.md](FINDINGS_2026-12-24.md). Related external
+  projects: `wumbomumbo/SocketTLS` (app-level TLS 1.2 fallback/reference,
+  not system-wide) and `stanw47/Blackberry-9930-Research` (9930
+  boot-chain/RRT/browser research cross-check; note its NVS `0x32` claim
+  conflicts with live 9900 behavior where `0x32` is a clock offset).
+
+## Prior update — persistent re-entry and persistence validation (2026-12-22)
 
 - **USB mass storage was the post-reboot `/store` blocker**: the alias and
   `/store` enumeration failed while `BLACKBERRY1/2` were mounted on the host;

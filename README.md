@@ -8,7 +8,7 @@ This is a research project documenting the BB 9900's USB protocols,
 code signing behavior, and filesystem access — all from Linux,
 no Windows or BlackBerry Desktop Manager required.
 
-## Current Status (2026-12-22)
+## Current Status (2026-12-24)
 
 - **Device baseline:** BlackBerry Bold 9900 (HWID `0x07001204`), stock
   chevka **7.1.0.342 / OSBL 5.1.0.276**; recoverable with the stock
@@ -35,7 +35,21 @@ no Windows or BlackBerry Desktop Manager required.
   data `0x4be2bd80`, then the handler and marker were restored. A safe
   reversible rename of the live `media/mmc` mount entry to `tmp/mmc12`
   provided native `/store` (mmc1) access alongside `/system` (mmc2).
-  Remaining gap: reboot-persistent root (~75–80% overall).
+  Remaining gap: reboot-persistent zero-touch autostart (RRT signing gate).
+- **Reboot-persistent one-tap root re-entry (2026-12-22):** a home-screen
+  shortcut in DB `0x41` points to the local `/reentry` browser page; it
+  survives reboot and re-runs the full browser exploit chain. `/store` and
+  NVS writes also persist.
+- **System-wide TLS 1.2 in-place patch (2026-12-24, in progress):** stock
+  `net_rim_crypto-10` is patched in RAM (PRF SHA-256, Finished hash length,
+  digest/classref data) and now completes the TLS 1.2 test-server handshake
+  with `analyze3` `dig sha256`, `mac sha1`, `macok True`,
+  `vdmatch True` (Finished `len=48`, implicit IV). Explicit-IV record
+  framing for TLS 1.1/1.2 is being finished: both target methods
+  (`generateEncryptor`, `SSLBlockDecryptor.read`) write and verify, and
+  the latest failure is isolated to `engine.setIV` being called on an
+  interface-typed (`BlockEncryptorEngine`) value. See
+  [FINDINGS_2026-12-24.md](FINDINGS_2026-12-24.md) and `tls342/`.
 - **Post-exploit browser sandbox (2026-12-21):** native syscall harness now
   covers `open/close/read/write/stat/fstat/lseek/readdir/mkdir/unlink/rmdir/
   mprotect/ftruncate/isatty/mmap/poll`; root is an ephemeral sandbox
@@ -44,7 +58,8 @@ no Windows or BlackBerry Desktop Manager required.
   `readdir` on `/dev/*` nodes freezes it. OS image/policy globals at
   `0x40000000` are not mapped in the browser process.
 - **Detailed current snapshot:** [STATUS.md](STATUS.md).
-- **Latest findings:** [FINDINGS_2026-12-22.md](FINDINGS_2026-12-22.md),
+- **Latest findings:** [FINDINGS_2026-12-24.md](FINDINGS_2026-12-24.md),
+  [FINDINGS_2026-12-22.md](FINDINGS_2026-12-22.md),
   [FINDINGS_2026-12-21.md](FINDINGS_2026-12-21.md),
   [FINDINGS_2026-12-20.md](FINDINGS_2026-12-20.md),
   [astra_out_js/KERNEL_RW_ROOT_PROGRESS.md](astra_out_js/KERNEL_RW_ROOT_PROGRESS.md),
@@ -215,13 +230,12 @@ Bypass without an active Desktop session).
 
 ## NVS Property 0x32
 
-NVS property `0x32` controls code signing enforcement at the bootrom level.
-Setting it to `0` would be a full signing bypass.  However:
-
-- NVS is not accessible via DFTP or the Desktop channel databases
-- The BbDevMgr muxer sub-channel protocol (needed for NVS) is undocumented
-- AppLoader/Loader.exe never touches NVS during flash operations
-- **In practice, NVS 0x32 is not needed** — unsigned apps already run
+Earlier notes described NVS property `0x32` as a code-signing/JVM-secure
+flag. Live 9900 testing later corrected this: on 7.1.0.342, tag `0x32` is
+read as a clock/time offset and is **not** a signing bypass — do not write
+it as one. Unsigned custom apps still run when manually launched (except
+controlled APIs), but unsigned system modules/autostart are blocked by the
+native RRT signature gate. See `STATUS.md` and `FINDINGS_2026-12-24.md`.
 
 ## Acknowledgments
 

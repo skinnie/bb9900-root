@@ -1,0 +1,31 @@
+{
+  "code_size": 53512,
+  "data_size": 24492,
+  "TLSHandshakeProtocol_codestart": 33110,
+  "TLSHandshakeProtocol_codeend": 34926,
+  "finished_off": 33645,
+  "class29_routine_offsets": [
+    33132,
+    33308,
+    33645,
+    34078,
+    34664,
+    34796,
+    34858,
+    34873,
+    34890
+  ],
+  "TLSPRF_range": [
+    34926,
+    35291
+  ],
+  "TLSP_hash_range": [
+    35291,
+    35811
+  ],
+  "TLSRecordProtocol_range": [
+    35811,
+    36072
+  ],
+  "marker_data_off": 15756
+}

@@ -1,0 +1,92 @@
+{
+  "base": "reconstructed from chevka_payload.bin (code gap-removed 0xd108, data gap-PRESENT 0x8fac) == net_rim_crypto-10_342.cod",
+  "output": "/media/skinnie/05a64eef-3fdf-450f-aaf7-09748f80297c/bb9900hack/tls342/net_rim_crypto-10_342_tls12.cod",
+  "output_size": 90336,
+  "code_size": 53512,
+  "data_size": 36780,
+  "sha256digest_identifier_enc": "53484132353644b1651b",
+  "sha256digest_identifier_data_offset": 14836,
+  "full_secret_prf_second_pass": false,
+  "patches": [
+    {
+      "section": "code",
+      "offset": 34873,
+      "offset_hex": "0x8839",
+      "original": "160103",
+      "patched": "160303",
+      "note": "TLSHandshakeProtocol.getLocalVersion: ireturn_sipush 0x0301 -> 0x0303 (TLS1.2)"
+    },
+    {
+      "section": "code",
+      "offset": 35937,
+      "offset_hex": "0x8c61",
+      "original": "160103",
+      "patched": "160303",
+      "note": "TLSRecordProtocol.getLocalVersion: ireturn_sipush 0x0301 -> 0x0303 (TLS1.2)"
+    },
+    {
+      "section": "code",
+      "offset": 33748,
+      "offset_hex": "0x83d4",
+      "original": "2424",
+      "patched": "2420",
+      "note": "finished (send path): bipush 36 -> 32  (verify_data seed length)"
+    },
+    {
+      "section": "code",
+      "offset": 33763,
+      "offset_hex": "0x83e3",
+      "original": "2410",
+      "patched": "2400",
+      "note": "finished (send path): bipush 16 -> 0   (2nd getDigest write offset)"
+    },
+    {
+      "section": "code",
+      "offset": 33872,
+      "offset_hex": "0x8450",
+      "original": "2424",
+      "patched": "2420",
+      "note": "finished (recv path): bipush 36 -> 32  (verify_data seed length)"
+    },
+    {
+      "section": "code",
+      "offset": 33887,
+      "offset_hex": "0x845f",
+      "original": "2410",
+      "patched": "2400",
+      "note": "finished (recv path): bipush 16 -> 0   (2nd getDigest write offset)"
+    },
+    {
+      "section": "code",
+      "offset": 35127,
+      "offset_hex": "0x8937",
+      "original": "670040393a01030004",
+      "patched": "cccccccccccccccccc",
+      "note": "TLSPRF.xorBytes(byte[],int,int): NOP the first (P_MD5) P_hash.xorBytes call so only the P_SHA1 slot (rerouted to SHA-256) contributes"
+    },
+    {
+      "section": "data",
+      "offset": 14836,
+      "offset_hex": "0x39f4",
+      "original": "53534c3a2053656e742065",
+      "patched": "53484132353644b1651b00",
+      "note": "overwrite harmless debug string head with encoded \"SHA256Digest\\0\""
+    },
+    {
+      "section": "data",
+      "offset": 27318,
+      "offset_hex": "0x6ab6",
+      "original": "de17",
+      "patched": "f439",
+      "note": "classref[15] MD5Digest clsName 0x17de -> 0x39f4 (SHA256Digest)"
+    },
+    {
+      "section": "data",
+      "offset": 27326,
+      "offset_hex": "0x6abe",
+      "original": "b419",
+      "patched": "f439",
+      "note": "classref[16] SHA1Digest clsName 0x19b4 -> 0x39f4 (SHA256Digest)"
+    }
+  ]
+}
