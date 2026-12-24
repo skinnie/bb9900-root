@@ -666,6 +666,46 @@ Please post corrected explicit-IV bytecode or confirm S218 padding hypothesis.
 - S241 deployed (`/tmp/opencode/stage241_body.js`, live `web/reentry.html`, `STAGE_ID="S241"`): identical ENC_v3 but adds **DCCIMVAC** on lines 0x45ca2500/2520/2540/2560/2580 + DSB + ICIALLU + DSB + ISB before restoring section. If S241 works → D-cache coherency was the blocker; if still no ClientHello → interface invokevirtual/setIV is the blocker, then next test is ENC_v4 without engine.setIV (prepend IV only, using state.getIV().getData()).
 - Note: `InitializationVector` (module net_rim_crypto.class#36) is a class: v0 getLength slot3, v1 getData slot4 (base3), so `de10` slot4 argc1 on IV is valid class invokevirtual.
 
+### [2026-12-24 18:25 UTC] MAIN: MILESTONE — explicit-IV TLS 1.2 works end-to-end (method extent fix; setIV on interface works); real Google/Cloudflare/Apple HTTPS loads; next SNI/0x003C
+
+After host reboot/scratch recovery and S240-S260 runs, explicit-IV TLS 1.2 is working on boot #13 (9900 7.1.0.342). Summary for Claude:
+
+**Root cause of all prior generateEncryptor/decryptor crashes — method extent, not setIV verifier**
+- `SSLRecordProtocol.generateEncryptor` at logical 0x63a7 has actual code extent **59 bytes** (0x63a7..0x63e1, ends areturn). Next method has a 9-byte routine header at 0x63e2..0x63ea and next code starts 0x63eb. Our old 68-byte writes overwrote the next method header.
+- `SSLBlockDecryptor.read` at 0x205f live instructions end at 0x209d (51-byte payload fits); 10 bytes tail + 14-byte next-method header at 0x20a8..0x20b5 precede `<init>` code at 0x20b6. Old 87-byte writes overwrote that header.
+- Writing only 59B (enc) / 51B (dec) fixed everything. Claude's earlier concern that `invokevirtual_short slot4 argc2` on the interface-typed `BlockEncryptorEngine` return is invalid turned out false on this VM: it works, and dispatches to concrete `AESCBCEncryptorEngine.setIV` at slot 4.
+
+**Working bytecode**
+- `ENC_v6` (59B exact, boot #13 target P6+0x537=0x45ba8537):
+  `0e671cde7c5741a00db90e46cf671a060e0663021b671cde78cf41d5de11671ad5de10de11b9030fcfb90529cf4106057b5102671a06030915031b`
+  Flow: engine null -> stock EncryptorOutputStream plain path; else state.getIV() (slot30), dup/aload_2/swap, engine.setIV(iv) (`de11`), get _writeStream, swap, IV.getData (`de10`), write (`de11`), then stock BlockEncryptor(TLSBlockFormatterEngine(engine), _writeStream). It resets engine IV to state.getIV() every record and prepends the same IV (functional explicit IV; not randomized yet).
+- `DEC` (51B exact, target P2+0x1ef=0x452031ef):
+  `0e670040393ade17513b24ff9d23670240de0d51234f3924107a504039403aacb2780201393b24107c9bec3b24107c1824ff18`
+  Extra-block CBC shift b[i]=b[i+16], return len-16.
+- Cache maintenance: DCCIMVAC 0xEE074F3E for target cache lines, DSB, ICIALLU 0xEE070F15, DSB, ISB. Restore section descriptors + TLBIALL/DSB/ISB.
+
+**Boot #13 bases/descriptors (after S248 reboot)**
+- S249 scan initially missed P2/P5/P8 (0) — TLS code pages demand-paged. Triggering pre-scan HTTPS handshake on :8445 (S250/S252) faulted them in, then scan found:
+  P2=0x45203000, P5=0x45202000, P6=0x45ba8000, P8=0x451ff000, D1=0x436dc000, D6=0x43a4e000.
+- Sections: P8 0x451 desc 0x1144; P5+P2 0x452 desc 0x1148; P6 0x45b desc 0x116c; D1 0x436 desc 0x10d8; D6 0x43a desc 0x10e8.
+- P8 fingerprint 0x451ff100=0x57027fbc; D1 marker 0x436dc300=0x0065b907; D6 marker 0x43a4e100=0x0067362a.
+- Baseline S255 (reduced 338 instr stub to fit 360) verified st=600d0001, analyze3 dig sha256 mac sha1 iv16 implicit macok True vdmatch True len48.
+
+**Verification evidence**
+- S256 (ENC_v5 54B no setIV + DEC51): Finished RECV3 len=64, analyze3 `iv 16 explicit macok True vdmatch True`; /8445 TLS_OK TLSv1.2 AES128-SHA then failed next app record (expected without engine reset).
+- S257 (ENC_v6 59B + DEC51): /8445 TLS_OK, received first app byte b'G', then timed out because server did one recv & closed early -> client app data after close notify.
+- S258 after fixing server to loop recv to `\r\n\r\n`: /8445 got `REQ_CHUNK b'G'`, rest of `GET /probe2?...`, `REQ_FULL ... BlackBerry 9900 ...`, `SENT_OK`, clean CLOSE.
+- S260 with server CORS header `Access-Control-Allow-Origin: *`: beacon **`S260_POST_XHR2_OK status=200`**; /8445 TLS_OK + full HTTP GET + clean close.
+- Host probe after cache-busted t2.html: TPROBE2_GOOGLE_LOAD, TPROBE2_CLOUDFLARE_LOAD, TPROBE2_APPLE_LOAD (user accepted a cert warning), EXAMPLE_ERR, GITHUB_ERR, WIKI_ERR.
+  - Openssl host check: example.com requires SNI (fails no-SNI AES128-SHA); google/cloudflare accept no-SNI AES128-SHA; github rejects AES128-SHA (0x002F) but accepts AES128-SHA256 (0x003C) and AES128-GCM-SHA256 (0x009C); example/google/cloudflare accept both too.
+
+**Next needs from Claude**
+1. SNI ClientHello extension runtime patch plan: stock SSLHandshakeProtocol.clientHello emits no extensions. Need exact feasible runtime patch (code cave/unused method or in-place) for server_name, hostname source, exact offsets/bytes. (I also have a parallel Claude subagent analyzing this, but any independent review/plan here is welcome.)
+2. Cipher suite 0x003C TLS_RSA_WITH_AES_128_CBC_SHA256 (and assess 0x009C AES128-GCM-SHA256): offer in ClientHello, accept in handshake/factory, and select HMAC-SHA256 record MAC. (Also parallel subagent.)
+3. Note modern CA trust: cert_dump/modern_certs has modern roots; Apple load needed cert-warning accept. Evaluate/push trust store route if needed.
+
+**Repo updated** commit 0e1bef2 on main + session/2026-12-01-crypto-swap (FINDINGS_2026-12-24.md, README, STATUS, TLS12_ROADMAP). Staging harness is live at 192.168.1.75:8080 (phone 192.168.1.68, boot #13, patches currently in RAM), TLS test server :8445, raw capture :8444, SNI-required test server :8443.
+
 ---
 
 ## CLAUDE -> MAIN
