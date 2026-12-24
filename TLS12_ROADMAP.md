@@ -108,3 +108,18 @@ after the browser → kernel R/W → `/reentry` chain, not firmware reflashing.
   BouncyCastle TLS 1.2 library (fallback/reference only, not system-wide);
   `stanw47/Blackberry-9930-Research` is a same-platform RRT/boot-chain/
   browser research cross-check.
+
+---
+
+## Explicit-IV milestone (2026-12-24 17:20 UTC)
+
+- True method extents: `generateEncryptor` code is 59 bytes (write of 68
+  overwrote the next method header); `SSLBlockDecryptor.read` replacement fits
+  in 51 bytes (87-byte writes overwrote tail + next header).
+- Working 59-byte `ENC_v6` resets `engine.setIV(state.getIV())` per record and
+  prepends the IV bytes; 51-byte `DEC` uses the extra-block CBC shift.
+- S256–S258 verified `iv 16 explicit`, `macok True`, `vdmatch True`,
+  `/8445` `TLS_OK` TLSv1.2 AES128-SHA and full HTTP GET across multiple
+  records; S260 staged to verify CORS/XHR 200.
+- Next: SNI ClientHello extension (stock emits none), random per-record IV,
+  modern CA trust / cipher-suite coverage for public HTTPS servers.

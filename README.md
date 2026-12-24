@@ -40,16 +40,18 @@ no Windows or BlackBerry Desktop Manager required.
   shortcut in DB `0x41` points to the local `/reentry` browser page; it
   survives reboot and re-runs the full browser exploit chain. `/store` and
   NVS writes also persist.
-- **System-wide TLS 1.2 in-place patch (2026-12-24, in progress):** stock
-  `net_rim_crypto-10` is patched in RAM (PRF SHA-256, Finished hash length,
-  digest/classref data) and now completes the TLS 1.2 test-server handshake
-  with `analyze3` `dig sha256`, `mac sha1`, `macok True`,
-  `vdmatch True` (Finished `len=48`, implicit IV). Explicit-IV record
-  framing for TLS 1.1/1.2 is being finished: both target methods
-  (`generateEncryptor`, `SSLBlockDecryptor.read`) write and verify, and
-  the latest failure is isolated to `engine.setIV` being called on an
-  interface-typed (`BlockEncryptorEngine`) value. See
-  [FINDINGS_2026-12-24.md](FINDINGS_2026-12-24.md) and `tls342/`.
+- **System-wide TLS 1.2 in-place patch (2026-12-24, explicit-IV working):**
+  stock `net_rim_crypto-10` is patched in RAM (PRF SHA-256, Finished hash
+  length, digest/classref data) and now runs TLS 1.2 with explicit-IV CBC
+  records end-to-end against the test server. `analyze3` verifies
+  `dig sha256`, `mac sha1`, `iv 16 explicit`, `macok True`,
+  `vdmatch True` (Finished `len=64`); `/8445` completes TLS 1.2
+  (`AES128-SHA`) and receives the full HTTP request across multiple records.
+  Key fix: patch only the true method extents (`generateEncryptor` 59 bytes,
+  `SSLBlockDecryptor.read` 51 bytes) — earlier 68/87-byte writes corrupted
+  the adjacent method header. Remaining for real public HTTPS: SNI
+  ClientHello extension, unpredictable per-record IV, modern suites/trust.
+  See [FINDINGS_2026-12-24.md](FINDINGS_2026-12-24.md) and `tls342/`.
 - **Post-exploit browser sandbox (2026-12-21):** native syscall harness now
   covers `open/close/read/write/stat/fstat/lseek/readdir/mkdir/unlink/rmdir/
   mprotect/ftruncate/isatty/mmap/poll`; root is an ephemeral sandbox
