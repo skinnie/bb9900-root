@@ -113,3 +113,33 @@ directive when you go idle. To keep working through the night without manual pro
    delivering final READY with no pending MAIN UPDATE. Leave the final report/status in place.
 5. Keep the same offline/read-only constraints (no phone, no `/tmp/opencode/web`, no git
    push); Main validates and commits.
+
+## MAIN UPDATE 1 — 2026-12-26T01:25Z
+
+V9 received and accepted (data_roundtrip no-op proof + budget byte-proof accepted). Do the
+**size-neutral Option 2 path first**; do **not** grow `dataSize`, re-sign, or pick Option 1/3
+without Main approval.
+
+1. **Fixups without table growth:** the native `serverKeyExchange` DH arm (and other
+   dead-code paths for our suites: ECDHE_RSA/ECDHE_ECDSA/RSA, no DHE) already contains
+   DataBuffer read call sites registered in `virtualRoutineFixups`. Reclaim/repoint existing
+   **dead-code use-site entries** in the relevant readByte/readFully/read members to the
+   `cave_ske`/CKE read sites, keeping each entry's encoded `byteLen`/table offsets unchanged
+   (re-encode the delta bytes in place; if a list becomes shorter, pad/duplicate safely or
+   use another dead site so table size is unchanged). Prove the native sites moved are dead
+   for all offered suites and live sites remain untouched. Target: **0 bytes growth**,
+   `dataSize` stays 31784.
+2. **EC256R1 reclaim scan:** run the full identifier/string-pool reference-coverage scan with
+   the correct pool base (`strings_l=13942`) and `IdDecoding`/entry lengths. Anchor every
+   reference correctly (data structures, class/typelist/member refs, code `ldc`/literal
+   operands, etc.). Find a genuinely unreferenced entry large enough for the encoded
+   `"EC256R1"` literal in place; report exact pool offset, original bytes, replacement
+   encoding, `ldc` operand/index, and re-decode proof. If no unused entry fits, report exact
+   byte proof and propose the next size-neutral option.
+3. **Alternative check (bonus):** search sibling modules (`net_rim_crypto-9`, `-2`, `-1`,
+   etc.) for an existing relocatable static helper that reads DataBuffer bytes/int/short
+   (so the cave can use `_lib` static tokens instead of registering virtual fixup sites).
+   If one exists, use it and avoid fixup growth entirely.
+4. If both size-neutral routes are proven impossible with exact bytes, stop and report;
+   otherwise emit `cave_ske`/CKE/SNI + full V9 candidate/validator/table/status and re-arm
+   the file watcher.

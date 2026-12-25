@@ -98,7 +98,8 @@ def resolve_claude_session(cfg):
         if cwd and os.path.realpath(cwd) != str(REPO):
             continue
         name = str(j.get("name", ""))
-        is_match = any(k in name for k in cfg["match_names"])
+        lname = name.lower()
+        is_match = any(k.lower() in lname for k in cfg["match_names"])
         score = (
             2 if is_match else 0,
             1 if int(pid) == int(cfg["prefer_pid"]) else 0,
@@ -225,30 +226,32 @@ def main():
             prev = state.get("snap") or {}
             status = snap["status"]
             prev_status = prev.get("status")
+            ready = status in ("idle", "shell")
+            prev_ready = prev_status in ("idle", "shell")
             last_notify = float(state.get("last_notify", 0.0))
             event_reasons = []
 
-            if status == "idle" and prev_status == "busy":
-                event_reasons.append("busy->idle")
+            if ready and prev_status == "busy":
+                event_reasons.append(f"busy->{status}")
             if (
-                status == "idle"
+                ready
                 and snap["sessionId"] == prev.get("sessionId")
                 and snap["transcript_sig"]
                 and snap["transcript_sig"] != prev.get("transcript_sig")
-                and prev_status == "idle"
+                and prev_ready
                 and time.time() - last_notify > COOLDOWN_SECONDS
             ):
-                event_reasons.append("transcript_new_while_idle")
+                event_reasons.append("transcript_new_while_ready")
             if (
-                status == "idle"
+                ready
                 and snap["deliverables_sig"] != prev.get("deliverables_sig")
                 and time.time() - last_notify > COOLDOWN_SECONDS
             ):
-                event_reasons.append("deliverables_changed_while_idle")
+                event_reasons.append("deliverables_changed_while_ready")
             if status == "missing" and prev_status not in ("missing", None):
                 event_reasons.append("session_missing")
 
-            if event_reasons and status == "idle" and not args.no_notify:
+            if event_reasons and ready and not args.no_notify:
                 if time.time() - last_notify >= COOLDOWN_SECONDS:
                     changed = changed_deliverables(prev.get("deliverables_files", {}), snap["deliverables_files"])
                     detail = ", ".join(event_reasons)
