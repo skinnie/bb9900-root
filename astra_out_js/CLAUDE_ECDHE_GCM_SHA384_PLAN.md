@@ -369,41 +369,47 @@ The existing `SSLBlockDecryptor`/encryptor with explicit IV handles AES-128-CBC-
 
 ---
 
-### M2: AES-GCM Record Layer (HARD — Recommend Defer)
+### M2: AES-GCM Record Layer via ARM Stubs
 
-**Problem**: GCM requires:
-1. AES counter mode (not available)
-2. GHASH polynomial multiplication (not available)
-3. AEAD record format (nonce construction, AAD, tag verify)
+**Problem**: GCM primitives don't exist in bytecode. **Solution**: ARM assembly.
 
-**Estimated implementation size**:
-| Component | Bytes |
-|-----------|-------|
-| GHASH multiply (GF(2^128)) | 400-600 |
-| AES-CTR wrapper | 150-200 |
-| GCM encrypt/decrypt | 200-300 |
-| Nonce/sequence management | 100 |
-| Record layer glue | 200 |
-| **Total** | **1050-1400** |
+See detailed design: **`CLAUDE_GCM_ARM_DESIGN.md`**
 
-This exceeds any available code cave. Options:
+**Key insight**: We already execute ARM code via D.zzz triggers. Create a **persistent GCM crypto stub**:
 
-**Option A: Implement in bytecode across multiple stages**
-- Use stage data payload to inject method bytecode
-- Modify classref tables to add new class
-- **Risk**: Very complex, may break module loading
+1. **Setup stub** (~350 ARM instructions, run once per session):
+   - Derive AES round keys from TLS key material
+   - Compute H = AES(K, 0^128) for GHASH
+   - Build 256-byte lookup table, store in persistent DBUF
 
-**Option B: Use BouncyCastle SocketTLS as sidecar**
-- Already present in workspace
-- Full ECDHE-GCM-SHA256 support
-- Runs as app-level TLS wrapper
-- **Drawback**: Not transparent to stock browser
+2. **Decrypt stub** (~350 ARM instructions, run per record):
+   - AES-CTR decrypt using precomputed keys
+   - GHASH verify using precomputed H-table
+   - Write plaintext to DBUF output area
 
-**Option C: Accept CBC-only limitation**
-- ECDHE_RSA_AES128_CBC_SHA256 (`0xC027`) covers many servers
-- Some podcast hosts may require GCM — test to confirm
+3. **JS glue** (new `SSLGCMDecryptor` class):
+   - Extract GCM record (nonce, ciphertext, tag)
+   - Marshal to DBUF, trigger ARM stub, read result
 
-**Recommendation**: Defer GCM until M1 is validated. Test podcast hosts with `0xC027` first.
+**Instruction budget**:
+| Component | Instructions |
+|-----------|--------------|
+| AES-128 (T-table) | 180 |
+| GHASH (256B table) | 100 |
+| CTR wrapper | 40 |
+| GCM glue | 60 |
+| **Per-stub** | **~350** ✓ |
+
+**Advantages**:
+- Native ARM performance (faster than bytecode)
+- Fits within 360-instruction limit per stub
+- Reuses existing D.zzz trigger mechanism
+
+**Risk**: Per-record trigger overhead. **Mitigation**: Batch records if possible.
+
+**Estimated effort**: 2-3 weeks (ARM code + integration + testing)
+
+**Fallback**: BouncyCastle SocketTLS as app-level wrapper
 
 ---
 

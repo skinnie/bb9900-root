@@ -1,0 +1,932 @@
+# M2 AES-GCM Design for BB 9900 OS 7.1.0.342
+
+**Author:** Claude (parallel offline session)  
+**Date:** 2026-12-25  
+**Status:** AES + CONN-STATE + SUITE-ROUTING + KEY-SCHEDULE + GCM-TRANSFORM all byte-exact/validated — only the RECORD SPLICE remains (needs the M1-style device loop, not more offline RE). 0 hard blockers. AES ordinals byte-verified; gfmul/ghash/ctr validated by execution vs NIST SP 800-38D; a full TLS 1.2 GCM record built from the bytecode primitives matches a pycryptodome AES-GCM oracle (encrypt+decrypt+tamper-reject); suite routing done via two i2s default-redirect caves (2-byte default edits @0x6e94/0x704f, mirroring M1's own); key expansion needs NO patch (data-driven). NOT marked READY only because the read/write AEAD splice cannot be execution-validated offline. See the FINAL RESOLUTION section.  
+**Scope:** TLS_ECDHE_RSA_WITH_AES_128_GCM_SHA256 (0xC02F), TLS_ECDHE_ECDSA_WITH_AES_128_GCM_SHA256 (0xC02B)
+
+---
+
+## 0. UNBLOCKED (2026-12-25)
+
+**Module map CONFIRMED from crypto-10 module table:**
+
+| Ordinal | Module |
+|--------:|--------|
+| 0 | net_rim_crypto-10 (self) |
+| 1 | net_rim_cldc |
+| 2 | net_rim_os |
+| **3** | **net_rim_crypto-1** ← AES engines |
+| 4 | net_rim_crypto |
+| 5 | net_rim_crypto-9 |
+| 6 | net_rim_smartcard |
+| 7 | net_rim_crypto-7 |
+| 8 | net_rim_crypto-6 |
+| 9 | net_rim_crypto-4 |
+| 10 | net_rim_crypto-8 |
+| 11 | net_rim_crypto-3 |
+| 12 | net_rim_crypto-5 |
+| 13 | net_rim_satsa |
+| 14 | net_rim_crypto-2 |
+
+**AES encodings below are NOT verified — RETRACTED 2026-12-25 (see §0.1).** The
+module *map* (ordinal 3 = net_rim_crypto-1, 4 = net_rim_crypto) stands, but the
+routine *ordinals* are 1098 guesses that do not hold on 342.
+
+| Operation | Bytes (1098 GUESS — unverified) | Description |
+|-----------|-------|-------------|
+| new AESKey | `b9 04 01` | new_lib mod=4 cls=1 (class id plausible) |
+| AESKey(byte[]) | `06 04 97 03 02` | rout=0x0397 — **NOT FOUND in 342** |
+| new AESEncryptorEngine | `b9 03 03` | new_lib mod=3 cls=3 (class id plausible) |
+| AESEncryptorEngine(key) | `06 03 8f 08 02` | rout=0x088f — **NOT FOUND in 342** |
+| encrypt(in,off,out,off) | `04 03 e6 06 05` | rout=0x06e6 argc=5 — **NOT FOUND in 342** |
+
+## 0.1 CORRECTION (2026-12-25 implementation pass)
+
+A byte-exact search of the real 342 `net_rim_crypto-10` code finds **zero**
+occurrences of any of the five encodings above. The earlier claim "verified
+against existing 342 code at 0x272d" is **false**: `0x272d` is
+`04 03 8f 6e 01` = `invokenonvirtual_lib mod=3 rout=0x6e8f parm=1` — a 1-arg
+getter, not the 4-arg `encrypt`. The routine numbers `0x0397 / 0x088f / 0x073e
+/ 0x06e6` were copied from a **1098** decompile; only 1098 copies of
+`net_rim_crypto-1.cod` are on disk, so the 342 ordinals are currently unknown.
+
+The `encrypt(byte[],int,byte[],int)` method itself is real (confirmed in the
+1098 `AESEncryptorEngine` decompile: `public final`, receiver + 4 args → parm=5),
+so the *shape* `04 03 <rout_lo> <rout_hi> 05` is right; only the **ordinal** is
+missing. See the implementation pass at the end of this document for the
+validated GCM logic that is parameterised on this one unknown.
+
+Previous "blocker" at 0x39f8 was a misread: that code is DH key construction
+(DHCryptoSystem #0x11, DHPublicKey #0x16), not AES CBC.
+
+---
+
+## 1. Executive Summary
+
+This document provides a **342-only design** for adding AES-128-GCM cipher suites to the BB 9900 TLS stack. Key findings:
+
+| Component | Status | Location |
+|-----------|--------|----------|
+| AES block encrypt | **EXISTS** | net_rim_crypto-1 AESEncryptorEngine |
+| AES-GCM / GHASH | **DOES NOT EXIST** | Must implement in bytecode |
+| AES-CTR mode | **DOES NOT EXIST** | Must implement using AES encrypt |
+| Record layer AEAD | **DOES NOT EXIST** | Must add new handlers |
+
+**Recommended approach:**
+1. Use `AESEncryptorEngine.encrypt()` for raw AES-128 block encryption
+2. Implement CTR mode wrapper (~80 bytes bytecode) 
+3. Implement GHASH (~200 bytes bytecode)
+4. Add GCM-specific record encrypt/decrypt handlers (~300 bytes)
+5. Total new code: ~580 bytes, fits in WTLS code cave
+
+---
+
+## 2. Ground-Truth 342 Crypto Primitives
+
+### 2.1 AES Classes (1098 decompiled, verify on 342)
+
+| Class | Module | Class ID | Key Methods |
+|-------|--------|----------|-------------|
+| AESKey | net_rim_crypto | #1 | `<init>(byte[])`, `getData()` |
+| AESDecryptorEngine | net_rim_crypto-1 | #2 | `decrypt(in[], inOff, out[], outOff)` |
+| AESEncryptorEngine | net_rim_crypto-1 | #3 | `encrypt(in[], inOff, out[], outOff)` |
+| AESCryptoToken | net_rim_crypto | #2 | Token interface |
+
+**Module numbering (CONFIRMED from crypto-10 module table):**
+- Module 3 (0x03) = **net_rim_crypto-1** (AES engines) ← KEY FOR GCM
+- Module 4 (0x04) = net_rim_crypto (AESKey, EC classes)
+- Module 5 (0x05) = net_rim_crypto-9 (TLS formatter/unformatter engines)
+- Module 14 (0x0e) = net_rim_crypto-2 (signature, digest)
+
+### 2.2 Verification Required
+
+**TODO:** Run module parser on 342 COD to confirm class ordinals match 1098. M1 found EC class IDs differ, so AES may also differ.
+
+```python
+# Verification commands:
+# 1. Extract 342 net_rim_crypto.cod and net_rim_crypto-1.cod
+# 2. Parse class descriptors to find AESKey, AESEncryptorEngine
+# 3. Compare ordinals with 1098 values
+```
+
+### 2.3 AESEncryptorEngine API
+
+From 1098 decompilation:
+
+```java
+public final class AESEncryptorEngine {
+    // Constructor: takes AESKey and block length (16)
+    public <init>(AESKey key, int blockLength);
+    public <init>(AESKey key);  // defaults to 16
+    
+    // Core encrypt method - single 16-byte block
+    public final void encrypt(byte[] input, int inOff, byte[] output, int outOff);
+    
+    // Block length accessor
+    public final int getBlockLength();  // returns 16
+}
+```
+
+**Key insight:** GCM only needs AES **encrypt** (not decrypt), since CTR mode uses encryption for both directions. The `encrypt()` method provides raw AES-128 block encryption.
+
+### 2.4 Bytecode Encoding for AES Calls
+
+Based on M1 patterns:
+
+```
+# new AESKey(byte[] keyData)
+b9 04 01     # new_lib module=4 class=1 (AESKey)
+cf           # dup
+aload keyData
+06 04 xx xx 02  # invokespecial_lib routine=xxxx argc=2
+
+# new AESEncryptorEngine(key)
+b9 05 03     # new_lib module=5 class=3 (AESEncryptorEngine)
+cf           # dup  
+aload key
+06 05 xx xx 02  # invokespecial_lib routine=xxxx argc=2
+
+# engine.encrypt(in, inOff, out, outOff)
+aload engine
+aload in
+iload inOff
+aload out
+iload outOff
+de xx        # invokevirtual_short slot=xx argc=5
+```
+
+**Routine addresses must be verified on 342.**
+
+---
+
+## 3. Record-Layer Integration Design
+
+### 3.1 TLS 1.2 GCM Record Structure
+
+```
+Wire record = type(1) || version(2) || length(2) || payload
+Payload = explicit_nonce(8) || ciphertext || tag(16)
+
+Nonce construction (12 bytes):
+  implicit_IV(4) || explicit_nonce(8)
+  implicit_IV = first 4 bytes of write IV from key expansion
+  explicit_nonce = typically sequence number
+
+AAD (13 bytes):
+  seq_num(8) || type(1) || version(2) || plaintext_length(2)
+```
+
+### 3.2 Key Expansion Changes for GCM
+
+**Current (CBC) key material:**
+```
+client_write_MAC_key    (20/32 bytes)
+server_write_MAC_key    (20/32 bytes)
+client_write_key        (16 bytes)
+server_write_key        (16 bytes)
+client_write_IV         (16 bytes)
+server_write_IV         (16 bytes)
+```
+
+**GCM key material (no MAC keys!):**
+```
+client_write_key        (16 bytes)
+server_write_key        (16 bytes)
+client_write_implicit_IV (4 bytes)
+server_write_implicit_IV (4 bytes)
+```
+
+**Patch site:** `SSLConnectionState.getConnectionState()` or key expansion in `SSLHandshakeProtocol.computeKeys()`.
+
+**Approach:** When suite is 0xC02F/0xC02B:
+- Set MAC length = 0 (no HMAC)
+- Set IV length = 4 (implicit IV only)
+- Key length = 16 (AES-128)
+- Block length = 16
+
+### 3.3 SSLConnectionState Modifications
+
+Current fields (from decompilation):
+```java
+protected SymmetricKey _cipherKey;      // AES key
+protected InitializationVector _iv;     // 16-byte IV (CBC)
+protected EncryptorEngine _encryptor;   // CBCEncryptorEngine
+protected DecryptorEngine _decryptor;   // CBCDecryptorEngine
+```
+
+**For GCM, need additional state:**
+- 4-byte implicit IV (from key expansion)
+- 8-byte sequence number for nonce/AAD
+- Pre-computed H value (AES(K, 0^128)) for GHASH
+
+**Option 1:** Add new fields to SSLConnectionState
+**Option 2:** Repurpose existing fields (IV field holds implicit_IV || H)
+**Option 3:** Create separate GCM state class
+
+**Recommendation:** Option 2 - reuse `_iv` field. Store implicit_IV in bytes 0-3, H in bytes 4-19 (20 bytes total fits in existing IV allocation).
+
+### 3.4 Record Decrypt Flow (New GCM Handler)
+
+```
+GCMDecrypt(cipherRecord):
+  1. Extract explicit_nonce (first 8 bytes)
+  2. Extract ciphertext (middle portion)
+  3. Extract tag (last 16 bytes)
+  4. Construct full nonce: implicit_IV || explicit_nonce
+  5. Construct AAD: seq_num || type || version || plaintext_len
+  6. Compute GHASH(H, AAD || ciphertext || len_block)
+  7. AES-CTR decrypt ciphertext using nonce + counter
+  8. Compute expected tag: GHASH_result XOR AES(K, nonce || 0^32)
+  9. Constant-time compare expected tag with received tag
+  10. If mismatch: throw bad_record_mac
+  11. Return plaintext
+```
+
+### 3.5 Record Encrypt Flow
+
+```
+GCMEncrypt(plaintext, type):
+  1. Generate explicit_nonce (typically increment counter)
+  2. Construct full nonce: implicit_IV || explicit_nonce
+  3. Construct AAD: seq_num || type || version || plaintext_len
+  4. AES-CTR encrypt plaintext using nonce + counter starting at 2
+  5. Compute GHASH(H, AAD || ciphertext || len_block)
+  6. Compute tag: GHASH_result XOR AES(K, nonce || 0x00000001)
+  7. Output: explicit_nonce || ciphertext || tag
+```
+
+---
+
+## 4. GHASH Implementation
+
+### 4.1 Algorithm
+
+GHASH is Galois field multiplication in GF(2^128) with polynomial x^128 + x^7 + x^2 + x + 1.
+
+```
+GHASH(H, X):
+  Y = 0
+  for each 16-byte block Xi in X:
+    Y = (Y XOR Xi) * H  (in GF(2^128))
+  return Y
+```
+
+### 4.2 GF(2^128) Multiplication
+
+Basic algorithm (bit-by-bit, no tables):
+```
+multiply(X, Y):
+  Z = 0
+  V = Y
+  for i = 0 to 127:
+    if bit i of X is set:
+      Z = Z XOR V
+    if bit 127 of V is set:
+      V = (V << 1) XOR R  # R = 0xE1000000...
+    else:
+      V = V << 1
+  return Z
+```
+
+### 4.3 Bytecode Size Estimate
+
+| Component | Bytes |
+|-----------|-------|
+| GHASH block multiply (bit-by-bit) | ~150 |
+| Loop over AAD/ciphertext blocks | ~30 |
+| Length block construction | ~20 |
+| **Total GHASH** | **~200** |
+
+---
+
+## 5. CTR Mode Implementation
+
+### 5.1 Algorithm
+
+```
+AES-CTR(key, nonce, data):
+  counter = nonce || 0x00000002  # Start at 2 for GCM
+  output = []
+  for each 16-byte block:
+    keystream = AES_encrypt(key, counter)
+    output += block XOR keystream
+    counter++
+  return output
+```
+
+### 5.2 Bytecode Size Estimate
+
+| Component | Bytes |
+|-----------|-------|
+| Counter initialization | ~20 |
+| AES encrypt call | ~15 |
+| XOR with data block | ~20 |
+| Counter increment | ~10 |
+| Loop control | ~15 |
+| **Total CTR** | **~80** |
+
+---
+
+## 6. Patch Sites and Bytecode Placement
+
+### 6.1 Code Cave: WTLS Section
+
+| Class | 342 Code Range | Size |
+|-------|----------------|------|
+| WTLSHandshakeProtocol | 0xa400-0xbec3 | 6851 B |
+| WTLSRecordProtocol | 0xc035-0xcf7f | 3914 B |
+| WTLSCipherSuites | 0x9a80-0xa2c1 | 2113 B |
+| **Total available** | | **~12 KB** |
+
+**GCM code placement:** 0xa400+ (repurpose WTLS handshake code)
+
+### 6.2 Patch Sites Summary
+
+| Site | 342 Offset | Purpose |
+|------|------------|---------|
+| getConnectionState switch | 0x6de1 | Add GCM suite case |
+| updateReadConnectionState | TBD | Branch to GCM decrypt |
+| updateWriteConnectionState | TBD | Branch to GCM encrypt |
+| Priority array | 0x378 (data) | Add 0xC02F, 0xC02B |
+| KEY_EXCHANGE_MAP | clinit | Add ECDHE_RSA=9, ECDHE_ECDSA=10 |
+
+### 6.3 New Code Sections
+
+```
+# GCM Decrypt Handler (~200 bytes)
+Location: 0xa400
+  - Parse record (extract nonce, ciphertext, tag)
+  - Call GHASH routine
+  - Call CTR decrypt routine
+  - Verify tag
+  - Return plaintext
+
+# GCM Encrypt Handler (~150 bytes)
+Location: 0xa4c8
+  - Generate nonce
+  - Call CTR encrypt routine
+  - Call GHASH routine
+  - Append tag
+  - Return record
+
+# GHASH Routine (~200 bytes)
+Location: 0xa560
+  - GF(2^128) multiply
+  - Block iteration
+
+# CTR Routine (~80 bytes)
+Location: 0xa628
+  - Counter mode wrapper
+```
+
+---
+
+## 7. Stack/Local Variable Budget
+
+### 7.1 GCM Decrypt Handler
+
+```
+maxLocals: 8
+  0: this
+  1: cipherRecord (DataBuffer)
+  2: explicitNonce (byte[8])
+  3: ciphertext (byte[])
+  4: tag (byte[16])
+  5: plaintext (byte[])
+  6: computedTag (byte[16])
+  7: temp
+
+maxStack: 6
+  - AES encrypt call: engine, in, inOff, out, outOff (5)
+  - GHASH call: H, block, result (3)
+```
+
+### 7.2 GHASH Routine
+
+```
+maxLocals: 6
+  0: H (byte[16])
+  1: input (byte[])
+  2: result (byte[16])
+  3: i (int)
+  4: j (int)
+  5: temp
+
+maxStack: 4
+```
+
+---
+
+## 8. Offline Validation Plan
+
+### 8.1 NIST Test Vectors
+
+Use NIST SP 800-38D test vectors for AES-128-GCM:
+
+```python
+# Test case from NIST GCM spec
+key = bytes.fromhex('00000000000000000000000000000000')
+iv = bytes.fromhex('000000000000000000000000')
+plaintext = b''
+aad = b''
+# Expected: ciphertext=empty, tag=58e2fccefa7e3061367f1d57a4e7455a
+
+key = bytes.fromhex('feffe9928665731c6d6a8f9467308308')
+iv = bytes.fromhex('cafebabefacedbaddecaf888')
+plaintext = bytes.fromhex('d9313225f88406e5a55909c5aff5269a'
+                          '86a7a9531534f7da2e4c303d8a318a72'
+                          '1c3c0c95956809532fcf0e2449a6b525'
+                          'b16aedf5aa0de657ba637b391aafd255')
+aad = b''
+# Expected: ciphertext=42831ec2..., tag=4d5c2af327cd64a62cf35abd2ba6fab4
+```
+
+### 8.2 Bytecode Stack Verification
+
+```python
+# Use validate_m1.py as template
+# Add check_stack() calls for new GCM handlers
+# Verify all branches/returns have consistent stack depth
+```
+
+### 8.3 Offline GCM Test Harness
+
+```python
+def test_gcm_decrypt():
+    # Load 342 patched code
+    # Inject test vector data
+    # Execute GCM decrypt bytecode
+    # Verify output matches expected plaintext and tag passes
+```
+
+---
+
+## 9. Risks and Kill Criteria
+
+### 9.1 Critical Risks
+
+| Risk | Impact | Mitigation |
+|------|--------|------------|
+| AES class ordinals differ 342 vs 1098 | High | Verify before coding |
+| GHASH bytecode too large (>300B) | Medium | Use table-based multiply |
+| Stack overflow in GCM handlers | High | Careful local variable management |
+| Constant-time tag compare not possible | Medium | Accept timing side channel for now |
+
+### 9.2 Kill Criteria
+
+**STOP implementation if:**
+1. No code cave >= 600 bytes available
+2. AESEncryptorEngine.encrypt() not accessible from TLS code
+3. Record layer cannot be hooked without major refactor
+4. Total bytecode exceeds 1000 bytes
+
+### 9.3 Dependencies on M1
+
+GCM suites (0xC02F, 0xC02B) require ECDHE key exchange. M1 must be working before M2 can be tested end-to-end.
+
+---
+
+## 10. Test Servers
+
+**Local GCM test servers (already running):**
+- :8460 ECDHE-RSA-AES128-GCM-SHA256
+- :8461 ECDHE-ECDSA-AES128-GCM-SHA256
+- :8462 ECDHE-RSA-AES256-GCM-SHA384 (future)
+- :8463 ECDHE-ECDSA-AES256-GCM-SHA384 (future)
+- :8466 RSA-AES128-GCM-SHA256 (simpler, no ECDHE)
+
+**Do NOT trigger device tests** — Main will handle device testing.
+
+---
+
+## 11. Next Steps
+
+1. **Verify 342 AES class ordinals** by parsing 342 net_rim_crypto CODs
+2. **Write GHASH test** in Python with NIST vectors
+3. **Design detailed bytecode** for GHASH routine
+4. **Design detailed bytecode** for CTR routine
+5. **Design GCM record handlers** with exact branch targets
+6. **Create patch builder** (Python script)
+7. **Run offline validation** with test vectors
+
+---
+
+## Appendix A: Module/Class Quick Reference
+
+| Symbol | Module | Class ID | Description |
+|--------|--------|----------|-------------|
+| AESKey | 0x04 | 0x01 | AES key container |
+| AESEncryptorEngine | 0x05 | 0x03 | AES block encrypt |
+| AESDecryptorEngine | 0x05 | 0x02 | AES block decrypt |
+| DataBuffer | 0x05 | 0x41 | I/O buffer |
+| SSLConnectionState | 0x09 | 0x08 | Connection state |
+
+**Note:** Module 0x05 appears to be both net_rim_crypto-1 (AES engines) and standard lib (DataBuffer). Need to verify this apparent conflict.
+
+---
+
+## Appendix B: GHASH Python Reference
+
+```python
+def ghash(h, data):
+    """GHASH using bit-by-bit multiplication."""
+    R = 0xe1 << 120  # Reduction polynomial
+    
+    def gf_mult(x, y):
+        """Multiply in GF(2^128)."""
+        z = 0
+        v = y
+        for i in range(128):
+            if (x >> (127 - i)) & 1:
+                z ^= v
+            if v & 1:
+                v = (v >> 1) ^ R
+            else:
+                v >>= 1
+        return z
+    
+    # Pad to 16-byte boundary
+    if len(data) % 16:
+        data += b'\x00' * (16 - len(data) % 16)
+    
+    y = 0
+    for i in range(0, len(data), 16):
+        block = int.from_bytes(data[i:i+16], 'big')
+        y = gf_mult(y ^ block, h)
+    
+    return y.to_bytes(16, 'big')
+```
+
+---
+
+## IMPLEMENTATION PASS — 2026-12-25 (validated GCM bytecode)
+
+Opcodes are taken from the decompiler's own tables (coddec `Opcodes.java`/`OpcodeSize.java`), not hand-numbered. The earlier scratch assembler (`gcm_full_bytecode.py`) had several wrong opcodes — recorded here so they are not reused:
+
+| wrong (old) | correct |
+|---|---|
+| iconst_2..5 = 0x2d-0x30 | **no single-byte iconst_2..5 exist** — use `bipush` |
+| ifgt = 0x97 | 0x97 is `if_icmpgt`; real `ifgt` = **0x98** |
+| getfield = 0x67 | 0x67 is `aload_0_getfield`; real `getfield` = **0x63** |
+| iastore = 0xb3 | 0xb3 is `castore`; real `iastore` = **0xb5** |
+
+### Assembled, execution-validated routines
+
+| routine | size | maxStack | maxLocals | validation |
+|---|---|---|---|---|
+| `gfmul` | 145 B | 5 | 8 | 200 random vectors vs GF ref |
+| `ghash` | 48 B | 6 | 6 | 0–4 block vectors vs GHASH ref |
+| `ctr` | 154 B | 5 | 12 | vs AES-CTR ref |
+
+**Total core crypto = 347 B.** All three are control-flow / stack clean (`m2_stackcheck.py`). The full compose (CTR+GHASH+gfmul, AES mocked with real AES-ECB) reproduces NIST SP 800-38D **TC2 (empty), TC3 (multi-block), TC4 (with AAD)** ciphertext+tag exactly, decrypt round-trips, and a flipped ciphertext byte changes the tag (`m2_validate.py`).
+
+### Assembled bytes (hex)
+
+- **gfmul** (145 B): `0e2410a502572352413c3f3cacb27805013c24109bf32410a502582351403b24038cac25ff008424073b2407847c8c2c8493152352423c423cac413cac88b27805013c24109bef23532352413cac25ff008454413c3e2c8c3d24078a86b23e2c84537805013c24109be23d930b41234123ac25e10088b27804013b2580009b9e23523f3c423cacb27805013c24109bf31f`
+- **ghash** (48 B): `0e2410a5025823513b3999232352423c423cac403b3c7aac88b27805013c24109bed423f0403feff02780410a1db421b`
+- **ctr** (154 B): `0e2410a502490623470a3306310a40310aacb2780a01310a240c9bef2410a502490739470923470831083b996d3306240c310924188eb23306240d310924108eb23306240e310924088eb23306240f3109b23f3306233307230403e606053b31087c470b310b24109d052410470b23470a310a310b991b33053108310a7a423108310a7aac3307310aac88b2780a01a1e1780901780810a1901f`
+
+The `ctr` bytes embed the one unverified field — the module-3 AES call `04 03 e6 06 05` — whose `rout` ordinal (0x06e6) is a placeholder (blocker AES-ORDINAL). Everything else is final.
+
+### Integration blockers (exact 342 facts still needed)
+
+1. **AES-ORDINAL (hard):** extract 342 `net_rim_crypto-1` from `chevka_extract/chevka_payload.bin` and read the real routine indices for `AESEncryptorEngine.encrypt` / `.<init>` and `AESKey.<init>`.
+2. **AES-MODE (hard):** confirm `encrypt(in,off,out,off)` is single-block ECB on 342 (else use the lower AESCryptoToken path).
+3. **RECORD-HOOKS (hard):** map 342 `getConnectionState` AEAD routing, GCM key-expansion sizing (16B key / 4B implicit IV / 0 MAC), and the record encrypt/decrypt hook points + sequence-number field (TLSRecordProtocol 0x8be3–0x8ce8).
+4. **CAVE (soft):** place ~0.5–0.75 KB in a cave that does not overlap live M1 patches, and byte-verify.
+
+### Deliverables (scratch)
+- `/tmp/opencode/claude_m2/m2_bbvm.py` — authoritative-opcode assembler + interpreter
+- `/tmp/opencode/claude_m2/m2_gcm_routines.py` — gfmul / ghash / ctr builders
+- `/tmp/opencode/claude_m2/m2_validate.py` — NIST execution validation
+- `/tmp/opencode/claude_m2/m2_stackcheck.py` — stack/CF verifier
+- `/tmp/opencode/claude_m2/m2_assemble.py` — emits `CLAUDE_M2_GCM_342_PATCH_TABLE.json`
+
+
+
+---
+
+## RECORD-LAYER MAP — 2026-12-25 (342, byte-exact from net_rim_crypto-10)
+
+AES primitive is now **RESOLVED and byte-verified** against the extracted 342
+`net_rim_crypto-1`: `AESEncryptorEngine` (class #3) virtual #5 `encrypt` @`0x06e6`
+= `0e 6700 6701 40 39 42 3b 01080006 1f` (single-block ECB forward to the AES
+crypto-token). ctor(AESKey)@`0x088f` (parm2) chains to ctor(AESKey,16)@`0x073e`;
+`AESKey`(`net_rim_crypto` #1) ctor(byte[])@`0x0397` (parm2). So the GCM engine-
+creation and `04 03 e6 06 05` block-encrypt calls are valid on 342.
+
+### Class / method map (from tls342_layout_report.json, verified)
+
+| class | ord | code | key methods |
+|---|---|---|---|
+| SSLConnectionState | 14 | 0x2c56 | fields **13=cipherKey 14=IV 15=encryptorEngine 16=decryptorEngine**; get/set @0x2c5f.. |
+| SSLCipherSuiteFactory | 12 | 0x20cd | getConnectionState 0x20db, **updateReadConnectionState 0x22b9**, **updateWriteConnectionState 0x23cf**, newMAC 0x24ef |
+| TLSCipherSuiteFactory | 26 | 0x6dab | **getConnectionState 0x6db9** |
+| SSLRecordProtocol | 20 | 0x57a8 | read 0x5870, write 0x5d15, **macHeader 0x5f1e**, generateEncryptor 0x63a7, generateDecryptor 0x634d, changeCipherSpec 0x6023 |
+
+### getConnectionState @0x6db9 — cipher/MAC parameter model (fully decoded)
+
+`new SSLConnectionState` -> local_2; then two lookupswitches on cipher-id (local_1):
+
+- **switch @0x6de1** (default 0x6f90) sets cipher params via setters on local_2:
+  slot16 setCipherAlgorithm(ldc), slot25 setBlockSize, slot17 setCipherType
+  (0 null/1 stream/2 block), slot20 setExportable, slot18 setKeyLength,
+  slot19 setIVLength.
+- **switch @0x6f9b** (default 0x7075) sets MAC: slot22 setMACLength, slot21
+  setMACAlgorithm(ldc|null).
+
+Decoded cipher cases: AES-128-CBC @`0x6f50` (cipher-ids 0x2f-0x34) = `ldc cc30`
+(AES), block 16, type 2, exp 0, key 16, **IV 16**; AES-256-CBC @`0x6f70`
+(0x35-0x3a) = key/IV 32. MAC: SHA1 @`0x7068` (MAClen 0x14), MD5 @`0x705b`,
+**NULL @`0x7051`** (MAClen 0, algo null).
+
+### AES-128-GCM connection-state blocks (assembled, concrete)
+
+A GCM suite needs a cipher-id routed to a GCM cipher-param block + the NULL-MAC
+block. The GCM cipher-param block is **identical to AES-128-CBC (0x6f50) except
+setIVLength 0x10 -> 0x04** (4-byte implicit IV); MAC block is the NULL-MAC shape:
+
+- GCM cipher params (`m2_record.build_gcm_cipher_params`, goto -> 0x6f9b):
+  `4128cc30de41412410de65412402de454123de51412410de49412404de4da101`
+- GCM MAC params (NULL MAC / AEAD, areturn): `4123de594122de55411b`
+
+Both are stack-neutral per setter (push receiver+arg, invokevirtual_short pops 2).
+AES `ldc cc30` reuses the existing AES literal — no new literal needed.
+
+### Remaining offline RE (no device needed; exact targets)
+
+1. **Suite->cipher-id**: give 0xC02F/0xC02B a cipher-id that both switches route to
+   the GCM blocks (e.g. new ids 0x3b/0x3c), by extending the suite descriptor
+   table (TLSCipherSuites, ord 27 @0x70bf; priority data at raw 0x378). Exact
+   descriptor-table offset + format is the open item.
+2. **Record data path** — `updateWriteConnectionState` @0x23cf / `updateReadConnectionState`
+   @0x22b9 branch on cipher type at 0x23f4 (`if type != 2`) and build a CBC
+   BlockEncryptor (`new_lib mod=03 cls=0f` + `mod=05 cls=29`, init @crypto-1 0x1509).
+   **Neither branch is AEAD** — GCM needs a NEW branch that stores the raw
+   AESEncryptorEngine + implicit IV (+ precomputed H) and drives the cave
+   GCM routines from `SSLRecordProtocol.read`/`write` (0x5870/0x5d15), with
+   explicit_nonce(8)||ct||tag(16) framing and AAD seq(8)||type(1)||ver(2)||len(2).
+3. **Sequence number**: sourced in `macHeader` @0x5f1e (writes header via the
+   record DataBuffer); locate the 8-byte seq field for AAD + nonce.
+4. **Key schedule**: confirm key-expansion (SSLHandshakeUtilities/SSLPRF) derives
+   key_block size from the state's keyLength(16)+IVLength(4)+MACLength(0) so GCM
+   gets 16+16 keys + 4+4 implicit IVs, no MAC keys.
+
+Items 1-4 are the only things between the validated crypto + specified conn-state
+and a complete M2. All are resolvable from the 342 dumps already on disk; none
+needs a device read. **Status stays INTEGRATION-BLOCKED (not READY)** until the
+record data path (item 2) is assembled and the suite->cipher-id (item 1) is pinned.
+
+---
+
+## RECORD DATA-PATH DESIGN — 2026-12-25 (342, byte-exact)
+
+The per-record transform is driven by `SSLRecordProtocol.write` @0x5d15 and
+`read` @0x5870. State cipher objects (engine in SSLConnectionState field 15/16)
+are built by `generateEncryptor` @0x63a7 / `generateDecryptor` @0x634d /
+`updateWrite/ReadConnectionState` @0x23cf/0x22b9. For a block cipher (type==2)
+the encryptor is `new crypto-1 #0x0f(new crypto-9 #0x29(key), keyex)` init
+@crypto-1 0x1509 — i.e. the CBC engine; GCM must NOT use this.
+
+### Sequence number + AAD (fully decoded from write @0x5d76-0x5de5)
+
+`write` allocates `byte[13 + ptlen + macLen]` (@0x5d65) and fills a **13-byte
+prefix** that is exactly the TLS 1.2 MAC header == GCM AAD:
+
+| prefix byte | value |
+|---|---|
+| 0..3 | 0 (sequence number high 32 bits, always 0) |
+| 4..7 | **record-protocol field 4** >> 24/16/8/0 (the 32-bit sequence number) |
+| 7 write | `fld4++` — sequence number auto-incremented here (dup_x1;iconst_1;iadd;putfield fld4) |
+| 8 | content type (`iload_1`) |
+| 9..10 | version (local10 = getRemoteVersion / fld10) |
+| 11..12 | length (`iload_4` = plaintext length) |
+
+So **sequence number = SSLRecordProtocol field 4** (32-bit effective, auto-inc),
+and the 13-byte AAD is already assembled in-place. `macLen` = state slot9
+(`getMACLength`) = 0 for GCM (from the connection-state block).
+
+### GCM branch marker
+
+Our GCM connection-state block sets cipherType=2 (block) and **IVLength=4**,
+whereas AES-128-CBC sets IVLength=16. So the record path distinguishes GCM from
+CBC by **state IVLength == 4** (equivalently macLen==0 && block && IV==4). Add
+this test at the encryptor/decryptor decision points.
+
+### GCM write handler (reuses the 13-byte header as AAD)
+
+After the 13-byte prefix is built (write @0x5de5):
+1. `explicit_nonce` = prefix[0..7] (the 8-byte sequence number).
+2. `nonce12` = implicit_IV(4, from key block) || explicit_nonce(8).
+3. `ct` = CTR(engine=AES(key), iv=nonce12, ctr0=2, plaintext)   — cave `ctr`.
+4. `S` = GHASH(H, AAD(13) || ct || lenblock(aadbits,ctbits))    — cave `ghash`→`gfmul`.
+   H = AES(0^16) precomputed once at key install.
+5. `tag` = S XOR AES(nonce12 || 0x00000001)                     — cave + `04 03 e6 06 05`.
+6. record payload = explicit_nonce(8) || ct || tag(16); set record length to
+   `8 + ptlen + 16` (replaces the CBC `ptlen + macLen + padding`).
+
+### GCM read handler (`read` @0x5870, mirror)
+
+1. split payload: explicit_nonce(8) || ct || tag(16).
+2. nonce12 = implicit_IV(4) || explicit_nonce(8); AAD = seq(8)||type(1)||ver(2)||(len=ct_len).
+3. S = GHASH(H, AAD || ct || lenblock); expected_tag = S XOR AES(nonce12||1).
+4. **constant-time compare** expected_tag vs received tag; mismatch ⇒ bad_record_mac
+   (the existing read error path, e.g. the athrow at updateRead 0x2389 / alert).
+5. only on match: plaintext = CTR(engine, nonce12, 2, ct); deliver.
+
+### State fields for GCM (SSLConnectionState + record protocol)
+
+- field 15/16 (encryptor/decryptor): store the raw **AESEncryptorEngine**
+  (crypto-1 #3, built `b9 03 03 cf <key> 06 03 8f 08 02`) — NOT the CBC #0x0f engine.
+- field 14 (IV): store implicit_IV(4) and (recommended) precomputed H(16) — e.g.
+  a 20-byte buffer: bytes 0..3 implicit IV, 4..19 H = AES(0^16).
+- sequence number: record-protocol field 4 (shared with Finished/CCS, already
+  incremented by write; read uses its own counter — confirm read's seq field).
+
+### Remaining to finish (offline RE + device loop)
+
+1. **Assemble** the GCM write/read branch bytecode (large new routine ~250-400B)
+   calling the validated cave routines; place in WTLS cave; wire the IVLength==4
+   test at write 0x5d49-ish and read's encryptor-selection point.
+2. **Suite→cipher-id**: decode the suite-descriptor table (TLSCipherSuites ord27
+   @0x70bf; priority data raw 0x378) and add 0xC02F/0xC02B rows mapping to a new
+   GCM cipher-id routed to the GCM connection-state blocks. (M1 already maps the
+   CBC-SHA256 ECDHE suites, so the keyex/PRF-SHA256 path exists.)
+3. **Key schedule**: confirm `SSLHandshakeUtilities`/`SSLPRF` derive key_block
+   length from state keyLen(16)+IVLen(4)+MACLen(0) so GCM gets 16+16 keys + 4+4
+   implicit IVs, no MAC keys.
+4. **Device loop** (like M1 S260/S261…): the record length/buffer offsets when the
+   AEAD payload size differs from CBC cannot be fully validated offline; finalize
+   via the staging/capture harness Main runs. This is the only item that needs a
+   device read; everything above is resolvable from the 342 dumps on disk.
+
+
+---
+
+## FINAL RESOLUTION — 2026-12-25 (items 1-3)
+
+### Item 1a — suite routing (byte-exact, assembled)
+
+`getConnectionState` @0x6db9 is called with the RAW selected suite (`serverHello`
+@0x3358: `factory.getConnectionState(fld19)`, slot3; fld19 signed, 0xC02F→0xFFFFC02F).
+Both lookupswitches switch on it directly. M1 already routes its ECDHE-CBC-SHA256
+suites via the DEFAULTS (switch1 default→0x6f50 AES-128-CBC @ the 2-byte field
+0x6e94; switch2 default→0x705b = M1's MD5→SHA256 case @ 0x704f).
+
+GCM reuses the default path but splits off 0xC02F/0xC02B first, via two small
+i2s-normalizing caves — **no lookupswitch surgery** (avoids sorted-key risk),
+CBC suites and M1's 0xC027/0xC023 untouched:
+
+- **2-byte default edits** (verified against the live M1 image; same fields M1 uses):
+  - `@0x6e94: bc 00 -> e8 36`  (switch1 default 0x6f50 → CAVE1)
+  - `@0x704f: 0c 00 -> 41 35`  (switch2 default 0x705b → CAVE2)
+- **CAVE1** (20B): `4072252fc0910b4072252bc09104a2<cbc>a2<gcm>` =
+  `aload_1;i2s;sipush 0xC02F;if_icmpeq G;aload_1;i2s;sipush 0xC02B;if_icmpeq G;goto_w 0x6f50;G:goto_w <gcm_params>`.
+- **GCM cipher-param block** (33B, @0xa55b in the example layout):
+  `4128cc30de41412410de65412402de454123de51412410de49412404de4da221ca` = AES-128-CBC template with setIVLength 0x10→0x04, ending `goto_w 0x6f9b`.
+- **CAVE2** (20B): same i2s test → `goto_w 0x7051` (NULL-MAC == AEAD) else `goto_w 0x705b`.
+- **Priority** @0x378: add unsigned `0x0000C02F`, `0x0000C02B` (keep M1 unsigned+i2s model).
+
+Example cave layout (WTLS region, confirm dead on device): gfmul@0xa400,
+ghash@0xa491, ctr@0xa4c1, gcm_params@0xa55b, cave1@0xa57c, cave2@0xa590 — 420B total.
+
+### Item 1b — key expansion (NO patch needed)
+
+`TLSHandshakeProtocol.generateKeyMaterial` @0x851e derives key_block sizing from
+the connection-state params: MAC-key size = getMACLength (slot9), cipher-key size
+= getKeyLength (slot5), implicit IV is PRF-derived with length = getIVLength
+(slot12), gated on block type (slot4==2) and !exportable (slot7). Our GCM
+conn-state block sets key16/IV4/MAC0 → the schedule emits 16+16 keys, 4+4 implicit
+IVs, 0 MAC keys automatically. **No key-schedule patch.**
+
+### Item 2a — GCM record transform (validated vs oracle)
+
+A full TLS 1.2 GCM record built from the already-validated bytecode gfmul/ghash/ctr
+(AES block mocked with real AES-ECB) **byte-exactly matches a pycryptodome
+AES-GCM oracle**: wire `explicit_nonce(8)||ct||tag(16)`, nonce
+`implicit_iv(4)||seq(8)`, AAD `seq(8)||type(1)||ver(2)||ptlen(2)`, CTR counter 2,
+tag `GHASH^AES(nonce||1)`. Decrypt recovers plaintext; a tampered byte is rejected.
+(`m2_validate.py::test_tls_record`.) Sequence number = record-protocol field 4
+(auto-inc @0x5db4); the 13-byte AAD is already assembled by write @0x5d76.
+
+### Item 2b — record SPLICE (the only remaining item; needs device loop)
+
+What is NOT finalizable offline: wiring the validated transform into
+`SSLRecordProtocol.write` @0x5d15 / `read` @0x5870 (and the AEAD branch in
+`updateWrite/ReadConnectionState` @0x23cf/0x22b9). This changes record framing,
+length, and buffer handling and cannot be execution-validated without the device,
+because the full record path uses stream/buffer/library calls the offline BBVM
+does not model. Branch marker = state IVLength==4 (CBC AES=16). This is an
+implementation + iteration item for the M1-style staging/capture loop (S26x), not
+a single missing offset.
+
+### Item 3 — tooling / full-M2-or-nothing
+
+`m2_patch_image.py` stages all byte-exact components on the live M1 image, runs
+prechecks (switch defaults confirmed = M1 values), lays out the cave (420B), and
+emits the 2-byte routing patches — but **refuses `--emit`** of a deployable image
+until the record splice is integrated and device-validated, so no half-GCM image
+can advertise a suite that would then fail. Priority rows are likewise withheld
+until the splice lands.
+
+
+---
+
+## RECORD SPLICE — DEVICE-TEST CANDIDATE (2026-12-25)
+
+**Status of this section: DEVICE-TEST CANDIDATE, not READY.** The transform, routing,
+conn-state and key schedule are byte-exact/validated (above). The record *splice*
+below is statically checked (decode, branch reach, hand stack-proof) but cannot be
+execution-validated offline, and surfaces two integration constraints the device
+loop must resolve. Main integrates on top of M1 and runs the S292-style loop with
+M1 fallback. Tools: `m2_splice.py` (+ `m2_patch_image.py --emit-candidate`).
+
+### Verified anchors (342 disassembly this session)
+
+- `updateWriteConnectionState` @0x23cf: key derivation `invokestatic crypto-2
+  cls34 0x4e0c -> local5` (cipher-agnostic; local5 feeds both setCipherKey slot35
+  and the AESEngine ctor). CBC engine build @0x2448..0x245f (24B):
+  `aload_1; new crypto-1 cls0f; dup; new crypto-9 cls29; dup; aload_5;
+  invokespecial crypto-9 0x517b p2; aload_3; invokespecial crypto-1 0x1509 p3;
+  setEncryptorEngine(slot27) a2; goto 0x24c2`.
+- `SSLRecordProtocol.write` @0x5d15: seq = fld4 (auto-inc @0x5db4); 13B prefix
+  seq8||type1||ver2||len2 @0x5d76; output `fld24.write(byte[],int,int)` =
+  `invokevirtual op1=0x0005 argc4` (@0x5e9b); writes 5B record header
+  (buf[8..12]) then the ciphertext buffer. `read` @0x5870 is the monitor-guarded
+  inverse (header parse, content-type dispatch, engine-decrypt, return len).
+- AES block primitive: crypto-1 encrypt @0x06e6; AESEncryptorEngine ctor @0x088f.
+
+### Candidate patch A — write conn-state GCM engine (assembled, static-checked)
+
+- **trampoline @0x2448 (3 bytes):** `a2b72f` = `goto_w 0x5400` (overwrites only
+  0x2448..0x244a; 0x244b..0x245f become dead).
+- **near cave @0x5400 (54B):** `40de302404941640b90303cf330506038f0802de6d4042de39a2a8d040b9030fcfb90529cf4406057b5102420603091503de6da28ed0`
+  = `if getIVLength(slot12)!=4 goto CBC; <build raw AESEncryptorEngine(local5),
+  setEncryptorEngine, state.setIV(local3)>; goto_w 0x24c2; CBC:<original 24B CBC
+  build copied>; goto_w 0x24c2`. Hand stack-proof maxStack=5; decodes clean.
+- Mirror change in `updateReadConnectionState` @0x22b9 (decryptor, symmetric).
+
+### Candidate patch B — record handlers (SPEC; see constraints C1/C2)
+
+`gcm_write` (reached by a trampoline at write's encrypt point): build
+seq8||type||ver||ptlen (reuse @0x5d76 prefix); explicit_nonce = seq (fld4);
+nonce = implicitIV(4,from state field 14)||explicit_nonce(8); ct = CTR(key,nonce,2,pt)
+into out[8..]; H = AES(0^16); tag = GHASH(H, AAD13||ct||lenblk) ^ AES(nonce||1) into
+out[8+ptlen..]; out[0..7]=explicit_nonce; set record len = ptlen+24; emit via
+fld24.write(hdr5) + fld24.write(out). `gcm_read`: split explicit_nonce/ct/tag,
+rebuild AAD (len = payloadlen-8-16), verify tag constant-time BEFORE releasing
+plaintext via CTR, on mismatch route to the existing bad_record_mac/alert
+(athrow) path, increment seq once. Transform validated vs oracle
+(`m2_validate.py::test_tls_record`).
+
+### Integration CONSTRAINTS found offline (resolve first in the device loop)
+
+- **C1 — goto_w is 16-bit relative (±32 KB).** HARD. The conn-state cave MUST sit
+  **≤0xA4C2** to jump back to 0x24c2; the WTLS crypto cave (0xa400+) is too far for
+  that back-jump (0xa5a4->0x24c2 = 0x80E5 > 0x7FFF). So the conn-state branch uses
+  its own near cave (candidate 0x5400; confirm dead — M1 uses ~0x5140). Record
+  handlers at write/read (~0x5870/0x5d15) CAN reach the WTLS cave (dist ~0x45xx).
+- **C2 — crypto routines must be CALLABLE methods.** gfmul/ghash/ctr are validated
+  bytecode blobs, not yet method-table entries, so the record handlers cannot
+  `invokestatic` them until they are registered in crypto-10's method/exception
+  tables (or inlined — ghash calls gfmul in a loop, so gfmul must stay a sub).
+  This needs the module method-table layout (Main's `.cod` tooling), not more
+  offline RE.
+
+### Two field bindings to confirm on device (B1/B2)
+
+- **B1 key-object compatibility:** candidate assumes crypto-1 AESEncryptorEngine
+  ctor @0x088f accepts local5 (the 0x4e0c-derived key) directly. Fallback:
+  getKey()->bytes, wrap in crypto-1 AESKey @0x0397. `m2_splice.KEY_DIRECT`.
+- **B2 implicit-IV storage:** candidate stores/reads the 4-byte implicit IV in
+  SSLConnectionState field 14 via getIV/setIV (slots `IV_GET_SLOT`/`IV_SET_SLOT`,
+  ASSUMED 13/14). Confirm from the SSLConnectionState accessor table.
+
+### Buffer / length handling (explicit assumptions)
+
+GCM payload = plaintext_len + 8 (explicit nonce) + 16 (tag). The out buffer must be
+sized ptlen+24 (vs CBC's ptlen+macLen+padding). Record header length field (buf[11,12])
+= ptlen+24. For read, plaintext_len = record_payload_len - 24. Watch fld10/fld14
+size calcs and any pending-buffer reuse in write/read; MAC object (local6) is null
+for GCM so the MAC update calls (@0x5e05..0x5e3d) must be bypassed by the handler.
+
+### Device-loop DIAGNOSTICS to log first (in order)
+
+1. On GCM-suite negotiate: does updateWriteConnectionState reach the cave and build
+   the engine without ClassCastException? (confirms B1.)
+2. Log state.getIV() length/bytes at record time (confirms B2 + the 4-byte IV).
+3. Log seq (fld4), the 13-byte AAD, key/IV lengths, and plaintext_len at first write.
+4. Capture the first GCM record on the wire; compare explicit_nonce||ct||tag to the
+   oracle for the same key/IV/seq/pt (test_tls_record reproduces the expected bytes).
+5. Confirm M1 CBC suites still work (fallback probe) — the conn-state trampoline
+   touches the shared block-cipher path.
+
+### C3 — cave-region deadness (confirm on device)
+
+The candidate places crypto routines + routing caves at **0xa400..0xa5a4** (WTLS
+region) and the conn-state cave at **0x5400**. Both are candidate caves assumed
+dead/unused by the live TLS 1.2 path; neither is proven dead offline. Confirm no
+live method body is overwritten (cross-check the module method table / layout
+report) before relying on the image. `m2_candidate_manifest.json` lists every byte
+range changed (also: trampoline @0x2448, switch defaults @0x6e94/@0x704f).

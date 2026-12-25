@@ -1,0 +1,159 @@
+{
+  "audit": "342 M1 ECDHE-RSA/ECDSA AES128-CBC-SHA256 handshake audit",
+  "date_utc": "2026-12-25",
+  "scope": "offline, read-only; no device, no live/web edits",
+  "images": {
+    "code": "/tmp/opencode/analysis_backup/tls342/net_rim_crypto-10_342_code.bin",
+    "data_raw": "/tmp/opencode/analysis_backup/net_rim_crypto-10_342_data_raw.bin",
+    "patched_code": "/tmp/opencode/code_patched_cur.bin",
+    "patched_data": "/tmp/opencode/data_patched_cur.bin"
+  },
+  "validator": {
+    "tool": "/tmp/opencode/validate_m1.py",
+    "result": "VALIDATE_M1_OK stub_instructions=314 entries=17",
+    "note": "All byte-layout, stack-depth, control-flow and Node payload-table checks pass for the SIGNED-table pipeline (patch_image.py / stage_cipher_m1.js / fix_m1.html)."
+  },
+  "method_map_342": {
+    "SSLHandshakeProtocol.serverHello": "0x323b-0x3513",
+    "SSLHandshakeProtocol.serverKeyExchange": "0x3621-0x3aae",
+    "SSLHandshakeProtocol.checkCipherSuites(byte[])": "0x4a77-0x4abb",
+    "SSLHandshakeUtilities.verifyCertificateCapabilities": "0x5130-0x5302",
+    "SSLHandshakeUtilities.checkCipherSuite(int[],int)": "0x548f-0x54be",
+    "SSLCipherSuites.getKeyExchangeAlgorithm": "0x25a1-0x25af",
+    "SSLCipherSuiteFactory.getConnectionState": "0x20db-0x22ab",
+    "SSLRecordProtocol.getKeyExchangeAlgorithm": "0x611b-0x6142",
+    "TLSCipherSuiteFactory.getConnectionState": "0x6db9-0x7090",
+    "TLSCipherSuites.getKeyExchangeAlgorithm": "0x70d5-0x70ec",
+    "TLSCipherSuites.getSupportedCipherSuites": "0x70ec-0x7139",
+    "TLSCipherSuites.getPriority": "0x741d-0x745e",
+    "TLSHandshakeProtocol.getCipherSuites": "0x87ec-0x882a",
+    "TLSHandshakeProtocol.getRawCipherSuites": "0x882a-0x884a",
+    "TLSHandshakeProtocol.clientKeyExchange": "0x816c-0x821c",
+    "TLSHandshakeProtocol.generateMasterSecret": "0x8768-0x87de",
+    "TLSRecordProtocol.getKeyExchangeAlgorithm": "0x8c42-0x8c61"
+  },
+  "findings": [
+    {
+      "id": "F1-checkCipherSuite-signedness",
+      "severity": "blocker-fix-confirmed",
+      "status": "VERIFIED",
+      "where": "SSLHandshakeUtilities.checkCipherSuite @0x548f, called from serverHello @0x32ed (invokestatic 07 12 8f 54)",
+      "mechanism": "Body is an int[] exact-match loop: aload_0(offered int[]); iaload offered[i]; iload_1(selected); if_icmpne. iaload loads full 32-bit ints; selected = field19 = readShort() which SIGN-EXTENDS (0xC027 -> 0xFFFFC027 = -16345). Returns 1 if a stored int equals selected, else 0. serverHello sends fatal alert 0x47 (insufficient_security) when it returns 0.",
+      "offered_array_source": "serverHello 0x32e8 'aload_0; invokevirtual_short slot=25' -> getCipherSuites/getRawCipherSuites -> TLSCipherSuites.getPriority@0x741d -> arrayinit int[4] from data 0x378. Confirmed callers of 0x741d: 0x87ec (getCipherSuites) and 0x882a (getRawCipherSuites).",
+      "root_cause_of_alert_0x47": "offered int[] must contain the SAME signed int as selected. If 0x378 holds UNSIGNED 0x0000C027 but selected is 0xFFFFC027, if_icmpne fails -> returns 0 -> alert 0x47. This reproduces the observed on-device failure.",
+      "two_valid_fixes": {
+        "A_signed_data_table": "Store 0x378 as SIGNED ints [-16345,-16349,0x003C,0x002F] = 27c0ffff 23c0ffff 3c000000 2f000000. No bytecode cave needed. USED BY patch_image.py / stage_cipher_m1.js / web/fix_m1.html. VALIDATED.",
+        "B_i2s_cave": "Keep 0x378 UNSIGNED and patch checkCipherSuite to normalize offered values: 0x548f='0e a2 af fc' (enter; goto_w 0x5140); cave @0x5140='3f a7 4f 23 50 3a 39 99 0f 3f 3a af 72 38 94 03 2c 18 78 03 01 a1 ef 23 18' inserting i2s (0x72) after iaload. USED BY web/fix_t4.html only. Internally correct but UNVALIDATED and relies on cave safety."
+      },
+      "current_discrepancy": "web/fix_t1..t4.html write UNSIGNED 0x378 (27c00000...). Only fix_t4 adds the i2s cave (fix_t1/t2/t3 do NOT -> they are guaranteed alert 0x47). The VALIDATED python pipeline (fix_m1.html / stage_cipher_m1.js) writes SIGNED 0x378 and no cave. The two approaches must not be confused.",
+      "recommendation": "Deploy the VALIDATED signed-table pipeline (web/fix_m1.html or regenerate from stage_cipher_m1.js). Retire fix_t1..t4. Combining both fixes is harmless (i2s of 0xFFFFC027 is idempotent) but unnecessary."
+    },
+    {
+      "id": "F2-cave-safety",
+      "severity": "info",
+      "status": "VERIFIED-SAFE",
+      "where": "checkCipherSuite i2s cave @0x5140-0x5158 (fix_t4 approach only)",
+      "detail": "0x5140-0x5158 lies inside the OPERAND DATA of the 18-case tableswitch at 0x513b within SSLHandshakeUtilities.verifyCertificateCapabilities (0x5130-0x5302). Since 0x5130 is stubbed to 'enter;return' (0e 1f), that tableswitch never executes, so the operand bytes are dead and safe to reuse. Branch math verified: goto_w@0x5490 operand 0xfcaf -> 0x5140; loop head 0x5145; found->ireturn@0x5151; CONT iinc@0x5152; END iconst_0/ireturn@0x5157. Stack depth 2, within the method frame established by enter@0x548f. No other control path reaches 0x5140-0x5158.",
+      "note": "This cave only exists if fix_t4 is used. The recommended signed-table pipeline does not use it."
+    },
+    {
+      "id": "F3-verifyCertificateCapabilities-bypass",
+      "severity": "info",
+      "status": "VERIFIED",
+      "where": "SSLHandshakeUtilities.verifyCertificateCapabilities @0x5130 patched to 0e 1f (enter; return)",
+      "detail": "Original method is an 18-way tableswitch mapping a key-usage/cert ordinal to accept/reject. Stubbed to return immediately (void/null) so ECDSA/RSA server certs are not rejected on capability grounds. Acceptable for this research use. NOTE: this is verifyCertificateCapabilities, NOT the primary cert-chain trust check; verifyServerCertificate@0x4db5 is separately stubbed (0e 1f) in patch_image.py. Both bypasses are consistent with the stated goal of reaching ECDHE SKE without cert rejection."
+    },
+    {
+      "id": "F4-SKE-dispatch",
+      "severity": "design-confirmed",
+      "status": "VERIFIED",
+      "where": "serverKeyExchange @0x3621; kex dispatch tableswitch @0x3637",
+      "detail": "iload_3 = field20(TLSRecordProtocol).getKeyExchangeAlgorithm().getType(). tableswitch(12) targets: idx0->0x3a55, idx1->0x3657, idx2->0x3663, idx3->0x3657, idx4->0x3657, idx5-9,11->0x3791, idx10->0x3a55. The EC handler (ske_ec_handler, 64B) is placed at 0x3657, overwriting the ORIGINAL 'unexpected-SKE -> sendAlert(0x0a); goto_w 0x3a5e' case (idx 1/3/4, i.e. the non-DHE/RSA cases that should not receive an SKE).",
+      "trick": "get_keyex_patch remaps C027/C023/003C queries to suite 0x2f and returns KEY_EXCHANGE_MAP_TLS.get(0x2f) (the RSA kex Byte). Design intent: RSA's kex ordinal lands on a dispatch index (1/3/4) that routes to 0x3657, now the EC handler. This repurposes the 'RSA-should-not-get-SKE->alert' slot into the EC SKE parser.",
+      "risk_to_verify_on_device": "This only works if KEY_EXCHANGE_MAP_TLS[0x2f] (RSA kex Byte value) is exactly one of {1,3,4}. Could not read the live IntHashtable contents offline. TOP item to confirm at runtime: log the ordinal reaching the 0x3637 tableswitch for C027. If it is 0/10 (->0x3a55, SKE skipped) or 5-9/11 (->0x3791, parsed as finite-field DHE), the EC point will not be parsed and the handshake will fail after ServerHello."
+    },
+    {
+      "id": "F5-getKeyExchangeAlgorithm-SSL-vs-TLS-duality",
+      "severity": "resolved",
+      "status": "VERIFIED",
+      "detail": "Two getKeyExchangeAlgorithm exist. TLS path is live: TLSRecordProtocol.getKeyExchangeAlgorithm@0x8c42 and TLSCipherSuiteFactory.getConnectionState@0x6db9 both call 'invokestatic 07 1b d5 70' = routine 0x70d5 (TLSCipherSuites, PATCHED). The SSL duplicates (SSLCipherSuites.getKeyExchangeAlgorithm@0x25a1, consulted by SSLRecordProtocol@0x611b and SSLCipherSuiteFactory.getConnectionState@0x20db via 'invokestatic 07 0d a1 25') are NOT on the TLS1.2 path (TLSRecordProtocol/TLSCipherSuiteFactory are used, not the SSL classes). Confirmed callers of 0x70d5: 0x6dc3, 0x8c44. No remaining unpatched getKeyExchangeAlgorithm on the TLS path.",
+      "note": "TLSCipherSuites and SSLCipherSuites use DIFFERENT KEY_EXCHANGE maps: getstatic 0x701b (TLS) vs 0x330d (SSL). Only the TLS map path matters and it is reached via the patched 0x70d5."
+    },
+    {
+      "id": "F6-getSupportedCipherSuites-overwrite",
+      "severity": "latent-benign",
+      "status": "VERIFIED",
+      "where": "TLSCipherSuites.getKeyExchangeAlgorithm body 0x70d5..0x7107 (50 bytes) overruns into TLSCipherSuites.getSupportedCipherSuites @0x70ec (0x70ec-0x7139)",
+      "impact": "Clobbers getSupportedCipherSuites' ~9-byte method header (0x70e3-0x70eb) and first ~27 bytes of its body (0x70ec-0x7106).",
+      "is_it_called": "No direct invokestatic caller of 0x70ec, 0x7139, or TLSCipherSuites.prioritize@0x7353 exists anywhere in the net_rim_crypto-10 module. ClientHello suites come from getPriority@0x741d (static arrayinit from 0x378), not from getSupportedCipherSuites. So the overwrite is currently BENIGN within this module.",
+      "recommended_safe_relocation": {
+        "at_0x70d5": "dd a2 <lo><hi>   (enter_narrow; goto_w CAVE)  -- 4 bytes, leaves 0x70d9..0x70eb untouched so getSupportedCipherSuites header/body is preserved",
+        "cave_body_49B": "6d 1b 70 00 37 72 26 27 c0 ff ff 94 05 24 2f a1 1d 37 72 26 23 c0 ff ff 94 05 24 2f a1 10 37 72 26 3c 00 00 00 94 05 24 2f a1 03 37 72 01 0c 00 02 c2 01 0a 1b  (== get_keyex_patch body WITHOUT its leading 0xdd; starts with getstatic 6d1b7000, ends areturn 1b)",
+        "cave_location_suggestion": "Place cave body in verifyCertificateCapabilities dead region at/after 0x5160 (method runs to 0x5302; 0x5140-0x5158 already used by the F2 i2s cave if fix_t4 is used, so 0x5160 is clear). goto_w operand from 0x70d6: target - (0x70d6+1). For 0x5160: 0x5160 - 0x70d7 = -0x1f77 (fits signed 16-bit goto_w). Verify the chosen cave does not overlap the 0x5140 i2s cave.",
+        "note": "enter_narrow at 0x70d5 establishes the frame; the cave does not re-enter. Body areturns from that frame. Max stack 3, matches current header (0x70d4=0x17)."
+      },
+      "recommendation": "Apply the cave relocation to stop corrupting getSupportedCipherSuites. Low urgency (no live caller) but cheap and removes a latent hazard if any other module reflects into it."
+    },
+    {
+      "id": "F7-clientKeyExchange-EC-path",
+      "severity": "design-confirmed",
+      "status": "VERIFIED-STRUCTURE",
+      "where": "TLSHandshakeProtocol.clientKeyExchange @0x816c (replaced, 176B incl. pad; header maxStack set to 0x03 at 0x816b)",
+      "detail": "cke_ec_rsa_handler branches on 'this.field7 instanceof ECPublicKey' (field7 is set by the SKE handler). EC path: curve=new ECCryptoSystem(\"EC256R1\"); kp=new ECKeyPair(curve); shared=ECDHKeyAgreement.generateSharedSecret(kp.getECPrivateKey(), (ECPublicKey)field7, false); this.field10=shared; clientPoint=kp.getECPublicKey().getPublicKeyData(false); write 1-byte length + point. RSA path: body=generatePremasterSecret(); write 2-byte length + body. Both then buf.write(body); this.write(buf). Stack/control verified by validate_m1.py (max 3). Produces TLS1.2 ECDHE ClientKeyExchange (uncompressed 65B point, 1-byte length prefix).",
+      "to_verify_on_device": "ECCryptoSystem/ECKeyPair/ECPublicKey/ECDHKeyAgreement class-ref ordinals and the generateSharedSecret signature (boolean final arg). These are encoded as module-04 class/routine refs; the 1098/342 ordinal deltas in AGENT_SYNC must match the 342 crypto-10 module actually loaded."
+    },
+    {
+      "id": "F8-serverKeyExchange-EC-handler-trailing-bytes",
+      "severity": "watch",
+      "status": "LIKELY-SAFE",
+      "where": "ske_ec_handler @0x3657 (64B)",
+      "detail": "Reads curve_type(1)+named_curve(2) as unsigned bytes, point_len(1), point(point_len) via readFully; builds ECPublicKey(new ECCryptoSystem(\"EC256R1\"), point); putfield 7; goto_w 0x3a5e (method tail). It intentionally leaves the trailing sigalg(2)+signature from the SKE message UNREAD.",
+      "why_likely_safe": "The transcript hash for Finished is almost certainly updated from the RAW handshake message in the generic read/updateHash path (SSLHandshakeProtocol.read@0x4afe / updateHash@0x4ac4) BEFORE serverKeyExchange dispatch, so not consuming the signature does not change the transcript. The SKE message is parsed from a bounded buffer (read in full at 0x362e before the tableswitch), so leftover bytes do not desync the record framing for ServerHelloDone.",
+      "to_verify_on_device": "(1) Confirm updateHash runs on the full raw SKE before dispatch. (2) Confirm the SKE is fully consumed at the record layer (no partial-read of the next record). (3) If server sends a curve other than secp256r1 (0x0017) the handler still forces EC256R1 - acceptable since ClientHello only offered 0x0017, but a non-compliant server would break; low risk."
+    },
+    {
+      "id": "F9-generateMasterSecret-ECDHE-premaster",
+      "severity": "watch",
+      "status": "STRUCTURE-OK",
+      "where": "TLSHandshakeProtocol.generateMasterSecret @0x8768",
+      "detail": "Concatenates clientRandom(aload_2)+serverRandom(aload_3), builds a TLS1.2 PRF object (new classidx30, ldc \"SHA256\") keyed by the premaster secret (aload_1), computes 48-byte master secret. For ECDHE the premaster must be the RAW ECDH shared-secret bytes (P-256 X coordinate, 32B) with NO 0x0303 version prefix (that prefix is RSA-PMS specific). The CKE handler stores the raw generateSharedSecret() output into field10.",
+      "to_verify_on_device": "Confirm the caller (generatePremasterSecret/updateConnectionState path) passes field10 (raw ECDH secret) as aload_1 to generateMasterSecret for the ECDHE case, and that no 0x0303 version bytes are prepended. If the legacy path still injects an RSA-style 48B 0303-prefixed PMS, master-secret derivation will diverge from the server and Finished will fail."
+    },
+    {
+      "id": "F10-getConnectionState-cipher-for-C027",
+      "severity": "design-confirmed",
+      "status": "VERIFIED-MECHANISM",
+      "where": "TLSCipherSuiteFactory.getConnectionState @0x6db9 (patched at 0x6e74, 0x6e94, 0x702f, 0x704f, 0x705b)",
+      "detail": "Two internal tableswitches select cipher and MAC. Patches: switch1 default redirect @0x6e94=[bc 00], switch2 default redirect @0x704f=[0c 00]; explicit 0x3C pairs @0x6e74=[3c 00 da 00] and @0x702f=[3c 00 2a 00]; SHA256 MAC branch bytes @0x705b=41 24 20 de 59 41 28 bc 15 de 55 41 1b. Mechanism for C027: C027 is not an explicit case, so it falls through the REDIRECTED DEFAULT to the AES128-CBC + HMAC-SHA256 state (MAC key 32B, block 16B, explicit IV). The explicit 0x3C pairs cover the RSA-AES128-CBC-SHA256 suite; C027 (same cipher/MAC) is caught by the default redirect.",
+      "to_verify_on_device": "Confirm the resulting ConnectionState for C027 has MAC length 32 (SHA-256), key 16B AES, and explicit 16B IV, and that read/write states match (encrypted Finished framing). A wrong MAC length (20 for SHA-1) would fail the server's Finished verification."
+    },
+    {
+      "id": "F11-getCipherSuites-shift-bug",
+      "severity": "fix-confirmed",
+      "status": "VERIFIED",
+      "where": "TLSHandshakeProtocol.getCipherSuites @0x880b",
+      "detail": "Byte 0x880b changed from 0x8a (ishl) to 0x8c (ishr). Original emitted the high byte of each 16-bit suite via a left shift (bug), corrupting the ClientHello suite list; ishr produces the correct high byte. Validated (orig[0x880b]==0x8a, patched==0x8c)."
+    }
+  ],
+  "signed_unsigned_call_site_table": [
+    {"site": "data 0x378 priority int[4]", "role": "offered suites backing store", "required": "SIGNED (readShort sign-extends selected)", "validated_pipeline": "27c0ffff 23c0ffff 3c000000 2f000000", "fix_t4": "27c00000 23c00000 3c000000 2f000000 (unsigned) + i2s cave"},
+    {"site": "getPriority@0x741d arrayinit", "role": "returns int[4] from 0x378", "required": "matches 0x378 signedness", "note": "feeds getCipherSuites@0x87ec (ClientHello) and getRawCipherSuites@0x882a (checkCipherSuite offered)"},
+    {"site": "serverHello field19 @0x32da", "role": "selected suite", "mechanism": "readShort -> SIGN-EXTENDED (0xC027->0xFFFFC027)", "consequence": "offered[] must contain the signed value OR be normalized with i2s"},
+    {"site": "checkCipherSuite@0x548f", "role": "int[] exact-match", "sign_sensitive": true},
+    {"site": "checkCipherSuites@0x4a77", "role": "byte[] 2-byte match", "sign_sensitive": false, "note": "per-byte i2b on both sides; inherently sign-safe; NOT the alert-0x47 site"},
+    {"site": "getKeyExchangeAlgorithm@0x70d5", "role": "suite->kex, remaps C027/C023/003C to 0x2f", "uses_values": [-16345, -16349, 60], "note": "iipush literals are already signed to match readShort selected"}
+  ],
+  "prioritized_next_blockers": [
+    "P1 (F4): SKE kex-dispatch ordinal for C027 must land on 0x3657. Verify KEY_EXCHANGE_MAP_TLS[0x2f] byte value is in {1,3,4} on device (log iload_3 at 0x3637).",
+    "P2 (F9): generateMasterSecret must receive the raw 32B ECDH secret (field10), not an RSA-style 48B 0x0303-prefixed PMS.",
+    "P3 (F10): ConnectionState for C027 must resolve to AES128-CBC + HMAC-SHA256 (MAC=32B) via the default redirect; verify MAC/key/IV sizes and encrypted Finished.",
+    "P4 (F8): confirm transcript hash covers the full raw SKE (sigalg+signature) before the EC handler drops them, and no record desync.",
+    "P5 (F6): relocate getKeyExchangeAlgorithm body out of getSupportedCipherSuites (cave bytes provided); low urgency, no live caller."
+  ],
+  "recommendations_summary": [
+    "Deploy the VALIDATED signed-0x378 pipeline (web/fix_m1.html or regenerate from stage_cipher_m1.js via patch_image.py); retire fix_t1..fix_t4 to avoid the unsigned/cave divergence.",
+    "If fix_t4 (i2s cave) is kept instead, flip its 0x378 to signed too (harmless, belt-and-suspenders) and keep the verified cave.",
+    "Apply F6 cave relocation for getKeyExchangeAlgorithm.",
+    "On the next device run, instrument the five P1-P5 points before assuming the handshake will complete past ServerHello."
+  ]
+}

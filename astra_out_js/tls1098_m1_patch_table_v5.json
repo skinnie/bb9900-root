@@ -1,0 +1,201 @@
+{
+  "schema": "tls1098_m1_patch_table/v5",
+  "generated": "2026-12-25",
+  "module": "net_rim_crypto-10",
+  "os": "7.1.0.1098",
+  "code_sha256": "e4c9e74a932c8f9a8e3e3eee43a3d0113f5a6e586dd01c094e407637bd0ac561",
+  "status": "NOT-READY (3 of 6 cave handlers emitted+validated; 3 pending specific 1098 tokens)",
+  "cave": {
+    "host": "SSLHandshakeUtilities.verifyCertificateCapabilities",
+    "usable": [
+      "0x3f71",
+      "0x4142"
+    ],
+    "usable_bytes": 465,
+    "opened_by": "0x3f70 41->1f (return) = M1 trust bypass + cave"
+  },
+  "reserved_pending_caves": [
+    {
+      "name": "cave_ext",
+      "at": "0x3f71",
+      "end": "0x4025",
+      "budget": 180,
+      "status": "PENDING-bytes",
+      "entry_target_of": "clientHello splice 0x1f9a",
+      "return": "0x1fe4"
+    },
+    {
+      "name": "cave_ske",
+      "at": "0x4025",
+      "end": "0x4075",
+      "budget": 80,
+      "status": "PENDING-bytes",
+      "entry_target_of": "serverKeyExchange ECDHE arm",
+      "return": "0x289d"
+    }
+  ],
+  "cke_overflow": {
+    "name": "cke",
+    "host_cave": "WTLSRecordProtocol.read 0xbe69",
+    "len": 130,
+    "reach_from": "TLSHandshakeProtocol.clientKeyExchange arm 0x701c",
+    "goto_w_form": "3B (0x701c->0xbe69 = +0x4e4d, in s16)",
+    "status": "bytes=V2-inherited; _lib tokens pending"
+  },
+  "emitted_handlers": [
+    {
+      "name": "cave_keyex_tls",
+      "at": "0x4075",
+      "end": "0x40aa",
+      "len": 53,
+      "bytes": "6d155e0037722627c0ffff9405242fa11d37722623c0ffff9405242fa1103772263c0000009405242fa103377201ffff02c2ffff1b",
+      "source_patch": "getKeyExchangeAlgorithm TLS 0x5f14"
+    },
+    {
+      "name": "cave_keyex_ssl",
+      "at": "0x40aa",
+      "end": "0x40df",
+      "len": 53,
+      "bytes": "6d07210037722627c0ffff9405242fa11d37722623c0ffff9405242fa1103772263c0000009405242fa103377201ffff02c2ffff1b",
+      "source_patch": "getKeyExchangeAlgorithm SSL 0x13e0"
+    },
+    {
+      "name": "cave_ccs",
+      "at": "0x40df",
+      "end": "0x40f8",
+      "len": 25,
+      "bytes": "3fa74f23503a39990f3f3aaf723894032c18780301a1ef2318",
+      "source_patch": "checkCipherSuite 0x42ce"
+    }
+  ],
+  "entry_patches": {
+    "cave_keyex_tls": {
+      "patch_site": "0x5f15",
+      "keep": "dd@0x5f14",
+      "goto_w": "a25fe1",
+      "maxStack_bump": "->3",
+      "maxLocals_bump": 0
+    },
+    "cave_keyex_ssl": {
+      "patch_site": "0x13e1",
+      "keep": "dd@0x13e0",
+      "goto_w": "a2c82c",
+      "maxStack_bump": "->3",
+      "maxLocals_bump": 0
+    },
+    "cave_ccs": {
+      "patch_site": "0x42cf",
+      "keep": "0e@0x42ce",
+      "goto_w": "a20ffe",
+      "maxStack_bump": 0,
+      "maxLocals_bump": 0
+    }
+  },
+  "free_after_emitted": 74,
+  "cave_ext_base": "0x3f71",
+  "inline_patches": [
+    {
+      "id": "getCipherSuites_ishr",
+      "site": "0x764a",
+      "orig": "8a",
+      "new": "8c"
+    },
+    {
+      "id": "verifyCert_bypass+cave",
+      "site": "0x3f70",
+      "orig": "41",
+      "new": "1f"
+    },
+    {
+      "id": "clientHello_ext_splice",
+      "site": "0x1f9a",
+      "orig": "671893",
+      "new": "a2d61f",
+      "cave_entry": "0x3f71(cave_ext)",
+      "return": "0x1fe4"
+    }
+  ],
+  "serverKeyExchange": {
+    "switch": "0x2477",
+    "rsa_arm": "0x24a2",
+    "dh_arm": "0x25d0",
+    "success_tail": "0x289d",
+    "hijack": "repoint ECDHE arm -> cave_ske"
+  },
+  "ec_ordinals_verified": {
+    "ECCryptoSystem": 30,
+    "ECKeyPair": 33,
+    "ECPrivateKey": 34,
+    "ECPublicKey": 35,
+    "ECDHKeyAgreement(net_rim_crypto-2)": 42
+  },
+  "keyex_design": "value-keyed KEY_EXCHANGE_MAP; i2s-normalize key; suites -16345/-16349/0x003C redirect to synthetic key 0x2f (resolves V4 ambiguity, from 342 verified get_keyex_patch)",
+  "pending": [
+    {
+      "handler": "cave_ext",
+      "ref_342": "m1_assemble.py ext_writer @0x36a0",
+      "return": "0x1fe4",
+      "verified_tokens": {
+        "writeShort(DataBuffer,int)": "080a401271 (mod0a cls40 rout0x7112) \u2014 from clientHello 0x1f7e"
+      },
+      "need_tokens": [
+        {
+          "what": "recordProtocol.getDomainName() invokevirtual_short slot",
+          "read_from": "a live getDomainName call site in 1098 code (def @ coddec L15713, SSLRecordProtocol)"
+        },
+        {
+          "what": "DataBuffer.writeByte(int) slot",
+          "read_from": "single-byte append call in clientHello (e.g. 0x1db0 region rout 0x712c may be writeByte-static; confirm static vs virtual)"
+        },
+        {
+          "what": "DataBuffer.writeString/append(String) slot",
+          "read_from": "host-string write site"
+        }
+      ],
+      "note": "structure (SNI+sig_algs 0x0401/0x0403 + groups 0x0017 + point_formats) identical to 342; only the writer slots/tokens need the 1098 values."
+    },
+    {
+      "handler": "cave_ske",
+      "ref_342": "m1_assemble.py ske_ec_handler @0x3657",
+      "return": "0x289d",
+      "need_tokens": [
+        {
+          "what": "new ECCryptoSystem(String) _lib token",
+          "1098_ordinal": 30,
+          "read_from": "existing EC ctor site if any; else resolve crypto-module import index + rout"
+        },
+        {
+          "what": "new ECPublicKey(curve,point) _lib token",
+          "1098_ordinal": 35
+        },
+        {
+          "what": "readByte/readFully/DataBuffer read tokens",
+          "read_from": "existing SKE DH parse 0x25d0 region"
+        },
+        {
+          "what": "ldc EC256R1 const-pool index",
+          "ref_342_index": "0x15c8"
+        }
+      ],
+      "note": "EC ordinals 30/33/34/35 VERIFIED; the _lib module-import index + rout values must be read from 1098 (the 0xffff fixup forms are NOT usable; _lib forms carry real tokens)."
+    },
+    {
+      "handler": "cke",
+      "ref_342": "m1_assemble.py cke_ec_rsa_handler @0x816c -> 1098 method 0x6fab arm 0x701c",
+      "status": "V2/V4 inherited 130B bytes present; same _lib tokens as cave_ske must be confirmed",
+      "need_tokens": [
+        "ECKeyPair _lib (ord33)",
+        "getECPrivateKey/getECPublicKey/getPublicKeyData routs",
+        "ECDHKeyAgreement.generateSharedSecret _lib (net_rim_crypto-2 ord42)",
+        "generatePremasterSecret slot22",
+        "this.write slot29"
+      ]
+    }
+  ],
+  "device_dependent": [
+    "scan page bases/tokens",
+    "baseline SHA256 classref runtime addrs",
+    "encdec explicit-IV runtime offsets",
+    "snitrust/verify runtime sites"
+  ]
+}

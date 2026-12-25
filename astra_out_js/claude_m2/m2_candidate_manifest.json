@@ -1,0 +1,78 @@
+{
+  "base": "code_patched_cur.bin",
+  "note": "DEVICE-TEST CANDIDATE: dormant GCM infra on M1; GCM NOT advertised (priority unchanged). Record handler (patch B) + crypto method-table (C2) still required before GCM can negotiate. See DESIGN RECORD SPLICE.",
+  "patches": [
+    {
+      "off": 41984,
+      "tag": "cave:gfmul",
+      "orig": "1f579b5a5749e3273bdd40014b00014f39930a6718240a0805419271400805411571930a67182432080541927140010600014001090001910a6718243208054192713fde481f57b92a43cf41062a239102bc57b92a43cf41062a239102bc09a445a446a4191809a445a452a4191fffffe6a5ffff0ca6ffff15a6ffff7fa64d5d8aa64d5d95a64d5dd40dea581f57000249",
+      "new": "0e2410a502572352413c3f3cacb27805013c24109bf32410a502582351403b24038cac25ff008424073b2407847c8c2c8493152352423c423cac413cac88b27805013c24109bef23532352413cac25ff008454413c3e2c8c3d24078a86b23e2c84537805013c24109be23d930b41234123ac25e10088b27804013b2580009b9e23523f3c423cacb27805013c24109bf31f",
+      "len": 145
+    },
+    {
+      "off": 42129,
+      "tag": "cave:ghash",
+      "orig": "00060901080e67172cdea9b9011ccf0601eb4b0156402c01380002402308054150713fde4c4f4039013a00023f240cde",
+      "new": "0e2410a5025823513b3999232352423c423cac403b3c7aac88b27805013c24109bed423f0403feff02780410a1db421b",
+      "len": 48
+    },
+    {
+      "off": 42177,
+      "tag": "cave:ctr",
+      "orig": "51584042de1001320002671742de10de613f3fde405f19db2cd9be9604a2dd00b90526cf06059c4e01593f2408a5025f093f2414a5025f013f436717dec86717de886709670104053e4a055f0d670d9c483f670d6719de7a3f2c5f0867176701de5d6717670dde99436717dec86717de880405914b035a671744de9d449f7d671744025268016c00025a68016d00026268016e00debda1642402",
+      "new": "0e2410a502490623470a3306310a40310aacb2780a01310a240c9bef2410a502490739470923470831083b996d3306240c310924188eb23306240d310924108eb23306240e310924088eb23306240f3109b23f3306233307230403e606053b31087c470b310b24109d052410470b23470a310a310b991b33053108310a7a423108310a7aac3307310aac88b2780a01a1e1780901780810a1901f",
+      "len": 154
+    },
+    {
+      "off": 42331,
+      "tag": "cave:gcm_params",
+      "orig": "52dc16293d86960d081547c361240594042408523f433c6717dec86717dec06717",
+      "new": "4128cc30de41412410de65412402de454123de51412410de49412404de4da221ca",
+      "len": 33
+    },
+    {
+      "off": 42364,
+      "tag": "cave:cave1",
+      "orig": "dec4670967010405c64a075f0da10d5bb92a43cf",
+      "new": "4072252fc0910b4072252bc09104a2c5c9a2cdff",
+      "len": 20
+    },
+    {
+      "off": 42384,
+      "tag": "cave:cave2",
+      "orig": "45062a239102bc670d9c1a3f670d6719de7a3f2c",
+      "new": "4072252fc0910b4072252bc09104a2bccaa2afca",
+      "len": 20
+    },
+    {
+      "off": 21504,
+      "tag": "connstate:cave",
+      "orig": "025a68012b00c20411584104049a0f014204049a0f01dc1e01f306932d410404870f01420404870f01dc1e01f306931a410404740f01",
+      "new": "40de302404941640b90303cf330506038f0802de6d4042de39a2a8d040b9030fcfb90529cf4406057b5102420603091503de6da28ed0",
+      "len": 54
+    },
+    {
+      "off": 28308,
+      "tag": "switch-default",
+      "orig": "bc00",
+      "new": "e836",
+      "len": 2
+    },
+    {
+      "off": 28751,
+      "tag": "switch-default",
+      "orig": "0c00",
+      "new": "4135",
+      "len": 2
+    },
+    {
+      "off": 9288,
+      "tag": "connstate:trampoline",
+      "orig": "40b903",
+      "new": "a2b72f",
+      "len": 3
+    }
+  ],
+  "sha256": "b7d93ecd8c50022840a1d4c391468806b7f0dc4ea1a7a764caff8993466ff95f",
+  "size": 53512
+}

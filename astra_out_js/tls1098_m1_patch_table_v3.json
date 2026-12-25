@@ -1,0 +1,226 @@
+{
+  "schema": "tls1098_m1_patch_table/v3",
+  "generated": "2026-12-25",
+  "module": "net_rim_crypto-10",
+  "os": "7.1.0.1098",
+  "design": "unsigned-positive priority data + i2s normalization + checkCipherSuite i2s + ishr high-byte fix",
+  "source_binaries": {
+    "code_bin": "net_rim_crypto-10_1098_code.bin",
+    "code_len": 52996,
+    "code_sha256": "e4c9e74a932c8f9a8e3e3eee43a3d0113f5a6e586dd01c094e407637bd0ac561"
+  },
+  "headline_blocker": {
+    "id": "no-code-cave",
+    "desc": "1098 crypto-10 code section has NO 0x1000 code gap (342 had one at 0x0e6f) and only 1 trailing zero byte. The 342 M1 relies on ~462B of injected handler bytecode placed in code caves (clientHello 172B + SKE 64B + CKE 176B + KEA 50B). 1098 offers no equivalent free code space in this module.",
+    "impact": "Every cave-injected M1 handler (clientHello extension writer, SKE EC hijack, CKE ECDH handler, getKeyExchangeAlgorithm remap, checkCipherSuite i2s) needs a relocation strategy for 1098.",
+    "options": [
+      "COD code-section grow + relocation (cf. stage_baseline_reloc.js)",
+      "reclaim per-class dead/alignment regions (none found so far)",
+      "split handlers into a sibling module with spare space"
+    ]
+  },
+  "verified_offsets": [
+    {
+      "id": "getCipherSuites_highbyte",
+      "class": "TLSHandshakeProtocol",
+      "method": "getCipherSuites",
+      "method_range": [
+        "0x762b",
+        "0x7669"
+      ],
+      "patch_off": "0x764a",
+      "len": 1,
+      "orig_bytes": "8a",
+      "new_bytes": "8c",
+      "orig_op": "ishl",
+      "new_op": "ishr",
+      "status": "VERIFIED",
+      "inline": true,
+      "note": "CORRECTS V2: V2 labelled the replacement '0x8c = NOP'. 0x8c is ishr (arithmetic shift right), NOT nop (nop=0xcc). ishr is exactly the intended high-byte fix and matches the updated 342 design. Loop serializes suite as [arr[i]<<8 -> i2b, arr[i] -> i2b]; <<8 then i2b yields 0x00 for the high byte, so high byte of e.g. 0xC027 is lost. ishr (>>8) recovers 0xC0."
+    },
+    {
+      "id": "checkCipherSuite_compare",
+      "class": "SSLHandshakeUtilities",
+      "method": "checkCipherSuite(int[],int)",
+      "method_range": [
+        "0x42ce",
+        "0x42e7"
+      ],
+      "compare_site": {
+        "iaload": "0x42da",
+        "iload_1": "0x42db",
+        "if_icmpne": "0x42dc"
+      },
+      "fix": "normalize arr[j] with i2s (0x72) before compare so unsigned-positive priority data (0xC027=49191) matches signed readShort() selected suite (-16345)",
+      "inline": false,
+      "len_delta": 1,
+      "status": "LOCATED",
+      "blocked_by": "no-code-cave",
+      "note": "Inserting i2s is +1 byte; method body is a tight 25-byte loop with no slack. Mirror 342 cave approach (342 fix cave 0x5140): redirect compare into a cave that does i2s then compares. i2s opcode = 0x72."
+    },
+    {
+      "id": "cke_ecdh_switch",
+      "class": "TLSHandshakeProtocol",
+      "method": "clientKeyExchange",
+      "method_off": "0x6fab",
+      "lookupswitch": "0x6fc3",
+      "ecdhe_branch": "0x701c",
+      "default_fallback": "0x7026",
+      "status": "VERIFIED (V2)",
+      "blocked_by": "no-code-cave",
+      "switch_pairs": {
+        "0x01 RSA": "0x6fe0",
+        "0x02 DHE_RSA": "0x6fe0",
+        "0x0c ECDHE_RSA": "0x701c",
+        "0x0d ECDH_ECDSA": "0x701c",
+        "0x10 ECDHE_ECDSA": "0x701c",
+        "0x11 ECDH_RSA": "0x701c"
+      },
+      "note": "Redirect 0x701c (currently throws) into ECDH handler. Handler bytecode uses updated 1098 EC ordinals (see ec_ordinals). 176B handler needs cave (blocked)."
+    },
+    {
+      "id": "getKeyExchangeAlgorithm_tls",
+      "class": "TLSCiphinitSuites",
+      "method": "getKeyExchangeAlgorithm(int)",
+      "method_range": [
+        "0x5f14",
+        "0x5f22"
+      ],
+      "body_len": 14,
+      "impl": "map lookup: getstatic KEY_EXCHANGE_MAP; iload_0; invokevirtual get; checkcast Byte; areturn",
+      "status": "LOCATED",
+      "blocked_by": "no-code-cave",
+      "note": "342 remap = 50B explicit i2s + signed-short match (-16345 C027, -16349 C023, 60 003C). Body is only 14B -> cannot inline 50B; needs redirect+cave."
+    },
+    {
+      "id": "getKeyExchangeAlgorithm_ssl",
+      "class": "SSLCiphinitSuites",
+      "method": "getKeyExchangeAlgorithm(int)",
+      "method_range": [
+        "0x13e0",
+        "0x13f7"
+      ],
+      "body_len": "~14",
+      "status": "LOCATED",
+      "blocked_by": "no-code-cave",
+      "note": "SSL30 sibling of the TLS map lookup; same remap strategy."
+    },
+    {
+      "id": "getPublicKeyAlgorithm",
+      "class": "TLSCiphinitSuites",
+      "method": "getPublicKeyAlgorithm(int)",
+      "method_range": [
+        "0x635e",
+        "0x642d"
+      ],
+      "tableswitch": "0x6360",
+      "count": 85,
+      "returns": {
+        "RSA(ldc 0x2c54)": "0x6411",
+        "ECDSA?(ldc 0x2b10)": "0x6415",
+        "ECDH?(ldc 0x2b18)": "0x6419",
+        "null": "0x641d"
+      },
+      "status": "VERIFIED",
+      "inline": null,
+      "note": "Maps suite index -> public-key-algorithm string. Confirm the priority index chosen for 0xC027 lands on an RSA/ECDSA arm (not null) so cert verification path resolves. No patch required if index mapping is correct; verify once priority array is finalized."
+    },
+    {
+      "id": "getConnectionState_ssl",
+      "class": "SSLCiphinitSuiteFactory",
+      "method": "getConnectionState",
+      "method_range": [
+        "0x0f1a",
+        "0x10f8"
+      ],
+      "tableswitch": "0x0f52",
+      "count": 29,
+      "default": "fallthrough(def_off=-1)",
+      "status": "VERIFIED",
+      "note": "Per-suite-index arm sets bulk cipher id (ldc/bipush), key size, IV size, MAC alg via invokevirtual_short setters on the SSLConnectionState (astore_2). For AES128-SHA256 (0xC027) the arm must set AES128 key/IV and SHA256 MAC. Identify the arm the finalized priority index selects, then patch that arm's literals; arms are inline-editable (no cave needed for literal edits of equal length)."
+    },
+    {
+      "id": "getConnectionState_tls",
+      "class": "TLSCiphinitSuiteFactory",
+      "method": "getConnectionState",
+      "method_range": [
+        "0x5bf8",
+        "0x5ecf"
+      ],
+      "status": "LOCATED",
+      "note": "TLS10 factory counterpart (727B). Same literal-arm patch model as SSL."
+    },
+    {
+      "id": "verifyCertificateCapabilities",
+      "class": "SSLHandshakeUtilities",
+      "method": "verifyCertificateCapabilities",
+      "method_range": [
+        "0x3f6f",
+        "0x4142"
+      ],
+      "kea_tableswitch": "0x3f7a",
+      "count": 18,
+      "default": "def_off=0 (fallthrough after switch)",
+      "status": "LOCATED",
+      "note": "Switches on key-exchange alg (iload_4). New ECDHE KEA codes fall through to default -> likely failure. Bypass: force early success at entry 0x3f6f (return / iconst_1;ireturn depending on signature) OR add ECDHE arms. Confirm return type before choosing bypass bytes."
+    },
+    {
+      "id": "clientHello_ext_writer",
+      "class": "SSLHandshakeProtocol",
+      "method": "clientHello",
+      "method_range": [
+        "0x1d9d",
+        "0x2048"
+      ],
+      "length": 683,
+      "status": "METHOD-LOCATED; jump point UNRESOLVED",
+      "blocked_by": "no-code-cave + semantic-trace",
+      "note": "342 jump src 0x315b, cave 0x36a0 (172B), return 0x31a5. Must trace where 1098 clientHello finishes the base extension block to insert supported_groups + signature_algorithms + ec_point_formats. Needs instruction-level trace of extension-list length writeback; not yet pinpointed."
+    },
+    {
+      "id": "serverKeyExchange_ec_hijack",
+      "class": "SSLHandshakeProtocol",
+      "method": "serverKeyExchange",
+      "mangled": "sinitvinitKeyExchange",
+      "method_range": [
+        "0x2460",
+        "0x28fb"
+      ],
+      "length": 1179,
+      "status": "METHOD-LOCATED; hijack branch UNRESOLVED",
+      "blocked_by": "no-code-cave + semantic-trace",
+      "note": "342 cave 0x3657 (64B), tail 0x3a5e. Must locate the SKE parse branch that rejects EC curve params; redirect into EC ServerKeyExchange parser (named curve + public point)."
+    }
+  ],
+  "ec_ordinals": {
+    "module_net_rim_crypto": {
+      "ECCryptoSystem": 30,
+      "ECKeyPair": 33,
+      "ECPrivateKey": 34,
+      "ECPublicKey": 35
+    },
+    "module_net_rim_crypto_2": {
+      "ECDHKeyAgreement": 42
+    },
+    "delta_vs_342": "+1 for ECCryptoSystem/ECKeyPair/ECPrivateKey/ECPublicKey; ECDHKeyAgreement unchanged",
+    "status": "VERIFIED (V2, ecdh_ordinals_1098.json)"
+  },
+  "device_dependent_blockers": [
+    {
+      "stage": "scan",
+      "need": "1098 page bases / descriptor anchors / module tokens from live device memory; keep @@P7@@-style tokens"
+    },
+    {
+      "stage": "baseline",
+      "need": "runtime data addresses for SHA256Digest classref + classref[15]/[16] on 1098"
+    },
+    {
+      "stage": "encdec",
+      "need": "explicit-IV generateEncryptor / SSLBlockDecryptor.read runtime offsets on 1098"
+    },
+    {
+      "stage": "snitrust/verify",
+      "need": "trust-bypass runtime site + probe addresses on 1098"
+    }
+  ]
+}

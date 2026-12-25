@@ -1,0 +1,270 @@
+{
+  "version": "7.1.0.1098",
+  "date": "2026-12-25",
+  "author": "Claude",
+  "status": "PARTIAL - EC ordinals verified; code offsets BLOCKED",
+
+  "blockers": [
+    "Cannot parse standalone COD class tables - format differs from runtime layout",
+    "Need device memory extraction (like 342 chevka_payload) or combined COD ZIP parsing",
+    "Method code ranges cannot be determined without class table parsing"
+  ],
+
+  "verified": {
+    "ec_class_ordinals": true,
+    "crypto10_class_ids": true,
+    "m1_bytecode_generation": true,
+    "code_data_sizes": true,
+    "code_gap_status": true
+  },
+
+  "modules": {
+    "net_rim_crypto-10": {
+      "file": "net_rim_crypto-10.cod",
+      "file_size": 85504,
+      "header_code_size": 52996,
+      "header_code_size_hex": "0xcf04",
+      "header_data_size": 31784,
+      "header_data_size_hex": "0x7c28",
+      "code_gap": "NONE",
+      "code_gap_note": "Unlike 342 which has 0x1000 gap at 0x0e6f",
+      "data_gap_offset": "0x0b0c (estimated)",
+      "data_gap_len": 680,
+      "data_gap_note": "Unlike 342 which has 0x3000 gap",
+      "nclass": 44,
+      "TLSHandshakeProtocol_class_id": 23,
+      "TLSHandshakeProtocol_class_id_note": "342 uses #29"
+    },
+    "net_rim_crypto": {
+      "file": "net_rim_crypto.cod",
+      "file_size": 75808,
+      "header_code_size": 43044,
+      "header_code_size_hex": "0xa824",
+      "header_data_size": 32040,
+      "header_data_size_hex": "0x7d28",
+      "module_token": "0x04"
+    },
+    "net_rim_crypto-2": {
+      "file": "net_rim_crypto-2.cod",
+      "file_size": 68104,
+      "header_code_size": 37236,
+      "header_code_size_hex": "0x9174",
+      "header_data_size": 30144,
+      "header_data_size_hex": "0x75c0",
+      "module_token": "0x0e"
+    }
+  },
+
+  "class_ordinals": {
+    "net_rim_crypto": {
+      "ECCryptoSystem": {
+        "ordinal_1098": 30,
+        "ordinal_342": 29,
+        "bytecode_1098": "0x1e",
+        "bytecode_342": "0x1d"
+      },
+      "ECKeyPair": {
+        "ordinal_1098": 33,
+        "ordinal_342": 32,
+        "bytecode_1098": "0x21",
+        "bytecode_342": "0x20"
+      },
+      "ECPrivateKey": {
+        "ordinal_1098": 34,
+        "ordinal_342": 33,
+        "bytecode_1098": "0x22",
+        "bytecode_342": "0x21"
+      },
+      "ECPublicKey": {
+        "ordinal_1098": 35,
+        "ordinal_342": 34,
+        "bytecode_1098": "0x23",
+        "bytecode_342": "0x22"
+      }
+    },
+    "net_rim_crypto-2": {
+      "ECDHKeyAgreement": {
+        "ordinal_1098": 42,
+        "ordinal_342": 42,
+        "bytecode_1098": "0x2a",
+        "bytecode_342": "0x2a",
+        "unchanged": true
+      }
+    }
+  },
+
+  "method_slots": {
+    "ECCryptoSystem_init_String": {
+      "module": "0x04",
+      "slot": "0x0f",
+      "argc": 2
+    },
+    "ECKeyPair_init_ECCryptoSystem": {
+      "module": "0x04",
+      "slot": "0x0d",
+      "argc": 2
+    },
+    "getECPrivateKey": {
+      "module": "0x04",
+      "slot": "0x86",
+      "argc": 1,
+      "type": "virtual"
+    },
+    "getECPublicKey": {
+      "module": "0x04",
+      "slot": "0x74",
+      "argc": 1,
+      "type": "virtual"
+    },
+    "ECPublicKey_init": {
+      "module": "0x04",
+      "slot": "0x63",
+      "argc": 3
+    },
+    "getPublicKeyData": {
+      "module": "0x04",
+      "slot": "0x75",
+      "argc": 2,
+      "type": "virtual"
+    },
+    "generateSharedSecret": {
+      "module": "0x0e",
+      "class": "0x2a",
+      "type": "static"
+    }
+  },
+
+  "bytecode_patches": {
+    "ext_writer": {
+      "base_342": "0x36a0",
+      "base_1098": "TBD",
+      "length": 172,
+      "normal_target_342": "0x31a5",
+      "normal_target_1098": "TBD",
+      "bytecode": "6714de9c5842a004a2fcfa4042d924217a0805415071402308054150714042d924057a08054150714042d924037a08054150714023dee94042d908054150714042dea540240d0805415071402406080541507140240408054150714026010400000805415071402603040000080541507140240a080541507140240408054150714024020805415071402417080541507140240b08054150714024020805415071402cdee94023dee9a25bfa",
+      "ordinal_changes": []
+    },
+    "ske_ec_handler": {
+      "base_342": "0x3657",
+      "base_1098": "TBD",
+      "length": 64,
+      "tail_target_342": "0x3a5e",
+      "tail_target_1098": "TBD",
+      "bytecode": "4001360001cd4001360001cd4001360001cd40013600014f39a50258404201480002b9041ecf28c81506040f2c02593fb90423cf434206046335035f07a2c903",
+      "ordinal_changes": [
+        {"offset": "0x24", "old": "0x1d", "new": "0x1e", "class": "ECCryptoSystem"},
+        {"offset": "0x32", "old": "0x22", "new": "0x23", "class": "ECPublicKey"}
+      ]
+    },
+    "cke_ec_rsa_handler": {
+      "base_342": "0x816c",
+      "base_1098": "TBD",
+      "length": 130,
+      "padded_length": 176,
+      "bytecode": "0e6707c004234eb9011ccf0601eb4b01574124100138000241230805416a713896083fde5858a24800b9041ecf28c81506040f2c0258b90421cf4206040d300259430404862f016707c2042323080e2acf39583f425f0a430404742f01230404753202583893094142a7dee9a20a004142a708054150714142013200023f41de751f",
+      "ordinal_changes": [
+        {"offset": "0x05", "old": "0x22", "new": "0x23", "class": "ECPublicKey", "instruction": "instanceof"},
+        {"offset": "0x2b", "old": "0x1d", "new": "0x1e", "class": "ECCryptoSystem", "instruction": "new"},
+        {"offset": "0x38", "old": "0x20", "new": "0x21", "class": "ECKeyPair", "instruction": "new"},
+        {"offset": "0x4b", "old": "0x22", "new": "0x23", "class": "ECPublicKey", "instruction": "checkcast"}
+      ]
+    },
+    "keyex_patch": {
+      "base_342": "0x70d5",
+      "base_1098": "TBD",
+      "length": 50,
+      "bytecode": "dd6d1b7000372627c000009405242fa11a372623c000009405242fa10e37263c0000009405242fa10237010c0002c2010a1b",
+      "ordinal_changes": []
+    }
+  },
+
+  "code_patch_sites_342": {
+    "note": "These are 342 offsets - 1098 equivalents need verification",
+    "clientHello_jump": {
+      "offset": "0x315b",
+      "length": 3,
+      "original": "TBD",
+      "replacement": "a2 XX XX"
+    },
+    "ext_writer_cave": {
+      "offset": "0x36a0",
+      "length": 172
+    },
+    "ske_ec_handler": {
+      "offset": "0x3657",
+      "length": 64
+    },
+    "cke_ec_rsa_handler": {
+      "offset": "0x816c",
+      "length": 176
+    },
+    "getCipherSuites_fix": {
+      "offset": "0x880b",
+      "original": "varies",
+      "replacement": "0x8c"
+    },
+    "getKeyExchangeAlgorithm_maxStack": {
+      "offset": "0x70d4",
+      "replacement": "0x17"
+    },
+    "getKeyExchangeAlgorithm_patch": {
+      "offset": "0x70d5",
+      "length": 50
+    },
+    "getConnectionState_defaults": [
+      {"offset": "0x6e94", "replacement": "bc 00"},
+      {"offset": "0x704f", "replacement": "0c 00"}
+    ],
+    "getConnectionState_literals": [
+      {"offset": "0x6e74", "replacement": "3c 00 da 00"},
+      {"offset": "0x702f", "replacement": "3c 00 2a 00"},
+      {"offset": "0x705b", "replacement": "41 24 20 de 59 41 28 bc 15 de 55 41 1b"}
+    ],
+    "getPriority_array": {
+      "offset": "0x741d",
+      "length": 56
+    },
+    "verifyCertificateCapabilities_bypass": {
+      "offset": "0x5130",
+      "replacement": "0e 1f"
+    }
+  },
+
+  "data_patch_sites_342": {
+    "note": "These are 342 offsets - 1098 equivalents need verification",
+    "sha256_ec256r1_literal": {
+      "offset": "0x15b8",
+      "length": 24,
+      "content_hex": "060024d85348413235360007002fd8454332353652310000"
+    },
+    "cipher_suite_priority": {
+      "offset": "0x378",
+      "length": 16,
+      "content": ["0xC027", "0xC023", "0x003C", "0x002F"]
+    }
+  },
+
+  "prerequisite_stages": {
+    "baseline": {
+      "description": "TLS1.2 PRF/SHA256 patches",
+      "status_1098": "TBD"
+    },
+    "encdec": {
+      "description": "Explicit IV CBC encrypt/decrypt",
+      "status_1098": "TBD"
+    },
+    "snitrust": {
+      "description": "SNI extension and trust bypass",
+      "status_1098": "TBD"
+    },
+    "scan": {
+      "description": "S286 scan markers and page tokens",
+      "status_1098": "TBD"
+    }
+  },
+
+  "extraction_scripts": {
+    "m1_assembler": "/tmp/opencode/claude_1098/m1_assemble_1098.py",
+    "cod_analyzer": "/tmp/opencode/claude_1098/analyze_1098.py"
+  }
+}

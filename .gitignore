@@ -51,3 +51,19 @@ ghidra_amss/
 ghidra_crot/
 sfi_extract/
 COORD.md
+
+# Local scratch, staging mirrors, and generated artifacts (2026-12-25 cleanup)
+/opencode_work/
+/opencode_snapshot_*/
+/chevka_extract/
+/resources/
+/workspace/
+/bbapps/
+*.key
+*.p12
+*.pfx
+*.jks
+*.srl
+
+*.jpg
+*.jpeg

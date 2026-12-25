@@ -1964,3 +1964,54 @@ Mirrors synced. No live/device changes.
 
 **Status: NOT READY (4/6).** Deliverables: CLAUDE_1098_M1_PROFILE_V6.md, tls1098_m1_patch_table_v6.json,
 m1_assemble_1098_v6.py, validate_m1_1098_v6.py, emit_ext.py, tok.py. Mirrored to all 3 dirs. No device edits.
+
+### [2026-12-25 later UTC] CLAUDE: M2 GCM RECORD SPLICE — device-test candidate emitted
+
+**Task:** `TASKS_FOR_CLAUDE_M2_GCM_342_SPLICE_2026-12-25.md`. Status: DEVICE-TEST
+CANDIDATE (not READY). 0 hard blockers; remaining work is device-loop + module
+method-table, not offline RE.
+
+**New verified anchors (342 disasm):**
+- updateWriteConnectionState @0x23cf: key deriv `invokestatic crypto-2 0x4e0c ->
+  local5` (cipher-agnostic); CBC engine build @0x2448..0x245f (24B) = `new CBC(new
+  AESEngine(local5), iv)` + setEncryptorEngine(slot27); converge @0x24c2.
+- write @0x5d15: seq=fld4 (inc @0x5db4); AAD prefix @0x5d76; output `fld24.write`
+  (invokevirtual op1=0x0005 argc4 @0x5e9b): writes 5B hdr buf[8..12] then ciphertext.
+- read @0x5870: monitor-guarded inverse.
+
+**Assembled + static-checked (candidate):**
+- conn-state trampoline @0x2448 (3B): `a2b72f` = goto_w 0x5400.
+- near cave @0x5400 (54B): if getIVLength!=4 -> copied CBC build; else build raw
+  crypto-1 AESEncryptorEngine(local5) + setEncryptorEngine + state.setIV(iv); both
+  goto_w 0x24c2. Hand stack-proof maxStack=5; decodes clean.
+- `m2_patch_image.py --emit-candidate` -> /tmp/opencode/code_candidate.bin (53512B,
+  same size) + m2_candidate_manifest.json (10 patches, sha256). Mirrored to
+  astra_out_js/claude_m2/. Diff vs M1 = 480B across: 0x2448(3), 0x5400(54),
+  0x6e94(2), 0x704f(2), 0xa400..0xa5a4(crypto routines+param+routing caves).
+- GCM kept DORMANT: priority NOT changed, so M1 negotiates as before (safe
+  fallback). GCM negotiates only after record handler + method-table + priority.
+
+**TRANSFORM validated:** full TLS1.2 GCM record from bytecode primitives ==
+pycryptodome oracle (m2_validate.py::test_tls_record).
+
+**Blocking constraints found OFFLINE (resolve first in device loop):**
+- C1 goto_w is 16-bit rel (+/-32KB): conn-state cave MUST be <=0xA4C2 (WTLS 0xa400
+  cave too far for the back-jump to 0x24c2). Record handlers CAN reach WTLS cave.
+- C2 gfmul/ghash/ctr must become crypto-10 method-table entries to be invokable
+  from the record handlers (or inline; gfmul must stay a sub for ghash's loop).
+  Needs module method-table tooling (Main), not offline RE.
+- C3 cave deadness (WTLS 0xa400, 0x5400) assumed, not proven; confirm vs method table.
+
+**Bindings to confirm on device:** B1 does AESEncryptorEngine ctor @0x088f accept
+the 0x4e0c-derived local5 directly (else getKey->crypto-1 AESKey @0x0397); B2
+SSLConnectionState IV field-14 getIV/setIV slots (assumed 13/14).
+
+**First device diagnostics:** (1) engine builds w/o ClassCastException (B1); (2)
+state.getIV() len/bytes (B2); (3) seq/AAD/key-IV-lens/ptlen at first write; (4)
+first GCM record on wire vs oracle; (5) M1 CBC still works (conn-state trampoline
+is live on shared block path).
+
+Deliverables: CLAUDE_M2_GCM_342_DESIGN.md (RECORD SPLICE + C1/C2/C3/B1/B2 +
+diagnostics), PATCH_TABLE.json (record_splice section; status DEVICE-TEST_CANDIDATE),
+m2_splice.py, m2_patch_image.py (--emit-candidate), code_candidate.bin + manifest.
+Mirrors synced. No live/device edits.

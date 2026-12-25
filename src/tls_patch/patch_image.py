@@ -1,0 +1,77 @@
+#!/usr/bin/env python3
+import re,struct,sys
+from pathlib import Path
+sys.path.insert(0,'/tmp/opencode')
+from m1_assemble import ext_writer,ske_ec_handler,cke_ec_rsa_handler,get_keyex_patch
+code=bytearray(Path('/tmp/opencode/analysis_backup/tls342/net_rim_crypto-10_342_code.bin').read_bytes())
+raw=bytearray(Path('/tmp/opencode/analysis_backup/net_rim_crypto-10_342_data_raw.bin').read_bytes())
+
+def apply(origin,off,arr):
+    for i,b in enumerate(arr): code[origin+off+i]=b&0xff
+def getarr(name,fn):
+    txt=Path(fn).read_text()
+    m=re.search(r'var '+name+r'=\[([^\]]*)\];',txt)
+    if not m:
+        m=re.search(r'var '+name+r'=([^;]*);',txt)
+    return [int(x,0) for x in re.findall(r'0x[0-9a-fA-F]+|\d+',m.group(1))]
+
+P8=0x7e70; P5=0x4e70; P6=0x5e70; P2=0x1e70; CH=0x2e70; P7=0x6e70
+def set1(origin,off,val): code[origin+off]=val
+# baseline P8
+for off,val in [(0x9ca,0x03),(0xdf2,0x03),(0x565,0x20),(0x574,0x00),(0x5e1,0x20),(0x5f0,0x00)]: set1(P8,off,val)
+for i,b in enumerate([0xcc]*9): code[P8+0xac7+i]=b
+for i,b in enumerate([0x40,0xa7,0x51,0xcc,0xcc]): code[P8+0xb0b+i]=b
+for i,b in enumerate([0xcc,0xcc,0xcc]): code[P8+0xb17+i]=b
+for i,b in enumerate([0x10,0x73]): code[P8+0xb3e+i]=b
+for i,b in enumerate([0xed,0x98]): code[P8+0xb43+i]=b
+for i,b in enumerate([0x10,0x73]): code[P8+0xb55+i]=b
+for i,b in enumerate([0xed,0x98]): code[P8+0xb5a+i]=b
+# P5 digest operands
+for off,val in [(0xb6,0x10),(0xb7,0x73),(0xbb,0xed),(0xbc,0x98),(0xc2,0x10),(0xc3,0x73),(0xc7,0xed),(0xc8,0x98),(0xce,0x10),(0xcf,0x73),(0xd3,0xed),(0xd4,0x98),(0xda,0x10),(0xdb,0x73),(0xdf,0xed),(0xe0,0x98),(0xe6,0x10),(0xe7,0x73),(0xeb,0xed),(0xec,0x98),(0xf2,0x10),(0xf3,0x73),(0xf7,0xed),(0xf8,0x98)]: set1(P5,off,val)
+# encdec
+ENC=getarr('ENC','/tmp/opencode/web/templates/stage_encdec.js'); DEC=getarr('DEC','/tmp/opencode/web/templates/stage_encdec.js')
+for i,b in enumerate(ENC): code[P6+0x537+i]=b
+for i,b in enumerate(DEC): code[P2+0x1ef+i]=b
+# snitrust (still used for VSC trust bypass + verification; CH SNI/SIG is superseded by M1 jump/writer)
+SNI=getarr('SNI','/tmp/opencode/web/templates/stage_snitrust.js'); SIG=getarr('SIG','/tmp/opencode/web/templates/stage_snitrust.js')
+for i,b in enumerate(SNI): code[CH+0x2eb+i]=b
+for i,b in enumerate(SIG): code[CH+0x346+i]=b
+code[0x4db5]=0x0e; code[0x4db6]=0x1f
+# M1 ECDHE-RSA/ECDSA CBC-SHA256 code patches
+base=0x315b; tgt=0x36a0; off=tgt-(base+1)
+apply(0,0x315b,[0xa2,off&0xff,(off>>8)&0xff])
+for off2,b in [(0x3657,ske_ec_handler(0x3657)),(0x36a0,ext_writer(0x36a0,0x31a5))]:
+ code[off2:off2+len(b)]=b
+# P7 getConnectionState default redirects + literal + pairs
+for off2,arr in [(0x6e94,[0xbc,0x00]),(0x704f,[0x0c,0x00]),
+                 (0x6e74,[0x3c,0x00,0xda,0x00]),(0x702f,[0x3c,0x00,0x2a,0x00]),
+                 (0x705b,[0x41,0x24,0x20,0xde,0x59,0x41,0x28,0xbc,0x15,0xde,0x55,0x41,0x1b])]:
+ code[off2:off2+len(arr)]=bytes(arr)
+# getPriority array length 4 ints (16 bytes)
+GP=[0xdd,0x2d,0x05,0x10,0x00,0x78,0x03,0x1b]+[0xcc]*48
+apply(0,0x741d,GP)
+# getKeyExchangeAlgorithm
+b=get_keyex_patch(0x70d5); code[0x70d4]=0x17
+code[0x70d5:0x70d5+len(b)]=b
+# P8 getCipherSuites shift and class29 clientKeyExchange replacement
+code[0x880b]=0x8c
+code[0x816b]=0x03
+b=cke_ec_rsa_handler(0x816c)
+assert len(b)<=0x821c-0x816c
+code[0x816c:0x821c]=b+bytes([0xcc]*(0x821c-0x816c-len(b)))
+# data D1/D6/SD patches
+raw[0x15ad:0x15ad+11]=bytes([0x53,0x48,0x41,0x32,0x35,0x36,0x44,0xb1,0x65,0x1b,0x00])
+raw[0x6ab6:0x6ab8]=(0x15ad).to_bytes(2,'little'); raw[0x6abe:0x6ac0]=(0x15ad).to_bytes(2,'little')
+lit=bytes([0x06,0x00,0x24,0xd8])+b'SHA256\x00'+bytes([0x00,0x07,0x00,0x24,0xd8])+b'EC256R1\x00'
+assert len(lit)==24
+raw[0x15b8:0x15b8+24]=lit
+raw[0x378:0x378+16]=struct.pack('<iiii',0x0000C027,0x0000C023,0x003C,0x002F)
+# bypass certificate capability checks for ECDSA/RSA server certs
+code[0x5130:0x5132]=bytes([0x0e,0x1f])
+# normalize signed/unsigned suite compare in SSLHandshakeUtilities.checkCipherSuite (0x548f)
+code[0x548f:0x5493]=bytes.fromhex('0ea2affc')
+code[0x5140:0x5159]=bytes.fromhex('3fa74f23503a39990f3f3aaf723894032c18780301a1ef2318')
+if __name__=='__main__':
+ Path('/tmp/opencode/code_patched_cur.bin').write_bytes(code)
+ Path('/tmp/opencode/data_patched_cur.bin').write_bytes(raw)
+ print('written',len(code),len(raw))

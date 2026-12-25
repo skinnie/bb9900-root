@@ -1,0 +1,183 @@
+{
+  "schema": "tls1098_m1_patch_table/v6",
+  "generated": "2026-12-25",
+  "module": "net_rim_crypto-10",
+  "os": "7.1.0.1098",
+  "code_sha256": "e4c9e74a932c8f9a8e3e3eee43a3d0113f5a6e586dd01c094e407637bd0ac561",
+  "status": "NOT-READY (4 of 6 cave handlers emitted+validated: cave_ext/keyex_tls/keyex_ssl/ccs; cave_ske + cke pending EC import-table synthesis)",
+  "cave": {
+    "host": "SSLHandshakeUtilities.verifyCertificateCapabilities",
+    "usable": [
+      "0x3f71",
+      "0x4142"
+    ],
+    "usable_bytes": 465,
+    "opened_by": "0x3f70 41->1f (return) = M1 trust bypass + cave"
+  },
+  "reserved_pending_caves": [
+    {
+      "name": "cave_ske",
+      "at": "0x4005",
+      "end": "0x4055",
+      "budget": 80,
+      "status": "PENDING-bytes (EC _lib tokens absent from module)",
+      "entry_target_of": "serverKeyExchange ECDHE arm",
+      "return": "0x289d"
+    }
+  ],
+  "cke_overflow": {
+    "name": "cke",
+    "host_cave": "WTLSRecordProtocol.read 0xbe69",
+    "len": 130,
+    "reach_from": "TLSHandshakeProtocol.clientKeyExchange arm 0x701c",
+    "goto_w_form": "3B (0x701c->0xbe69 = +0x4e4d, in s16)",
+    "status": "bytes=V2-inherited; _lib tokens pending"
+  },
+  "emitted_handlers": [
+    {
+      "name": "cave_ext",
+      "at": "0x3f71",
+      "end": "0x4005",
+      "len": 148,
+      "bytes": "40241d080a401271402601ff0000080a401271402401080a401271402400080a402c7140240a080a401271402404080a401271402402080a401271402417080a40127140240d080a401271402406080a401271402404080a401271402601040000080a401271402603040000080a40127140240b080a401271402402080a401271402401080a402c71402400080a402c71a2e1df",
+      "source_patch": "clientHello splice 0x1f9a -> ret 0x1fe4"
+    },
+    {
+      "name": "cave_keyex_tls",
+      "at": "0x4055",
+      "end": "0x408a",
+      "len": 53,
+      "bytes": "6d155e0037722627c0ffff9405242fa11d37722623c0ffff9405242fa1103772263c0000009405242fa103377201ffff02c2ffff1b",
+      "source_patch": "getKeyExchangeAlgorithm TLS 0x5f14"
+    },
+    {
+      "name": "cave_keyex_ssl",
+      "at": "0x408a",
+      "end": "0x40bf",
+      "len": 53,
+      "bytes": "6d07210037722627c0ffff9405242fa11d37722623c0ffff9405242fa1103772263c0000009405242fa103377201ffff02c2ffff1b",
+      "source_patch": "getKeyExchangeAlgorithm SSL 0x13e0"
+    },
+    {
+      "name": "cave_ccs",
+      "at": "0x40bf",
+      "end": "0x40d8",
+      "len": 25,
+      "bytes": "3fa74f23503a39990f3f3aaf723894032c18780301a1ef2318",
+      "source_patch": "checkCipherSuite 0x42ce"
+    }
+  ],
+  "entry_patches": {
+    "cave_keyex_tls": {
+      "patch_site": "0x5f15",
+      "keep": "dd@0x5f14",
+      "goto_w": "a23fe1",
+      "maxStack_bump": "->3",
+      "maxLocals_bump": 0
+    },
+    "cave_keyex_ssl": {
+      "patch_site": "0x13e1",
+      "keep": "dd@0x13e0",
+      "goto_w": "a2a82c",
+      "maxStack_bump": "->3",
+      "maxLocals_bump": 0
+    },
+    "cave_ccs": {
+      "patch_site": "0x42cf",
+      "keep": "0e@0x42ce",
+      "goto_w": "a2effd",
+      "maxStack_bump": 0,
+      "maxLocals_bump": 0
+    }
+  },
+  "free_after_emitted": 106,
+  "cave_ext_base": "0x3f71",
+  "inline_patches": [
+    {
+      "id": "getCipherSuites_ishr",
+      "site": "0x764a",
+      "orig": "8a",
+      "new": "8c"
+    },
+    {
+      "id": "verifyCert_bypass+cave",
+      "site": "0x3f70",
+      "orig": "41",
+      "new": "1f"
+    },
+    {
+      "id": "clientHello_ext_splice",
+      "site": "0x1f9a",
+      "orig": "671893",
+      "new": "a2d61f",
+      "cave_entry": "0x3f71(cave_ext)",
+      "return": "0x1fe4"
+    }
+  ],
+  "serverKeyExchange": {
+    "switch": "0x2477",
+    "rsa_arm": "0x24a2",
+    "dh_arm": "0x25d0",
+    "success_tail": "0x289d",
+    "hijack": "repoint ECDHE arm -> cave_ske"
+  },
+  "ec_ordinals_verified": {
+    "ECCryptoSystem": 30,
+    "ECKeyPair": 33,
+    "ECPrivateKey": 34,
+    "ECPublicKey": 35,
+    "ECDHKeyAgreement(net_rim_crypto-2)": 42
+  },
+  "keyex_design": "value-keyed KEY_EXCHANGE_MAP; i2s-normalize key; suites -16345/-16349/0x003C redirect to synthetic key 0x2f (resolves V4 ambiguity, from 342 verified get_keyex_patch)",
+  "cave_ext_note": "EMITTED 148B at 0x3f71. Self-contained writers only (writeShort 0x7112 / writeByte 0x712c). Empty renegotiation_info + supported_groups(secp256r1 0x0017) + signature_algorithms(0x0401,0x0403) + ec_point_formats(uncompressed). SNI + variable renegotiation-data omitted (need a relocatable byte[]/String writer; native uses fixup-form invokevirtual that cannot be moved). Valid for an initial ClientHello. maxStack>=3 (clientHello already satisfies).",
+  "import_table_blocker": {
+    "fact": "net_rim_crypto-10 has 0 EC references",
+    "impact": "cave_ske, cke and the clientKeyExchange EC path cannot be assembled from in-module tokens",
+    "needed": "synthesize import-table entries for net_rim_crypto / net_rim_crypto-2 + read their EC routine tables; requires those module binaries + an import-table parser"
+  },
+  "pending": [
+    {
+      "handler": "cave_ske",
+      "ref_342": "m1_assemble.py ske_ec_handler @0x3657",
+      "return": "0x289d",
+      "need_tokens": [
+        {
+          "what": "new ECCryptoSystem(String) _lib token",
+          "1098_ordinal": 30,
+          "read_from": "existing EC ctor site if any; else resolve crypto-module import index + rout"
+        },
+        {
+          "what": "new ECPublicKey(curve,point) _lib token",
+          "1098_ordinal": 35
+        },
+        {
+          "what": "readByte/readFully/DataBuffer read tokens",
+          "read_from": "existing SKE DH parse 0x25d0 region"
+        },
+        {
+          "what": "ldc EC256R1 const-pool index",
+          "ref_342_index": "0x15c8"
+        }
+      ],
+      "note": "EC ordinals 30/33/34/35 VERIFIED. BLOCKER: net_rim_crypto-10 has ZERO EC references (grep ECCryptoSystem|ECKeyPair|ECPublicKey|ECDHKeyAgreement|EC256R1|generateSharedSecret = 0 hits), so NO existing _lib call site to copy. Tokens must be SYNTHESIZED by adding import-table entries for net_rim_crypto / net_rim_crypto-2 and reading those modules' routine tables (the mechanism 342's stage used). Needs the EC module binaries + an import-table tool."
+    },
+    {
+      "handler": "cke",
+      "ref_342": "m1_assemble.py cke_ec_rsa_handler @0x816c -> 1098 method 0x6fab arm 0x701c",
+      "status": "V2/V4 inherited 130B bytes present; same _lib tokens as cave_ske must be confirmed",
+      "need_tokens": [
+        "ECKeyPair _lib (ord33)",
+        "getECPrivateKey/getECPublicKey/getPublicKeyData routs",
+        "ECDHKeyAgreement.generateSharedSecret _lib (net_rim_crypto-2 ord42)",
+        "generatePremasterSecret slot22",
+        "this.write slot29"
+      ]
+    }
+  ],
+  "device_dependent": [
+    "scan page bases/tokens",
+    "baseline SHA256 classref runtime addrs",
+    "encdec explicit-IV runtime offsets",
+    "snitrust/verify runtime sites"
+  ]
+}
