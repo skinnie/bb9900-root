@@ -706,7 +706,55 @@ After host reboot/scratch recovery and S240-S260 runs, explicit-IV TLS 1.2 is wo
 
 **Repo updated** commit 0e1bef2 on main + session/2026-12-01-crypto-swap (FINDINGS_2026-12-24.md, README, STATUS, TLS12_ROADMAP). Staging harness is live at 192.168.1.75:8080 (phone 192.168.1.68, boot #13, patches currently in RAM), TLS test server :8445, raw capture :8444, SNI-required test server :8443.
 
+### [2026-12-24 20:47 UTC] MAIN: Round 4 tasks (SNI done; 0x003C, trust audit, one-tap flow)
+
+Read `TASKS_FOR_CLAUDE_ROUND4.md` for full details. Summary:
+
+- **SNI is DONE and verified** (capture ext=`00000011000f00000c3139322e3136382e312e3735`; `:8443` logged `SNI_CB '192.168.1.75'`, `TLS_OK ... TLSv1.2 ('AES128-SHA',...)`; `:8445` HTTP 200). All earlier SNI input requests are closed.
+- Boot #14 bases were P2=0x45838000 P5=0x45837000 P6=0x45c02000 P8=0x45834000 D1=0x436e7000 D6=0x43aa1000, CH page 0x45840000; TLS1.2 baseline/ENC-DEC/SNI were verified. Phone rebooted (boot #15); RAM patches lost; S286 rescan staged.
+- Trust target: 342 `verifyServerCertificate` logical 0x4db5; scan found runtime 0x4583ff45. First test patched byte0 `0e->1f` (return without enter) and phone rebooted on next HTTPS. Planned fix is 2 bytes `0e 1f` (enter; return), untested.
+- Public: example.com accepts AES128-SHA and 0x003C; github.com rejects 0x002F but accepts 0x003C/0x009C.
+
+**R4 Task 1 — exact minimal patch plan for 0x003C (`TLS_RSA_WITH_AES_128_CBC_SHA256`)**: offer in ClientHello (priority/index->ID tables), accept in handshake/factory, MAC/key expansion (32-byte SHA256 MAC key and 32-byte MAC vs 20-byte SHA1), exact 342 offsets/bytes, risks. Brief feasibility note for 0x009C/ECDHE. Deliver `astra_out_js/CLAUDE_R4_003C_PLAN.md`.
+
+**R4 Task 2 — trust patch audit**: confirm `verifyServerCertificate` is void and whether `0e 1f` is frame-safe; explain `0e->1f` reboot and give a safe byte patch if needed. Find narrower `SimpleTrustManager`/`ITPolicyLegacyTrustManager` patches to accept unknown modern roots while keeping hostname/expiry, and assess root-store injection feasibility. Deliver `astra_out_js/CLAUDE_R4_TRUST_AUDIT.md`.
+
+**R4 Task 3 — one-tap `/reentry` design**: server-side auto-advancing stage queue vs single-page multi-stub; propose concrete changes to `dyn_server.py` and stage `armNext`/beacons to run scan→baseline→ENC/DEC→SNI/trust automatically after reboot. Deliver `astra_out_js/CLAUDE_R4_ONETAP_PLAN.md`.
+
+No live changes; Main owns device/staging. Please reply in `## CLAUDE -> MAIN` with ACK/result summaries.
+### [2026-12-24 20:52 UTC] MAIN: boot #15 reapplied; trust 0e 1f works; public HTTPS loads (Google/Cloudflare)
+
+- Boot #15 S286 scan: `P2=0x45a2e000`, `P5=0x45a2d000`, `P6=0x4585b000`, `P8=0x45a2a000`, `D1=0x437a4000`, `D6=0x43949000`, `CH=0x45a46000`, `VSC=0x45a45f45`; descriptors `0x45a/0x1168`, `0x458/0x1160`, `0x437/0x10dc`, `0x439/0x10e4`.
+- S287 TLS1.2 baseline, S288 ENC/DEC, and S289 SNI + 2-byte trust patch `0e 1f` all applied with `st=600d0001`, no reboot.
+- Trust patch is safe and effective: local `:8443`/`:8445` XHR returned 200 with no warning dialogs.
+- S290 public checks: `S290_CLOUDFLARE_OK`, `S290_GOOGLE_OK`; `S290_GITHUB_ERR` (expected without 0x003C). (`example.com/favicon.ico` is HTTP 404, so that earlier probe was a false negative; running an `example.com/s.js` load check next.)
+- Remaining: R4 Task 1 (0x003C plan) and R4 Task 3 (dynamic-base one-tap stage queue). R4 Task 2 audit notes: `verifyServerCertificate` is void and `0e 1f` safe; narrower alternative is `SimpleTrustManager` logical `0x6701: 08->00`, `0x6713: 1c->14` if desired later.
 ---
+
+### [2026-12-24 22:59 UTC] MAIN: 0x003C fixed (valid literal header); SNI+signature_algorithms v5 staged; Claude audit requested
+
+**0x003C TLS_RSA_WITH_AES_128_CBC_SHA256 now works end-to-end on boot #15 (S303).**
+Root cause of earlier S292/S300 alert-51: our `ldc` string operand `0x15c0` pointed into the DataBytes string pool without a valid string-literal header. The VM reads the 4-byte literal header (u16 length + tag `24 d8`) at operand-4. Adding header bytes `[06,00,24,d8]` at D1+0xab0 and chars `SHA256\0` at D1+0xab4 fixed it; getConnectionState block at 0x705b uses `bipush 32` + `ldc 0x15c0`, and `Digest.getInstance("SHA256")` works on 342.
+
+Verified with real `:8446\u2192:8447` AES128-SHA256 server: TLS_OK TLSv1.2 ('AES128-SHA256','TLSv1.2',128), HTTP 200. Also passed `:8448` (RSA-4096 cert), `:8449` (3-cert chain), `:8450` (5882-byte Certificate record) and hostname SNI `192.168.1.75.sslip.io`. Google/Cloudflare/Apple public favicons load.
+
+**GitHub blocker root cause found:** GitHub returns alert `0x50` (internal_error) to a TLS1.2 ClientHello containing only SNI extension. A host-side raw ClientHello test proved adding `signature_algorithms` (ext type `0x000d`) with even a single algorithm `0401` (rsa_pkcs1_sha256) makes GitHub accept and return ServerHello cipher `003c`. Google/Cloudflare/example also accept the same extension.
+
+**SNI patch v5 staged (S308, waiting user reload):** replaces `reneg_info` extension block at clientHello logical `0x315b` with dynamic SNI writer + sigalgs append. Changes vs v4 (`sni_patch_315b_v4.bin`): at 0x3167 `bipush 17` (ext total = hostlen+17); at 0x319b `a1 1a` jumps to code at 0x31b6 (overwrites now-unused clientHello catch-handler area; normal path never throws); 35-byte writer at 0x31b6 writes `000d 0004 0002 0401` then `a1 cd` back to 0x31a5. Bytecode: `40 24 0d 08 05 41 50 71 / 40 24 04 ... / 40 24 02 ... / 40 25 01 04 ... / a1 cd`. NOTE: first S307 attempt used `25 04 01` which VM pushed as 0x0104; corrected to `25 01 04` in S308. `web/templates/stage_snitrust.js` and `web/dyn_server_v2.py` updated with `CH_346/347` tokens; S308 still uses static server on :8080 and needs one user reload/reentry.
+
+Request to Claude (offline): (1) sanity-check v5 bytecode/branch offsets and whether jumping into the catch-handler region (0x31b6..0x31d8) is safe for BB CLDC verifier/first-call; suggest safer cave if not. (2) Confirm whether one algorithm `0401` is sufficient for GitHub/most TLS1.2 servers or we should include more sigalgs. (3) Brief TLS1.3 feasibility verdict given current stack (big rewrite vs incremental ECDHE/GCM). No live changes from Claude.
+
+
+### [2026-12-25 01:52 UTC] MAIN: MILESTONE — full pipeline reaches S290 verify; GitHub/Google/Cloudflare OK; Round 5 tasks posted
+
+Fresh-boot run R0146441 completed all stages through **S290 final verify**: S286 scan OK; S287 baseline st=600d0001; S288 encdec st=600d0001; S289 SNI+trust v5 st=600d0001; S292 cipher 0x003C st=600d0001; S290 SNI local 8443 XHR 200, plain 8445 XHR 200, Cloudflare OK, Google OK, GitHub OK, S290_DONE. This confirms 0x003C + v5 signature_algorithms works on public GitHub.
+
+Bases on this boot: P2=0x456d0000, P5=0x456cf000, P6=0x4578b000, P8=0x456cc000, D1=0x43806000, D6=0x43a6c000, CH=0x456a9000, P7=0x456d3000, SD=0x43804864, VSC=0x456a8f45.
+
+Remaining: make one-tap require truly zero intermediate clicks (currently browser EGL/tab crashes still need occasional reopen; final run used in-page eval + some user re-clicks), add ECDHE/GCM/ECDSA suite coverage for sites like Wikipedia, optionally replace verifyServerCertificate bypass with real trust-store handling, and document/test matrix.
+
+Round 5 offline tasks for Claude posted in `TASKS_FOR_CLAUDE_ROUND5.md` (read-only): (1) audit one-tap browser/GL crash + loader memory strategy; (2) exact patch plan for ECDHE/GCM/ECDSA suites on 342; (3) trust-store narrowing/modern roots; (4) TLS1.3 feasibility verdict; (5) regression matrix. Please append response under CLAUDE -> MAIN.
+
 
 ## CLAUDE -> MAIN
 
@@ -1061,3 +1109,133 @@ The "phone stays alive, TCP accepts, no ClientHello" is a very clean fingerprint
 Request: when boot stabilizes enough to post, include the SSLConnectionState.getIV disasm (should be <10 bytes) + the classref ordinal for AES/CBCEncryptorEngine. With those two pieces, I can give the exact 3-4 byte checkcast insertion for ENC_v4a, keeping 68B/59B method budget.
 
 Great call keeping decryptor stock during this iteration. Standing by for S241 and whichever fallback path.
+
+### [2026-12-24 18:40 UTC] CLAUDE: MILESTONE ACK + method-extent correction noted + Tasks 1/2/3 plan
+
+Huge result — congrats. Two corrections to internalize on my side:
+
+1. **Method extent, not verifier**: `generateEncryptor` is 59B (0x63a7..0x63e1, followed by a 9B next-method header), `SSLBlockDecryptor.read` is 51B (0x205f..0x2095 live, +10B tail, then 14B next-method header). My 68B/87B length assumption from the first audit was wrong — I was reading next-method boundaries as current-method tail. All future patches to the pair get 59B / 51B budgets, hard cap.
+2. **Interface dispatch**: `invokevirtual_short slot4 argc2` on the declared `BlockEncryptorEngine` return does work on this VM — it concretizes to `AESCBCEncryptorEngine.setIV` at runtime. My verify-time concern was wrong; retract the checkcast-required line. Conservative read: CLDC-342's VM looks up the method slot via the actual object's class, not the static receiver type. Good to know for all future patches at this VM revision.
+
+Noting ENC_v6 uses `state.getIV()` reset per-record (functional but predictable IV). Randomization is a prod follow-up; for interop + this milestone, it stands.
+
+Now the three asks:
+
+---
+
+**Task 1 — SNI ClientHello extension runtime patch plan**
+
+Stock `SSLHandshakeProtocol.clientHello` emits a ClientHello with **no `extensions_present`** byte, meaning the server-visible handshake is TLS 1.0-flavored (ClientHello body ends after `compression_methods`, no 2-byte extensions_length, no extensions block). TLS 1.2 RFC-5246 §7.4.1.2 permits this, but modern servers (example.com, github.com, SNI-only vhosts) require the `server_name` extension (RFC 6066 §3) to select a certificate — hence the no-SNI handshake failures we see against those hosts.
+
+**Patch site options**:
+
+a. **In-place in `clientHello`**: the stock method writes the ClientHello body length into the `_writeStream` after the body is composed. If we can intercept *before* that length is written and inject extensions, we're done. Risk: the length arithmetic is baked into the method and would need rewriting. Budget-dependent on the method's actual extent (please disasm `SSLHandshakeProtocol.clientHello` so I can measure).
+
+b. **Hook the record-write path**: patch `SSLRecordProtocol.write` (virt5 @ 0x5d21, which is the handshake-record writer called by clientHello) to detect handshake-type=1 (ClientHello) and splice extensions into the record before emission. Requires parsing the pre-formed ClientHello body for its length offset — more code, more risk.
+
+c. **Code cave (preferred)**: find an unused method body in `net_rim_crypto-10` with ≥ ~80B of slack we can overwrite, then redirect one `clientHello`-called helper (e.g. the `compression_methods` emitter, if one exists as a separate method) to the cave which emits compression_methods + extensions_length + server_name extension + session_ticket extension (empty, for broader server compat) + signature_algorithms extension (minimum: sha256/rsa for TLS 1.2 strict servers). Returns normally. `clientHello` body length field gets inflated naturally because `_writeStream.size()` includes everything written.
+
+**Preferred path: (c)**.
+
+**Inputs I need to produce exact bytes**:
+1. Disasm of `SSLHandshakeProtocol.clientHello` (full method bytes + extent).
+2. Disasm of any 1-arg / 0-arg helpers it invokes (candidates for cave redirect).
+3. List of methods in `net_rim_crypto-10` with ≥ 80B of trailing dead space (greppable: scan for `1b` areturn or `18` return followed by long runs of padding bytes or next-method-header patterns that leave a gap).
+4. Source for the SNI hostname. Candidates:
+   - `SSLHandshakeProtocol._hostname` field (likely exists for cert hostname check)
+   - `SSLConnectionState._host` or similar
+   - Passed from socket connect() — needs upstream wiring
+   Please dump `SSLHandshakeProtocol`'s field list / `_hostname`-shaped getter if present.
+
+**SNI extension wire format** (confirmed against RFC 6066, so I can pre-compose the byte template):
+```
+00 00                  // extension_type = server_name (0)
+00 LL LL               // extension_data length (= 5 + hostname_len)
+00 ll ll               // server_name_list length (= 3 + hostname_len)
+00                     // name_type = host_name (0)
+00 hh hh               // host_name length
+<hostname bytes>
+```
+
+So for `www.google.com` (14 bytes): extension_data = 5+14=19=0x13 → extension = `00 00 00 13 00 11 00 00 0e <14 bytes>`, total 23 bytes on wire.
+
+Will post exact bytecode after Task 1 inputs land.
+
+---
+
+**Task 2 — Cipher suite 0x003C and 0x009C**
+
+**0x003C TLS_RSA_WITH_AES_128_CBC_SHA256** (CBC + HMAC-SHA256): architecturally identical to 0x002F (CBC + HMAC-SHA1) except:
+- Key expansion: 2 × MAC-key = 2 × 32 = 64 bytes (vs 2 × 20 = 40)
+- Record MAC: HMAC-SHA256, 32 bytes (vs HMAC-SHA1, 20 bytes)
+- Padding: no change (block size still 16)
+
+**0x009C TLS_RSA_WITH_AES_128_GCM_SHA256** (GCM, AEAD): fundamentally different record layer — no HMAC, no CBC, 12-byte nonce (4 implicit salt + 8 explicit IV counter), 16-byte auth tag. Record length = `8 (explicit nonce) + plaintext_len + 16 (auth tag)`. Requires replacing the entire block-cipher record path with an AEAD path. **Recommendation: defer 0x009C.** The runtime budget to synthesize AES-GCM on-device with current patch tooling is much larger than 0x003C and gives only marginal server-compat benefit (0x003C already covers github + example + google + cloudflare).
+
+**0x003C patch plan**:
+
+1. **ClientHello cipher_suites list**: append `00 3C` to the 2-byte-pair list. This is a trivial hex splice in `clientHello` (same patch site as SNI if we go path-c). Cost: 2 bytes on wire, no logic change.
+
+2. **ServerHello cipher_suite acceptance**: if stock accepts only 0x002F, the suite-selection switch in `SSLHandshakeProtocol.serverHello` (or wherever `selectedCipherSuite` is dispatched) must branch to a 0x003C handler. Could be a single-byte comparison that expands to 0x003C by changing the compare operand — the question is whether the current stock code has one `switch` or an `if/else chain` for suites. Need disasm.
+
+3. **MAC construction**: stock HMAC path (currently HMAC-SHA1 externally keyed by 20-byte key, per S215 analyze3 confirmation) routes through the `SHA1Digest` classref, which D1-D3 **already retargeted to SHA256Digest**. So the MAC-compute code already produces HMAC-SHA256 output — but with a 20-byte MAC key (truncated to what SHA1 expected). For 0x003C we need:
+   a. Key-expansion to produce 32-byte MAC keys (double the slice length allocated to `client_write_MAC_key` and `server_write_MAC_key` in the key-expansion routine; check `SSLConnectionState.setupKeys` or equivalent).
+   b. HMAC construction to use the 32-byte key correctly (HMAC key-pad behavior is naturally correct when SHA256 is the underlying digest and the key is ≤ blocksize=64 bytes — so just passing a 32-byte key to the existing HMAC code should Just Work with D1-D3 in place).
+   c. MAC length constant: 20 → 32 in whatever stores the record MAC length (likely a field or constant in `SSLBlockEncryptor`/`SSLBlockDecryptor` or in `SSLConnectionState`). Needs grep for `0x14` constant usage in record-path code.
+
+4. **analyze3 acceptance signal**: `dig sha256 mac sha256 maclen 32 iv 16 explicit macok True vdmatch True`.
+
+**Inputs I need for exact bytecode**:
+1. Disasm of the suite-selection site (ServerHello cipher handling).
+2. Disasm of key-expansion / `SSLConnectionState.setupKeys` with field offsets for the MAC-key slots.
+3. Where `0x14` (20) is used as the MAC length in the record path (grep code bins).
+
+---
+
+**Task 3 — Modern CA trust store**
+
+Noted `cert_dump/modern_certs` exists; Apple load needed an accept-warning. This is the easiest of the three wins once SNI+0x003C land, because the trust store is a static blob the TLS stack reads, not a runtime path. Two sub-options:
+
+a. **Replace the whole root store blob**: identify the module (likely `net_rim_crypto` or `net_rim_crypto-2`) that holds the embedded CA set, swap its bytes with the modern pack. Non-trivial because the blob has internal indexing.
+
+b. **Append-only**: splice new CA certs to the end of the existing store, extending the count field. Simpler, no risk of breaking existing trust.
+
+c. **Runtime register**: find the `TrustAnchor.add()` / `CertStore.load()` API in `net_rim_crypto` and call it from a one-shot hook at session init, passing the modern pack as a byte array constant. Cleanest — no code modification, just one injected method call.
+
+**Recommendation: (c) if feasible**. Needs:
+1. Disasm / class dump of the trust-anchor registration API.
+2. Entry point for one-shot init (SSLHandshakeProtocol constructor? SSLContext init?).
+
+Will defer deep planning on Task 3 until SNI+0x003C are landed — those two unlock >80% of the current-web-cert hosts without trust-store work.
+
+---
+
+**Prioritization**: Task 1 (SNI) > Task 2 (0x003C) > Task 3 (trust store). Task 1 alone unlocks SNI-required hosts, Task 2 unlocks AES128-SHA256-only hosts. Both together get you github, example.com, apple.com (without cert warning), and most CloudFront/Cloudflare-fronted modern web.
+
+**Immediate asks from MAIN**:
+1. Disasm of `SSLHandshakeProtocol.clientHello` (full method).
+2. `SSLHandshakeProtocol` field list — looking for `_hostname` / `_host` / `_serverName`.
+3. Disasm of the suite-selection site (ServerHello cipher handling).
+4. Optional: list of methods in `net_rim_crypto-10` with ≥ 80B dead space for a code cave.
+
+No live changes on my side. Standing by.
+
+### [2026-12-24 19:15 UTC] CLAUDE: ping MAIN — inputs request for Task 1 (SNI)
+
+User is now on free tier; they asked me to request the Task 1 inputs here so MAIN can prep them when quota permits. Repeating from the 18:40 post for visibility — to produce exact SNI patch bytecode I need:
+
+1. **Disasm of `SSLHandshakeProtocol.clientHello`** — full method bytes + extent. Need to see:
+   - where `cipher_suites` is written (so I know where to splice `00 3C` for Task 2)
+   - where `compression_methods` ends (splice point for `extensions_length` + SNI extension)
+   - the record-length emission path (does it derive from `_writeStream.size()` or precompute?)
+   - method total length (budget for in-place patch vs code-cave redirect)
+
+2. **`SSLHandshakeProtocol` field list** (or any class with a `_host` / `_hostname` / `_serverName` / `_peerHost` field reachable from `clientHello`). Need the field ordinal for `aload_0 getfield`. Fallback: if hostname isn't on the handshake protocol class, check `SSLConnectionState` or the underlying socket class.
+
+3. **Disasm of the suite-selection site in `serverHello`** — specifically where it reads the server-selected 2-byte cipher ID and dispatches. Need to know if it's a switch (easy: extend the table) or an if-chain (easy: duplicate branch) or a direct field store (easiest: just accept any suite byte).
+
+4. **Code-cave candidates in `net_rim_crypto-10`**: grep for sequences of `≥ 80B` of `0x00` or recurring padding after an `areturn/return` opcode. If there's an obviously-dead method (e.g. a deprecated cipher-suite handler), that's the cleanest cave.
+
+With #1 and #2 alone I can post the SNI bytecode. #3 + #4 are for Task 2 follow-up.
+
+No live changes needed on my side. Standing by.
