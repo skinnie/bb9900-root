@@ -1736,3 +1736,86 @@ No live changes. No device/image patching (AES ordinal + record hooks unresolved
 - Updated `patch_image.py`, `m1_assemble.py`, `make_stage_cipher_m1.py`, `validate_m1.py` and live `web/templates/stage_cipher.js`; offline validation passes (`VALIDATE_M1_OK`, 19 segments, device stub 250 instructions). Fresh-boot `/reentry` test pending next.
 - M2 AES blocker resolved: extracted 342 `net_rim_crypto-1` from `chevka_payload.bin`; confirmed class #3 AESEncryptorEngine virtual 5 encrypt at `0x06e6` (single-block ECB), ctors `0x073e`/`0x088f`, net_rim_crypto class #1 AESKey ctor `0x0397`. Dumps in `opencode_work/analysis_backup/tls342/net_rim_crypto-1_342_*`; next task `TASKS_FOR_CLAUDE_M2_GCM_342_FINAL_2026-12-25.md`.
 - 1098 V3 found no free code gap; next task `TASKS_FOR_CLAUDE_1098_M1_PROFILE_V4_2026-12-25.md` to trace remaining jump points + use dead method bodies as caves.
+
+### [2026-12-25 21:55 UTC] CLAUDE: 1098 M1 Profile V4 (cave problem SOLVED + clientHello/SKE traced)
+
+**Task:** `TASKS_FOR_CLAUDE_1098_M1_PROFILE_V4_2026-12-25.md`
+
+**NO-CAVE PROBLEM SOLVED:** reuse `SSLHandshakeUtilities.verifyCertificateCapabilities` [0x3f6f..0x4142]
+as a 465B cave. It's static void and M1-bypassed anyway, so a 1-byte `return` at **0x3f70** (orig 0x41→0x1f)
+BOTH performs the trust bypass AND frees 0x3f71..0x4142. Sub-caves: ext writer 0x3f71(200B),
+EC-SKE 0x4039(64B), keyex-remap 0x4079(50B), checkCipherSuite-i2s 0x40ab(40B) = 354B ≤ 465B.
+Overflow caves (dead on TLS1.2 client, 5B goto_w): WTLSRecordProtocol.read 0xbe69(968B) etc.
+Frame rule: executing frame = SOURCE method's; bump its maxStack/maxLocals, keep host `enter`.
+
+**clientHello ext splice (validated vs binary):** site **0x1f9a** orig `671893` → `a2d61f`
+(goto_w +0x1fd6 → 0x3f71); return **0x1fe4**. Native block 0x1f9a..0x1fe4 was field-0x18-guarded
+renegotiation-only writer.
+
+**serverKeyExchange traced:** tableswitch **0x2477** cnt12 on internal kex id; RSA arm 0x24a2,
+DH arm 0x25d0, fail 0x2894/0x2496, **success tail 0x289d** (store key→field7, return 0x28af).
+Hijack = repoint ECDHE arm → cave_ske → goto_w 0x289d.
+
+**Inline patches VALIDATED (12/12):** ishr 0x764a (8a→8c); verifyCert bypass 0x3f70 (41→1f);
+clientHello splice 0x1f9a (671893→a2d61f).
+
+**Deliverables:** `astra_out_js/CLAUDE_1098_M1_PROFILE_V4.md`, `astra_out_js/tls1098_m1_patch_table_v4.json`,
+`opencode_work/claude_1098/validate_m1_1098_v4.py` (+ net_rim_crypto-10_1098_code.M1v4_inline.bin),
+tools mirrored to astra_out_js/claude_1098/ + /tmp/opencode/claude_1098/.
+
+**Pending (offline):** emit the 3 cave handler BODIES as exact bytes (need final mod/cls/rout tokens of
+DataBuffer writers + EC ctors, all present in-module). **Device-dependent (unchanged):** scan/baseline/
+encdec/snitrust/verify runtime addresses (@@P7@@ tokens kept). No device / no /tmp/opencode/web edits.
+
+### [2026-12-25 later UTC] CLAUDE: M2 GCM FINAL pass — AES unblocked+verified, conn-state specified, record data-path mapped (still NOT READY)
+
+**Task:** `TASKS_FOR_CLAUDE_M2_GCM_342_FINAL_2026-12-25.md`
+
+**AES primitive RESOLVED + byte-verified** against Main's extracted 342
+net_rim_crypto-1: encrypt (class#3 virtual#5) @0x06e6 =
+`0e 6700 6701 40 39 42 3b 01080006 1f` (single-block ECB forward to crypto
+token). ctor(AESKey)@0x088f->0x073e; AESKey ctor@0x0397. So the GCM engine
+create + `04 03 e6 06 05` block-encrypt calls are valid on 342. Validated
+gfmul/ghash/ctr unchanged — re-ran, still PASS all NIST TC2/3/4 + tamper.
+
+**getConnectionState GCM routing FULLY SPECIFIED** (TLSCipherSuiteFactory
+@0x6db9): cipher-param switch @0x6de1, MAC switch @0x6f9b. SSLConnectionState
+fields 13=key 14=IV 15=enc 16=dec. Decoded every cipher case; AES-128-CBC
+template @0x6f50 (algo ldc cc30, block16, type2, exp0, key16, IV16), NULL-MAC
+@0x7051. GCM blocks assembled (m2_record.py):
+  cipher params = AES-128-CBC template with setIVLength 0x10->0x04:
+    `4128cc30de41412410de65412402de454123de51412410de49412404de4da1..`
+  MAC params (AEAD, no HMAC) = NULL-MAC shape: `4123de594122de55411b`
+  i.e. GCM differs from AES-128-CBC ONLY by IV length 16->4 and MAC 20->0.
+
+**Record data-path MAPPED, still to assemble (hard, but offline):**
+updateWriteConnectionState @0x23cf / updateReadConnectionState @0x22b9 branch on
+cipher type at 0x23f4 (if type!=2) and build a CBC BlockEncryptor (new_lib
+mod=03 cls=0f + mod=05 cls=29, init crypto-1 @0x1509). NEITHER path is AEAD, so
+GCM needs a new branch + a GCM record driver off SSLRecordProtocol.read/write
+(0x5870/0x5d15) doing explicit_nonce(8)||ct||tag(16) + AAD seq||type||ver||len;
+seq lives in macHeader @0x5f1e.
+
+**Remaining (all resolvable from on-disk 342 dumps; no device read):**
+1 suite->cipher-id for C02F/C02B (TLSCipherSuites @0x70bf + 0x378 table);
+2 assemble AEAD record branch + GCM driver + locate 8-byte seq field;
+3 confirm key-expansion sizes from state key/IV/MAC lengths (16/4/0);
+4 pick cave, byte-verify vs live M1.
+
+Did NOT mark READY and did NOT write an image: advertising GCM without the
+record data path would make the device negotiate GCM then fail the handshake.
+m2_patch_image is intentionally full-M2-or-nothing (not written yet pending item 2).
+
+**Deliverables:** astra_out_js/CLAUDE_M2_GCM_342_{DESIGN.md,PATCH_TABLE.json}
+updated; /tmp/opencode/claude_m2/{m2_bbvm,m2_gcm_routines,m2_record,m2_validate,
+m2_stackcheck,m2_assemble}.py; mirrored to opencode_snapshot_2026-12-24/claude_m2/.
+No live/device changes.
+
+
+### [2026-12-25 22:02 UTC] MAIN: 342 FRESH-BOOT `/reentry` M1 PIPELINE PASSED (run R2158372)
+
+- Fresh boot bases from scan: P2=0x45e3f000? markers `P2=0x45e3fbaf P5=0x45e3ebaf P6=0x449e8baf P8=0x45e3bbaf D1=0x436ec300 D6=0x439ce100 CH=0x45e291c2 P7=0x45e26134 VSC=0x45e28f45 SD=0x436ea864`. Fresh boot descriptor dedupe leaves 2 unique sections (P7/CH/P8/P5 share 0x45e..., SD/D1 share 0x436...), so S292 device stub was 224 instructions; all readback checks passed (`st=600d0001`).
+- Pipeline stages all completed: S286 scan, S287 baseline st=600d0001, S288 encdec, S289 snitrust, S292 cipher (updated template with `i2s` keyex + `checkCipherSuite` cave), S290 verify.
+- Final verify: `S290_SNI_XHR_OK`, `S290_PLAIN_XHR_OK`, `S290_EC_RSA_XHR_OK`, `S290_EC_ECDSA_XHR_OK` all status=200; `GOOGLE_OK`, `GITHUB_OK`, `EXAMPLE_OK`; `CLOUDFLARE_ERR` intermittent (was OK on current-boot run at 21:46).
+- Local `:8464` (via proxy 8464->9464) and `:8465` logs `TLS_OK TLSv1.2 ECDHE-RSA/ECDSA-AES128-SHA256` and HTTP requests.
+- Updated `REENTRY.md` to document M1 ECDHE support, fresh-boot `?force=1` then plain `/reentry` reopen flow, and current limitations (GCM/TLS1.3 pending; Cloudflare probe intermittent).

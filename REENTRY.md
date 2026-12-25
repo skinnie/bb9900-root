@@ -12,9 +12,17 @@ small staging HTTP server.
 
 ## 1. Start the staging server on the host
 
+Current live staging (the 342 fresh-boot run used this path):
+
 ```sh
-cd /path/to/bb9900hack
-WEB_ROOT="$PWD/staging_web" python3 staging_web/dyn_server_v2.py
+python3 /tmp/opencode/web/dyn_server_v2.py
+```
+
+If `/tmp/opencode` was cleared, restore it from the checkout copy and start again:
+
+```sh
+cp -a /path/to/bb9900hack/opencode_work/. /tmp/opencode/
+python3 /tmp/opencode/web/dyn_server_v2.py
 ```
 
 It listens on `0.0.0.0:8080` (set `PORT=...` to change). Check it is reachable:
@@ -22,14 +30,14 @@ It listens on `0.0.0.0:8080` (set `PORT=...` to change). Check it is reachable:
 
 ## 2. Run `/reentry` on the phone
 
-1. Open the BlackBerry **Browser** (or the home-screen **reentry** shortcut) and go to:
-   `http://192.168.1.75:8080/reentry`
+1. After a reboot, open the BlackBerry **Browser** (or the home-screen **reentry** shortcut) and go to:
+   `http://192.168.1.75:8080/reentry?force=1` (once, to force a fresh scan).
+   After the first stage starts, use plain `http://192.168.1.75:8080/reentry` for all reopens — **do not use `force=1` again** or it restarts from scan.
 2. The page runs the exploit/patch stages one per page load:
    `scan → baseline → encdec → snitrust → cipher → verify`.
 3. **The tab will frequently close by itself** after one or two stages (BlackBerry
    browser EGL/heap limit — this is expected and harmless). When it closes,
-   **reopen the same URL**. The server keeps the run state and resumes at the next or
-   retried stage. On a cold boot expect roughly **6–10 reopenings**.
+   **reopen `http://192.168.1.75:8080/reentry` (without `force=1`)**. The server keeps the run state and resumes at the next or retried stage. On a cold boot expect roughly **6–10 reopenings**.
 4. The Browser may show **security / "connection not secure" warnings** (because the
    trust patch bypasses `verifyServerCertificate`). Accept/continue if prompted. Do
    not use this boot for sensitive logins.
@@ -37,11 +45,13 @@ It listens on `0.0.0.0:8080` (set `PORT=...` to change). Check it is reachable:
 
 ## 3. How to know it worked
 
-- Beacons/console log lines on the host (in `staging_web/beacons.log` or `served.log`)
+- Beacons/console log lines on the host (in `/tmp/opencode/web/beacons.log` or `served.log`)
   show `st=600d0001` for `S287_STATUS`, `S288_STATUS`, `S289_STATUS`, `S292_STATUS`,
   and the final verify stage logs:
   `S290_LOADED`, `S290_SNI_XHR_OK status=200`, `S290_PLAIN_XHR_OK status=200`,
-  `S290_CLOUDFLARE_OK`, `S290_GOOGLE_OK`, `S290_GITHUB_OK`, `S290_DONE`.
+  `S290_EC_RSA_XHR_OK status=200`, `S290_EC_ECDSA_XHR_OK status=200`,
+  `S290_GOOGLE_OK`, `S290_GITHUB_OK`, `S290_EXAMPLE_OK`, `S290_DONE`.
+  (`S290_CLOUDFLARE_OK` has been intermittent; retry if it reports ERR while others pass.)
 - From the phone, open in the Browser:
   `https://github.com`, `https://www.google.com`, `https://www.cloudflare.com`.
   If they load, the patches are active.
@@ -50,9 +60,14 @@ It listens on `0.0.0.0:8080` (set `PORT=...` to change). Check it is reachable:
 
 ## Known limitations
 
-- Only RSA key exchange + CBC suites are supported right now (`AES128-SHA` `0x002F`
-  and `AES128-SHA256` `0x003C`). Hosts requiring ECDHE/ECDSA, AES-GCM or TLS 1.3
-  (e.g. `https://www.wikipedia.org`) still fail.
+- Current 342 M1 profile supports ECDHE-RSA/ECDHE-ECDSA with AES128-CBC-SHA256
+  (`0xC027` / `0xC023`) plus fallback `AES128-SHA256` `0x003C` and `AES128-SHA`
+  `0x002F`. Fresh-boot run `R2158372` verified local `:8464`/`:8465` ECDHE handshakes,
+  `:8443`/`:8445` fallback, and public Google/GitHub/Example loads.
+- AES-GCM suites (`0xC02F`/`0xC02B`, M2) and TLS 1.3 are not supported yet; hosts
+  requiring GCM/TLS 1.3 (and some sites such as `https://www.wikipedia.org`) still fail.
+  `S290_CLOUDFLARE_OK` is intermittent in the current profile — retry before treating
+  it as a regression.
 - Heavy modern pages (e.g. `https://www.microsoft.com`) may handshake successfully
   but render blank — the old WebKit engine/CPU/memory is the limit.
 - Certificate validation is bypassed for the session (`verifyServerCertificate`
@@ -60,12 +75,12 @@ It listens on `0.0.0.0:8080` (set `PORT=...` to change). Check it is reachable:
   trust is future work.
 - Apps using the system Java ME `Connector.open("https://...")` / `HttpConnection`
   path inherit the patches (checked with BoldPodcasts-WiFi and a local TLS 1.2
-  `AES128-SHA256` self-signed RSS feed). Apps bundling their own TLS stack
-  (BouncyCastle/miniTLS/OpenSSL) are unaffected. Stock Email uses the system path
-  per static audit but is not device-tested.
-- Podcast feeds / audio URLs that are HTTPS-only and require ECDHE/GCM/TLS 1.3 will
+  `AES128-SHA256` self-signed RSS feed; ECDHE now works on the same system path).
+  Apps bundling their own TLS stack (BouncyCastle/miniTLS/OpenSSL) are unaffected.
+  Stock Email uses the system path per static audit but is not device-tested.
+- Podcast feeds / audio URLs that are HTTPS-only and require AES-GCM/TLS 1.3 will
   still fail in podcast apps; use your NAS MP3 fallback (or the optional Bold
-  Podcasts `bridge.py` HTTP relay) until those suites are added.
+  Podcasts `bridge.py` HTTP relay) until M2 GCM is added.
 - One-page sequential patching (`stage_seq.js`) is abandoned: the JS type-confusion alias
   makes post-trigger re-arm (`B[15000]`/`writeDB`) corrupt C's butterfly pointer
   (`CLAUDE_REARM_CRASH3_AUDIT.md`). Use the stable multi-stage flow above (~6–10 reopens).
