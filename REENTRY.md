@@ -66,5 +66,6 @@ It listens on `0.0.0.0:8080` (set `PORT=...` to change). Check it is reachable:
 - Podcast feeds / audio URLs that are HTTPS-only and require ECDHE/GCM/TLS 1.3 will
   still fail in podcast apps; use your NAS MP3 fallback (or the optional Bold
   Podcasts `bridge.py` HTTP relay) until those suites are added.
-- One-page sequential patching (`stage_seq.js`) is experimental and currently crashes
-  the browser on the second re-arm; use the stable multi-stage flow above.
+- One-page sequential patching (`stage_seq.js`) is abandoned: the JS type-confusion alias
+  makes post-trigger re-arm (`B[15000]`/`writeDB`) corrupt C's butterfly pointer
+  (`CLAUDE_REARM_CRASH3_AUDIT.md`). Use the stable multi-stage flow above (~6–10 reopens).
