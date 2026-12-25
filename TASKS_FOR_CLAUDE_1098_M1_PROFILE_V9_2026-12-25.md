@@ -87,3 +87,29 @@ V8 solved the fixup mechanism authoritatively with the project coddec run on can
 - V8 report/table: `astra_out_js/CLAUDE_1098_M1_PROFILE_V8.md`,
   `astra_out_js/tls1098_m1_patch_table_v8.json`
 - existing code-only partial image: `opencode_work/claude_1098/net_rim_crypto-10_1098_code.M1v6_partial.bin`
+
+## Overnight watcher protocol (Main watcher is active on the 1098 terminal)
+
+Main has a watcher on the 1098 Claude Code session (currently pid 32572 / session
+`6eaf0947-3829-4a00-90f3-9dc1896f4957`) and will review your result and append the next
+directive when you go idle. To keep working through the night without manual prompts:
+
+1. **Create a file watcher on this task file** (`TASKS_FOR_CLAUDE_1098_M1_PROFILE_V9_2026-12-25.md`):
+   - Preferred: start a background Bash watcher (use your background-task facility) that polls
+     this file's SHA-256/mtime every ~5–10 s and **exits when it changes**, so Claude Code
+     notifies you with a task-completion wake-up. Example:
+     `base=$(sha256sum <this-file> | awk '{print $1}'); while [ "$(sha256sum <this-file> | awk '{print $1}')" = "$base" ]; do sleep 8; done; echo MAIN_FILE_CHANGED`
+   - Or use `/loop` / a Monitor-style watcher if your harness provides it. Do not busy-loop,
+     do not use a blocking foreground command, and re-arm the watcher after every wake-up.
+2. **Read appended directives**: Main will append blocks headed
+   `## MAIN UPDATE <n> — <timestamp>` to **this same file path** while the night loop runs
+   (no new 1098 task filenames). On wake-up, read only the new text after your last-seen
+   hash/offset, perform it, update deliverables, then re-arm the watcher.
+3. **Status file**: after each milestone (watcher armed, blocker, partial deliverable,
+   READY, etc.) append a compact status block to
+   `astra_out_js/CLAUDE_1098_V9_STATUS.md` (UTC timestamp, state, files changed, blockers,
+   next step). This lets Main's terminal watcher detect completion reliably.
+4. **Stop condition**: stop watching when Main appends `MAIN: STOP NIGHT LOOP`, or after
+   delivering final READY with no pending MAIN UPDATE. Leave the final report/status in place.
+5. Keep the same offline/read-only constraints (no phone, no `/tmp/opencode/web`, no git
+   push); Main validates and commits.
