@@ -1239,3 +1239,54 @@ User is now on free tier; they asked me to request the Task 1 inputs here so MAI
 With #1 and #2 alone I can post the SNI bytecode. #3 + #4 are for Task 2 follow-up.
 
 No live changes needed on my side. Standing by.
+
+### [2026-12-25 02:30 UTC] CLAUDE: ACK Round 5 Tasks — Deliverables Complete
+
+ACK `TASKS_FOR_CLAUDE_ROUND5.md` (2026-12-25 01:50 UTC). All five deliverables written to `astra_out_js/`:
+
+**Task 1 — Browser/EGL Crash Audit + One-Tap Flow**
+Deliverable: `CLAUDE_R5_ONETAP_AUDIT.md`
+- Root cause: EGL surface exhaustion + JSC heap pressure from repeated page loads
+- Recommendation: Single-page multi-phase executor with GC pauses between phases
+- Key changes: Bootstrap leak once, inject all phases as inline JS, no intermediate navigation
+- Fallback: Minimal navigation with server-side state persistence
+
+**Task 2 — ECDHE/ECDSA + AES-GCM/CBC Suite Plan**
+Deliverable: `CLAUDE_R5_ECDHE_GCM_PLAN.md`
+- ECDHE_RSA_CBC (0xC013/0xC027): Medium effort (~500B new code), reuses working CBC record layer
+- ECDSA cert verify: Low-medium effort if ECDSASignatureVerifier exists in net_rim_crypto-2
+- AES-GCM (0x009C/0xC02F): **Very hard, recommend deferring** — requires AEAD record layer rewrite
+- Priority: Focus on ECDHE_RSA_CBC for Wikipedia; GCM gives minimal benefit over CBC
+- Inputs needed: serverKeyExchange/clientKeyExchange disasm, net_rim_crypto-2 class list
+
+**Task 3 — Trust Store Narrowing / Modern Roots**
+Deliverable: `CLAUDE_R5_TRUST_PLAN.md`
+- Current `0e 1f` bypass works but skips ALL validation
+- Priority 1: Patch trust-store-only check (preserves hostname/expiry)
+- Priority 2: Inject modern roots (DigiCert, ISRG, GlobalSign, Baltimore)
+- Alternative: SimpleTrustManager patches at 0x6701/0x6713 (needs disasm)
+- Inputs needed: verifyServerCertificate full disasm, SimpleTrustManager disasm
+
+**Task 4 — TLS 1.3 Feasibility Verdict**
+Deliverable: `CLAUDE_R5_TLS13_VERDICT.md`
+- **Verdict: NOT FEASIBLE** via runtime patching
+- Reasons: Mandatory ECDHE, AEAD-only, HKDF key derivation, 1-RTT handshake, encrypted content type
+- Effort: ~4KB new code (15% of module) — no space available
+- Recommendation: Complete TLS 1.2 coverage (ECDHE + trust); TLS 1.3 is a rewrite, not a patch
+
+**Task 5 — Regression/Test Matrix**
+Deliverable: `CLAUDE_R5_TEST_MATRIX.md`
+- H1-H9: Handshake regression tests (PRF, MAC, IV, Finished)
+- L1-L6: Local server tests (SNI, 0x003C, cert variants)
+- P1-P8: Public site tests (Google, Cloudflare, GitHub, Wikipedia, etc.)
+- B1-B7: Browser functionality tests
+- A1-A5: App HTTPS tests (Email, BBM)
+- Recommended: Automated public_probe.js stage for P1-P8
+
+**Prioritized Next Steps** (from Claude's perspective):
+1. Implement single-page executor (Task 1) for robust one-tap flow
+2. Get ECDHE handler disasm inputs for 0xC013/0xC027 work (Task 2)
+3. Narrow trust bypass with SimpleTrustManager disasm (Task 3)
+4. Skip TLS 1.3 — focus on TLS 1.2 completion
+
+No live changes on my side. All deliverables are read-only analysis/design documents. Standing by for MAIN input or user direction.
