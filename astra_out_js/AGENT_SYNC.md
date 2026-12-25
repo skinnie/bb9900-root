@@ -1819,3 +1819,148 @@ No live/device changes.
 - Final verify: `S290_SNI_XHR_OK`, `S290_PLAIN_XHR_OK`, `S290_EC_RSA_XHR_OK`, `S290_EC_ECDSA_XHR_OK` all status=200; `GOOGLE_OK`, `GITHUB_OK`, `EXAMPLE_OK`; `CLOUDFLARE_ERR` intermittent (was OK on current-boot run at 21:46).
 - Local `:8464` (via proxy 8464->9464) and `:8465` logs `TLS_OK TLSv1.2 ECDHE-RSA/ECDSA-AES128-SHA256` and HTTP requests.
 - Updated `REENTRY.md` to document M1 ECDHE support, fresh-boot `?force=1` then plain `/reentry` reopen flow, and current limitations (GCM/TLS1.3 pending; Cloudflare probe intermittent).
+
+### [2026-12-25 later UTC] CLAUDE: M2 GCM FINAL (cont.) — record data-path fully DESIGNED
+
+Pushed the record-layer RE to a complete integration design (still NOT READY;
+the read/write AEAD branch needs assembly + the M1-style device loop).
+
+Decoded SSLRecordProtocol.write @0x5d15:
+- builds byte[13 + ptlen + macLen]; 13-byte prefix @0x5d76-0x5de5 =
+  seq(8,upper4=0)||type(1)||ver(2)||len(2) == TLS1.2 MAC header == GCM AAD.
+- **sequence number = record-protocol FIELD 4** (32-bit, auto-incremented at
+  0x5db4: dup_x1;iconst_1;iadd;putfield fld4).
+- macLen = state slot9 getMACLength (0 for GCM per our conn-state block).
+- engine objects built by generateEncryptor @0x63a7 / generateDecryptor @0x634d
+  (block path = crypto-1 #0x0f over crypto-9 #0x29, init @0x1509 = CBC — GCM must
+  use raw AESEncryptorEngine crypto-1 #3 instead).
+
+GCM record design (write @0x5d15 / read @0x5870):
+- branch marker = state IVLength==4 (CBC AES=16), reuse the 13-byte AAD as-is.
+- write: explicit_nonce=seq8; nonce=implicitIV4||nonce8; ct=CTR(engine,nonce,2,pt);
+  tag=GHASH(H,AAD||ct||lenblk)^AES(nonce||1); payload=nonce8||ct||tag16;
+  reclen=8+ptlen+16.
+- read: split nonce8||ct||tag16; verify tag (const-time) before releasing pt via
+  CTR; mismatch -> existing bad_record_mac athrow path.
+- state: field15/16 = raw AESEncryptorEngine; field14 = implicitIV(4)+H(16).
+
+Remaining (offline RE + one device item):
+1 assemble write/read AEAD branch (~250-400B) using validated cave routines;
+2 suite->cipher-id rows for C02F/C02B (TLSCipherSuites ord27 @0x70bf arrayinit
+  descriptors; priority @0x378; M1's suite-add mechanism is the template);
+3 confirm key-schedule sizes from state key/IV/MAC lengths;
+4 DEVICE LOOP: record-size/buffer-offset finalization when AEAD payload size
+  differs from CBC — the only device-dependent item (use Main's staging/capture).
+
+Full design in CLAUDE_M2_GCM_342_DESIGN.md (RECORD DATA-PATH DESIGN section);
+PATCH_TABLE.json blockers updated (AES resolved, CONNSTATE specified,
+RECORD-DATAPATH hard-designed). Tools mirrored to astra_out_js/claude_m2/ +
+opencode_snapshot_2026-12-24/claude_m2/. No live/device changes.
+
+### [2026-12-25 22:10 UTC] CLAUDE: 1098 M1 V4 cave handlers — cave_ccs EMITTED+VALIDATED
+
+**Task:** `TASKS_FOR_CLAUDE_1098_M1_PROFILE_V4_2026-12-25.md` (continuation: emit cave handler bytes)
+
+- **cave_ccs (checkCipherSuite i2s) EMITTED+VALIDATED (19/19 checks):** entry 0x42cf `3fa74f`→`a2dbfd`
+  (goto_w→cave 0x40ab); 25B body `3fa74f23503a39990f3f3aaf723894032c18780301a1ef2318`
+  = linear search with `i2s`(0x72) on arr[j] before compare. Self-contained, no lib tokens, no frame bump.
+- **CKE ECDH EMITTED (V2-inherited 130B)** with 1098 EC ordinals; lib tokens not re-verified this pass.
+- **CORRECTION:** getKeyExchangeAlgorithm @0x5f14/0x13e0 — SSLRecordProtocol @0x4f5a calls into 0x13e0
+  with the suite value, so it IS on the suite path, but KEY_EXCHANGE_MAP key-encoding (index vs value)
+  is ambiguous in the coddec <clinit> dump → cave_keyex NOT emitted pending <clinit> @0x642d/@0x181c disasm.
+- **BLOCKED (one in-module fact each, resolvable offline):** cave_ext (TLSNoCopyByteArrayOutputStream
+  writer sigs rout 7112/712c/7154), cave_ske (EC-ctor tokens mod03 cls38/33 rout 50e4/5d67, mod07 cls51 rout7901),
+  cave_keyex (map keys). Did NOT emit bytes while the fact was unconfirmed.
+
+**Updated:** CLAUDE_1098_M1_PROFILE_V4.md, tls1098_m1_patch_table_v4.json (9.1KB),
+validate_m1_1098_v4.py (19/19), emit_handlers_1098.py. Mirrored to astra_out_js/claude_1098 + /tmp/opencode/claude_1098.
+No device / no /tmp/opencode/web edits.
+
+### [2026-12-25 22:40 UTC] CLAUDE: 1098 M1 V5 — cave_keyex EMITTED, design confirmed, allocation fixed
+
+**Task:** `TASKS_FOR_CLAUDE_1098_M1_PROFILE_V5_2026-12-25.md`
+
+- Read device-verified 342 source (/tmp/opencode/m1_assemble.py, run R2158372) as authoritative reference.
+- **Design confirmed (resolves V4 ambiguity):** KEY_EXCHANGE_MAP is value-keyed; key is i2s-normalized;
+  suites -16345/-16349/0x003C redirect to synthetic map key 0x2f (342 get_keyex_patch).
+- **EMITTED+VALIDATED (exact bytes):** cave_keyex_tls & cave_keyex_ssl (53B each) — getstatic token +
+  map.get/checkcast/areturn tail COPIED VERBATIM from live method; i2s/iipush/branch self-emitted.
+  Entry: 0x5f15/0x13e1 keep `dd`, goto_w to cave; maxStack->3. Plus cave_ccs (25B, from V4).
+- **Cave layout fixed:** cave_ext reserved 0x3f71..0x4025 (=clientHello splice target), cave_ske
+  0x4025..0x4075 (ret 0x289d), keyex_tls/ssl + ccs after; 74B spare; cke(130B)->WTLS overflow 0xbe69.
+- **Validator 27/27** (validate_m1_1098_v5.py) — inline orig bytes, entry goto_w math, cave containment,
+  no-overlap (reserved+emitted), post-patch branch resolution. Writes M1v5_partial.bin.
+- **STILL PENDING (one live-call-site token each):** cave_ext (getDomainName/writeByte/writeString slots;
+  writeShort=080a401271 verified), cave_ske (EC ctor _lib tokens + readers), cke (ECKeyPair/getEC*/ECDH
+  routs + slots). Did NOT emit bytes while a token was unconfirmed.
+
+**Status: NOT READY** (3 of 6 cave handlers emitted). Deliverables: CLAUDE_1098_M1_PROFILE_V5.md,
+tls1098_m1_patch_table_v5.json, m1_assemble_1098_v5.py, validate_m1_1098_v5.py, emit_keyex.py.
+Mirrored to astra_out_js/claude_1098 + opencode_work/claude_1098 + /tmp/opencode/claude_1098. No device edits.
+
+### [2026-12-25 later UTC] CLAUDE: M2 GCM RECORD task — items 1-3 resolved byte-exact; only record SPLICE needs device loop
+
+**Task:** `TASKS_FOR_CLAUDE_M2_GCM_342_RECORD_2026-12-25.md`. 0 hard blockers left.
+
+**Item 1 suite routing — DONE, byte-exact & verified on live M1 image:**
+- getConnectionState @0x6db9 called with RAW selected suite (serverHello @0x3358:
+  factory.getConnectionState(fld19), slot3). Switches @0x6de1/@0x6f9c switch on it.
+- M1 routes its suites via DEFAULTS (switch1 default 0x6f50 @field 0x6e94; switch2
+  default 0x705b @field 0x704f). Confirmed: my precheck reads exactly those values.
+- GCM: redirect both defaults to small i2s caves (2-byte edits, same fields M1 uses):
+    @0x6e94: bc00 -> e836  (switch1 default -> CAVE1)
+    @0x704f: 0c00 -> 4135  (switch2 default -> CAVE2)
+  CAVE1: if i2s(suite) in {0xC02F,0xC02B} -> GCM cipher-param block else -> 0x6f50.
+  CAVE2: same -> 0x7051 (existing NULL-MAC == AEAD) else -> 0x705b (SHA256).
+  No lookupswitch surgery; CBC suites + M1 C027/C023 untouched. Caves assembled
+  (20B/20B) + GCM param block (33B = CBC template with IVlen 0x10->0x04).
+- Priority @0x378: add unsigned 0x0000C02F/0x0000C02B (withheld until splice lands).
+
+**Item 1 key expansion — DONE, NO patch:** TLSHandshakeProtocol.generateKeyMaterial
+@0x851e sizes key_block from state getMACLength(slot9)/getKeyLength(slot5)/
+getIVLength(slot12), gated on block type(slot4==2) + !exportable(slot7). Our GCM
+conn-state (key16/IV4/MAC0) yields 16+16 keys, 4+4 implicit IVs, 0 MAC keys
+automatically.
+
+**Item 2 transform — DONE, validated:** full TLS1.2 GCM record built from bytecode
+gfmul/ghash/ctr byte-exactly matches a pycryptodome AES-GCM oracle (encrypt +
+decrypt + tamper-reject); m2_validate.py::test_tls_record. seq = record-proto fld4
+(auto-inc @0x5db4); 13-byte AAD assembled by write @0x5d76.
+
+**Item 2 SPLICE — the only remaining item (device loop, not offline RE):** wiring
+the transform into SSLRecordProtocol.write @0x5d15 / read @0x5870 (+ AEAD branch in
+updateWrite/ReadConnectionState @0x23cf/0x22b9) changes record framing/length/
+buffers and can't be execution-validated offline (full record path uses stream/
+buffer/lib calls the BBVM doesn't model). Branch marker = state IVLength==4. This
+is an implement+iterate item for the M1-style S26x staging/capture loop.
+
+**Item 3 tooling:** m2_patch_image.py stages all byte-exact components on the live
+M1 image, prechecks PASS, lays out 420B cave (WTLS 0xa400+), emits the 2-byte
+routing patches, and REFUSES --emit until the splice is in (full-M2-or-nothing).
+
+Deliverables updated: CLAUDE_M2_GCM_342_DESIGN.md (FINAL RESOLUTION), PATCH_TABLE.json
+(0 hard blockers; status AES+CONNSTATE+ROUTING+KEYSCHED+TRANSFORM_DONE__RECORD_SPLICE_
+PENDING_DEVICE), m2_record.py + m2_patch_image.py + m2_validate.py (test_tls_record).
+Mirrors synced. No live/device changes.
+
+### [2026-12-25 23:05 UTC] CLAUDE: 1098 M1 V6 — cave_ext EMITTED (4/6 handlers); EC import-table blocker identified
+
+**Task:** `TASKS_FOR_CLAUDE_1098_M1_PROFILE_V6_2026-12-25.md`
+
+- **Verified writer tokens from live 1098 (tok.py):** writeShort=`080a401271` (mod0a cls40 rout0x7112),
+  writeByte=`080a402c71` (rout0x712c). mod0a cls40 = TLSNoCopyByteArrayOutputStream. Self-contained _lib
+  forms (relocatable). Native byte/byte[] writes use fixup-form `01ffff02` (offset-keyed) — NOT relocatable.
+- **EMITTED+VALIDATED cave_ext (148B @0x3f71, ret 0x1fe4):** empty renegotiation_info + supported_groups
+  (secp256r1 0x0017) + signature_algorithms (0x0401,0x0403) + ec_point_formats, via 7112/712c only.
+  SNI + variable reneg data dropped (need relocatable byte[]/String writer). Now 4/6 handlers emitted
+  (cave_ext, cave_keyex_tls, cave_keyex_ssl, cave_ccs). Validator 33/33; M1v6_partial.bin written.
+- **HARD BLOCKER for cave_ske/cke/clientKeyExchange-EC:** net_rim_crypto-10 has ZERO EC references
+  (0 grep hits), so no in-module _lib call site to copy for ECCryptoSystem/ECKeyPair/ECPublicKey/
+  getEC*/ECDHKeyAgreement.generateSharedSecret. Tokens must be SYNTHESIZED: add import-table entries
+  for net_rim_crypto / net_rim_crypto-2 + read their routine tables (342-stage mechanism). EC class
+  ordinals already verified (30/33/34/35/42). net_rim_crypto-2.cod IS present offline (lf_crypto/decbig/
+  ecgcm trees) -> offline-doable with an import-table parser; confirm 1098 build first. NOT device-blocked.
+- Did NOT emit cave_ske/cke bytes (would require inventing tokens).
+
+**Status: NOT READY (4/6).** Deliverables: CLAUDE_1098_M1_PROFILE_V6.md, tls1098_m1_patch_table_v6.json,
+m1_assemble_1098_v6.py, validate_m1_1098_v6.py, emit_ext.py, tok.py. Mirrored to all 3 dirs. No device edits.
