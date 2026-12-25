@@ -2015,3 +2015,125 @@ Deliverables: CLAUDE_M2_GCM_342_DESIGN.md (RECORD SPLICE + C1/C2/C3/B1/B2 +
 diagnostics), PATCH_TABLE.json (record_splice section; status DEVICE-TEST_CANDIDATE),
 m2_splice.py, m2_patch_image.py (--emit-candidate), code_candidate.bin + manifest.
 Mirrors synced. No live/device edits.
+
+### [2026-12-25 23:45 UTC] CLAUDE: 1098 M1 V7 — EC import tokens RESOLVED; two structural blockers pinned
+
+**Task:** `TASKS_FOR_CLAUDE_1098_M1_PROFILE_V7_2026-12-25.md`
+
+- **Import-table parser built (import_lib_1098.py).** crypto-10 module-import map (from resolved refs):
+  net_rim_crypto=mod3, crypto-1=2, crypto-2=7, crypto-9=0x0a, crypto-4=9, crypto-6=8, crypto-7=5.
+  crypto-10 ALREADY imports net_rim_crypto (mod3) -> no import-table growth needed for EC classes.
+- **Rout mechanism PROVEN:** rout = callee code offset in target module (crypto-10 `special mod3 rout=0x5d67`
+  == net_rim_crypto #56 RSAPublicKey.<init>@0x5d67).
+- **All EC call tokens RESOLVED + verified** vs actual net_rim_crypto(.cod sha 74983c..) / -2(.cod sha d0aea1..):
+  newECCryptoSystem b9031e; ECCryptoSystem(String) 0603822b02 (0x2b82); newECKeyPair b90321;
+  ECKeyPair(curve) 0603802f02 (0x2f80); getECPrivateKey 0403f92e01 (0x2ef9); getECPublicKey 0403e72e01 (0x2ee7);
+  newECPublicKey b90323; ECPublicKey(curve,byte[]) 0603d63403 (0x34d6); getPublicKeyData(bool) 0403e83102 (0x31e8);
+  checkcast/instanceof ECPublicKey c2/c0 0323; ECDH generateSharedSecret 08072aa739 (mod7 cls0x2a 0x39a7).
+  Variant proof: ascending offset==decl order (ECCryptoSystem 0x2bff delegates to (String) 0x2b82).
+- **TWO blockers pinned for cave_ske/cke emission:** (1) 'EC256R1' literal ABSENT from crypto-10 pool
+  (default ctor 0x2bff = EC163K1, wrong curve) -> staging must add literal + ldc index (@@EC256R1_LDC@@);
+  (2) DataBuffer read/write are fixup-form 01ffff (offset-keyed, non-relocatable) -> need 1098 fixup table
+  resolved to real invokevirtual operands (342 used resolved operands from a linked image). Both offline-doable.
+- Saved net_rim_crypto(-2)_1098_layout.json durably. 4/6 handlers still emitted+validated (33/33 carried).
+
+**Status: NOT READY.** Next: fixup-table parser (DataBuffer I/O operands) + EC256R1 pool literal, then emit
+cave_ske + clientKeyExchange EC path. Deliverables: CLAUDE_1098_M1_PROFILE_V7.md, tls1098_m1_patch_table_v7.json,
+import_lib_1098.py, EC-module layout JSONs. Mirrored to all 3 dirs. No device edits.
+
+### [2026-12-25 later UTC] CLAUDE: M2 GCM SPLICE V2 — audit fixes, page-aware re-layout
+
+**Task:** `TASKS_FOR_CLAUDE_M2_GCM_342_SPLICE_V2_2026-12-25.md`. Main's 3 audit
+findings all CONFIRMED and fixed. **V1 code_candidate.bin WITHDRAWN (unsafe) —
+deleted from /tmp/opencode and astra_out_js/claude_m2/.**
+
+**Confirmed Main's audit:**
+- 0x5400 is LIVE (checkForDH 0x53e3..0x548f, byte-verified) — not a cave.
+- 0xa400 is unmapped page (origin 0x9e70, no scan token) — unpatchable.
+- Placement model: 0x1000 pages at independent runtime bases => every goto_w cave
+  MUST be in the SAME mapped page as its source (tokens P2B 0x1e70 .. P8B 0x7e70).
+
+**Fixed / emittable now (DORMANT, byte-safe):**
+- Routing caves RELOCATED to P7 dead case-bodies (NULL/RC4/DES suites never
+  offered): gcm_params@0x6e96, cave1@0x6eb7, cave2@0x6ecb (73B, all page 0x6e70,
+  in-page with switch defaults). Default edits @0x6e94 bc00->2300, @0x704f
+  0c00->7cfe. `--emit-candidate` -> code_candidate_v2.bin == M1 behavior (GCM not
+  in priority, caves unreachable). Manifest carries logical->page-token map.
+  --emit still refused.
+
+**Resolved facts:**
+- Read side updateReadConnectionState @0x22b9: decryptor built @0x2345
+  (invokespecial 0x20b6 p4, version-gated), setDecryptorEngine = slot28 (de71).
+  Key deriv invokestatic crypto-2 0x26ed -> local5; setCipherKey slot35.
+- B2 CORRECTED: SSLConnectionState has NO getIV/setIV (CBC passes IV straight to
+  engine ctor). Stash implicit IV via DIRECT putfield/getfield on a free connstate
+  field — confirm a free field index.
+- Dead-space budget: P5 verifyCert body 0x5159..0x5302 (426B), P7 switch cases
+  0x6e96..0x6f50 (186B), CH post-clientHello ~71B (verify), P2 = NONE located.
+
+**C2 recommendation:** inline gfmul into ghash's loop (self-contained ~193B);
+repurpose the dead verifyCertificateCapabilities method (M1 stubbed 0e 1f, keeps
+table entry) as the shared GCM crypto method @0x5159, invoked by both handlers.
+Confirm its slot + header maxStack/maxLocals (patch header if < ctr's 5/12).
+
+**Still blocked (needs Main / device), "asks":**
+1. Byte-proven dead P2 region >=110B for connstate write+read caves (or a dead P2 method).
+2. 2nd proven dead P5/P6 region for ~300B record handlers, OR a new scan page with
+   PROVEN dead bytes (0x9e70 being unmapped != dead; confirm contents first).
+3. verifyCert method slot+header (C2); a free SSLConnectionState field index (B2).
+P5 (426B) cannot hold BOTH the 347B crypto method and ~300B handlers -> hence ask 2.
+
+Deliverables: CLAUDE_M2_GCM_342_DESIGN.md (RECORD SPLICE V2 + budget + staging plan),
+PATCH_TABLE.json (record_splice_v2; status V2_DORMANT_ROUTING_EMITTABLE...),
+m2_splice.py (page model, rejects bad caves), m2_patch_image.py (--emit-candidate ->
+code_candidate_v2.bin, page-token manifest), m2_candidate_manifest.json. Mirrors
+synced. No live/device edits.
+
+### [2026-12-26 00:20 UTC] CLAUDE: 1098 M1 V8 — fixup mechanism SOLVED via authoritative coddec
+
+**Task:** `TASKS_FOR_CLAUDE_1098_M1_PROFILE_V8_2026-12-25.md`
+
+- **Ran the project coddec build** on canonical `crypto_orig_sibs/net_rim_crypto-10.cod` (exit 0,
+  57244 REF_DUMP refs). crypto-10 = version6; routine fixups use 8-byte AdvancedMemberRef.
+- **virtualRoutineFixups = 183 members**; DataBuffer I/O member indices resolved:
+  readByte[31], read[32,92,149,171,180], readFully[58,91,112,147],
+  write[52,53,77,100,105,106,174,175,179], writeByte[56], getAvailable[176].
+  Format verified from coddec source: entry = non-aliased (u16 count + u16 offsets) or
+  aliased (varint byteLen + delta varints; readUnsignedShort1 = LEB128).
+- **Mechanism decided:** writers (TLSNoCopy mod0a 0x7112/0x712c) + EC _lib calls = RELOCATABLE (emit-ready);
+  DataBuffer READS = only 01ffff invokevirtual (no _lib/static helper in SKE DH arm 0x25d0..) ->
+  must REGISTER cave read sites in virtualRoutineFixups (data patch; loader then fills ffff).
+- **EC256R1 literal confirmed ABSENT** (strings=0 for EC256R1/EC163K1/secp256r1/prime256v1 in crypto-10) ->
+  data patch adds it to identifier/string pool; cave uses ldc @@EC256R1_LDC@@.
+- Two remaining DATA-section patches (the only gap to READY): grow virtualRoutineFixups use-site lists;
+  add EC256R1 literal. Both need a data-section round-trip (growth shifts following structures + mini-header).
+- New tools: fixup_resolve_1098.py, c10_routine_fixup_members.json. Docs: CLAUDE_1098_M1_PROFILE_V8.md,
+  tls1098_m1_patch_table_v8.json. Mirrored to all 3 dirs. 4/6 handlers still 33/33. No device edits.
+
+**Status: NOT READY.** Next: data-section round-trip patcher (virtualRoutineFixups growth + EC256R1 literal),
+then assemble+validate cave_ske / clientKeyExchange / cave_ext-SNI.
+
+## 2026-12-25 — Main audit of M2 splice V2; V3 task queued
+
+- **V2 routing caves in P7 accepted** (`gcm_params@0x6e96`, `cave1@0x6eb7`, `cave2@0x6ecb`; dormant/M1-safe).
+- **V2 conn-state design withdrawn**: cave at `0x2448` is after the CBC helper; `local5` is a
+  `BlockEncryptorEngine` (built with `"/CBC"`), not a key; slot27 is `setEncryptor` stream,
+  not `setEncryptorEngine`; `aload_3` is the OutputStream/InputStream, not IV.
+- Ground truth resolved for V3 (in `TASKS_FOR_CLAUDE_M2_GCM_342_SPLICE_V3_2026-12-25.md`):
+  - P2 dead region `0x2701..0x2879` (376 B, class13 `SSLCipherSuites` config methods
+    `addCipherSuite`/`removeCipherSuite`/`removeAll`/`prioritize`; zero refs in crypto-10)
+    for conn-state caves.
+  - P5 dead regions: verifyCert region `0x5130..0x52f4` (repurpose after patching caller
+    `0x3573` `07 12 30 51` -> `cd cd cd cc`; clear attr `0x40`; put M1 cave at
+    `0x52c0..0x52d8`, checkCipherSuite trampoline `0e a2 2f fe`), checkForDH region
+    `0x539d..0x5480` (228 B) for read handler, findDHKeyPair/writeClientCert region
+    `0x54be..0x5609` (332 B) for write handler.
+  - C2: static class18 routine index1, data entry at `0x4b32` -> `0x5130`; header 14B
+    `name/proto/ret/codesize/attrs/stackmaps/maxLocals/parmByte/maxStack`; proto `0x5fd7`
+    (3 args), ret `0x571f` (void), static call bytes `07 12 30 51`.
+  - B2: `SSLConnectionState` **has** getIV slot30/setIV slot34 and field14 `_iv`
+    (InitializationVector); slots29..36 = getCipherKey/getIV/getEncryptorEngine/
+    getDecryptorEngine/setCipherKey/setIV/setEncryptorEngine/setDecryptorEngine.
+    KeyMaterial slots3/4/7/8 = client/server cipher/IV; recordProtocol.getClientMode slot48.
+    Fixed IV is the KeyMaterial InitializationVector; `InitializationVector.getData` slot4.
+- Next: Claude V3 emits corrected conn-state caves + crypto/handlers + M1-safe dormant candidate.
