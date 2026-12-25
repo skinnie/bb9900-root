@@ -4,7 +4,7 @@
   "module": "net_rim_crypto-10",
   "os": "7.1.0.1098",
   "code_sha256": "e4c9e74a932c8f9a8e3e3eee43a3d0113f5a6e586dd01c094e407637bd0ac561",
-  "status": "NOT-READY (data round-trip proven byte-identical; both data patches need growth that cannot be absorbed size-neutrally; fallback: byte-proof + staging allocation proposal flagged for Main)",
+  "status": "NOT-READY (Update1: fixup side solved size-neutral/proven; EC256R1 reduced to one bounded sub-parse, route b recommended; no dataSize/signature change; handlers coupled to EC256R1 route)",
   "cave": {
     "host": "SSLHandshakeUtilities.verifyCertificateCapabilities",
     "usable": [
@@ -322,5 +322,53 @@
     "flagged_for": "Main \u2014 every option changes dataSize and/or signature"
   },
   "handlers_emitted_final": false,
-  "handlers_note": "relocatable parts ready (TLSNoCopy writers 0x7112/0x712c; EC _lib tokens V7/V8); read-sites and EC256R1 ldc symbolic (@@READ_SITE_n@@/@@EC256R1_LDC@@) until allocation fixed; coupled per task"
+  "handlers_note": "relocatable parts ready (TLSNoCopy writers 0x7112/0x712c; EC _lib tokens V7/V8); read-sites and EC256R1 ldc symbolic (@@READ_SITE_n@@/@@EC256R1_LDC@@) until allocation fixed; coupled per task",
+  "main_update_1": {
+    "part3_static_reads": {
+      "module": "net_rim_crypto-9(mod0a)",
+      "class": "TLSUtilities",
+      "relocatable_static": [
+        "readIntegerTwoBytes(DataBuffer)->int",
+        "readIntegerThreeBytes(DataBuffer)->int"
+      ],
+      "use": "named_curve 2-byte read via invokestatic_lib, zero fixup growth"
+    },
+    "part1_dead_site_repoint": {
+      "proven_size_neutral": true,
+      "dataSize_unchanged": 31784,
+      "offered_suites": [
+        "C027",
+        "C023",
+        "0x003C"
+      ],
+      "no_dhe": true,
+      "dh_arm_dead_from": "0x25d0",
+      "dead_sites": {
+        "member59_readUnsignedByte": [
+          "0x25d2",
+          "0x25d8",
+          "0x25ed",
+          "0x25f3",
+          "0x260c",
+          "0x2613",
+          "0x265e",
+          "0x2679"
+        ],
+        "member58_readFully": [
+          "0x25e8",
+          "0x2607",
+          "0x2628",
+          "0x26a2"
+        ]
+      },
+      "cave_ske_needs": "2x readUnsignedByte + 1x readFully",
+      "proof": "repoint 0x25d2->0x3f80 keeps member59 byteLen identical (69B diff0), re-decodes; LEB128 padding guarantees exact byteLen"
+    },
+    "part2_ec256r1_routes": {
+      "pool_encoding": "IdDecoding (not ASCII); EC256R1 absent",
+      "route_a": "reclaim dead pool slot (needs DataBytes/identifier table parse)",
+      "route_b_recommended": "runtime String build in cave via bipush + _lib String/StringBuffer (java.lang ModId 0x1 imported) -> no data patch; needs cldc String rout tokens",
+      "emitted": false
+    }
+  }
 }

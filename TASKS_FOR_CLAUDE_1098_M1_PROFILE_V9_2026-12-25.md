@@ -143,3 +143,38 @@ without Main approval.
 4. If both size-neutral routes are proven impossible with exact bytes, stop and report;
    otherwise emit `cave_ske`/CKE/SNI + full V9 candidate/validator/table/status and re-arm
    the file watcher.
+
+## MAIN UPDATE 2 — 2026-12-26T01:45Z
+
+MAIN UPDATE 1 results accepted: Part 1 dead-site repoint (member59/member58, 0 growth) and Part 3
+TLSUtilities static reads are approved. **EC256R1 route decision: use route (b), runtime String
+construction in cave code — no data patch and no dataSize/signature change.**
+
+Proceed:
+
+1. **Extract relocatable `java.lang.String` (and StringBuffer if needed) tokens** from the correct
+   1098 `net_rim_cldc.cod` (verify it matches the 1098 build; e.g. 1098 firmware/crypto loader
+   extraction; record its sha256/version). Build `"EC256R1"` in cave code using `bipush`/char or
+   byte array + `_lib` constructor/factory tokens (crypto-10 module token 0x01 confirmed imported).
+   No `@@EC256R1_LDC@@` unresolved token may remain in final bytes.
+2. **Repack cave space if necessary:** usable `verifyCert` body is `0x3f71..0x4142` (465 B).
+   Current 4 handlers use 279 B (cave_ext 148 @0x3f71, keyex_tls 53, keyex_ssl 53, ccs 25);
+   only 186 B remains, while `cave_ske` reserve is 80 B. If `cave_ske` (with runtime String
+   construction) exceeds 80 B, repack all 5 handlers within `0x3f71..0x4142` preserving clientHello
+   splice/return `0x1fe4` and every goto_w target; update all offsets/table/validator.
+3. **Emit final bytes now** (no symbolic handler tokens left):
+   - `cave_ske`: ECDHE parser using repointed member59/member58 reads + TLSUtilities
+     `readIntegerTwoBytes` for named_curve + runtime-built `"EC256R1"` String + V7/V8 EC tokens;
+     return `0x289d`.
+   - EC `clientKeyExchange` path (keep RSA path intact) + WTLS cave `0xbe69`.
+   - `cave_ext` with SNI preserved (writers relocatable; getter read via one repointed dead site
+     or relocatable helper), return `0x1fe4`.
+   - Data patch only for the size-neutral dead-site repoint bytes (no growth); verify
+     data_roundtrip no-op/patched parse stays 31784 B.
+4. Complete `m1_assemble_1098_v9.py` (or v10), `patch_image_1098.py`, `validate_m1_1098_v9.py`,
+   full patch table + report; run full branch/stack/CF + fixup/table re-parse checks. Mark READY
+   only when every handler and patch is byte-final/validated; otherwise report exact remaining
+   blocker with byte proof. Re-arm watcher and update `CLAUDE_1098_V9_STATUS.md`.
+
+If route (b) is proven impossible after the bounded cldc token check, do the route (a) full
+reference-coverage pool scan; do not grow dataSize or choose Option 1/3 without Main approval.

@@ -21,3 +21,20 @@
   bounded follow-up; quick heuristic gave no valid reusable slot.
 - [2026-12-26 01:05 UTC] Overnight watcher ARMED on the V9 task file (polls sha256 every 8s, exits
   on change). Will re-read appended `## MAIN UPDATE` blocks, act, update deliverables, re-arm.
+
+- [2026-12-26 01:40 UTC] MAIN UPDATE 1 executed (size-neutral routes).
+  - Part 3 DONE: TLSUtilities (net_rim_crypto-9/mod0a) static readIntegerTwoBytes/ThreeBytes -> relocatable
+    named_curve read, zero fixup growth.
+  - Part 1 DONE/PROVEN: DH arm dead (no DHE offered: C027/C023/003C only). Dead registered sites:
+    member59 readUnsignedByte x8, member58 readFully x4. cave_ske needs 2x readUnsignedByte + 1x readFully.
+    Repoint 0x25d2->0x3f80 keeps member59 entry byteLen identical (69B, diff0), re-decodes OK; LEB128
+    padding guarantees exact byteLen for any offset. 0 bytes growth; dataSize stays 31784.
+  - Part 2 EC256R1: two size-neutral routes, neither emitted yet.
+    (a) reclaim dead IdDecoding pool slot (needs DataBytes/identifier table parse);
+    (b) RECOMMENDED: build "EC256R1" String at runtime in cave via bipush + _lib String/StringBuffer
+        (java.lang imported, ModId 0x1) -> NO data patch at all. Needs cldc String _lib tokens.
+  - BLOCKER/decision for Main: pick EC256R1 route (b recommended). Fixup side fully solved size-neutral.
+    Handlers coupled to route choice -> not emitted as final bytes yet.
+  - NEXT: route(b) -> extract java.lang.String/StringBuffer rout tokens from net_rim_cldc, emit cave_ske
+    (reads via repointed mem59/58 + TLSUtilities 2-byte + runtime-built curve name), then CKE/SNI + validator.
+  - Watcher RE-ARMED on V9 task file.

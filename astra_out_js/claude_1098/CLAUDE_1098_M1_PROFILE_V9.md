@@ -64,3 +64,46 @@ cave_ext 148 B @0x3f71; cave_keyex_tls/ssl 53 B; cave_ccs 25 B; `ishr 0x764a`; v
 2. Then: finish the full-structure data serializer (if option 1), assemble `cave_ske`/`clientKeyExchange`/`cave_ext`-SNI with resolved read-sites + `ldc`, and run `validate_m1_1098_v9.py` over data re-parse + every handler.
 
 **END**
+
+---
+
+## V9 — MAIN UPDATE 1 results (2026-12-26 ~01:40 UTC)
+
+Directive: do the size-neutral routes first; no `dataSize` change / re-sign / Option 1/3 without Main.
+
+### Part 3 (bonus) — relocatable static reads FOUND
+`net_rim_crypto-9` (mod 0x0a) `TLSUtilities` exposes **static public final** helpers callable via
+`invokestatic_lib` (relocatable, no fixup needed):
+`readIntegerTwoBytes(DataBuffer)→int`, `readIntegerThreeBytes(DataBuffer)→int` (and the write pair).
+→ the ECDHE SKE **named_curve (2 bytes)** read uses `readIntegerTwoBytes` with **zero** fixup growth.
+No static single-byte / byte[] reader exists, so curve_type, point-length and the point still need
+virtual reads → handled by Part 1.
+
+### Part 1 — dead-site repoint PROVEN size-neutral (0 bytes growth, dataSize stays 31784)
+M1 offers only C027 / C023 / 0x003C (**no DHE**), so `serverKeyExchange`'s DH arm (0x25d0..) is dead.
+Its DataBuffer reads are all registered in `virtualRoutineFixups`:
+- member **59 `readUnsignedByte`**: 8 dead sites (operands 0x25d2,0x25d8,0x25ed,0x25f3,0x260c,0x2613,0x265e,0x2679)
+- member **58 `readFully`**: 4 dead sites (operands 0x25e8,0x2607,0x2628,0x26a2)
+
+cave_ske needs only 2×readUnsignedByte (curve_type, point-length) + 1×readFully (point) = 3 of these.
+**Proof:** repointing dead 0x25d2 → cave 0x3f80 in member 59 leaves the entry byteLen **identical**
+(69 B canonical, diff 0) and re-decodes to the intended set. LEB128 permits non-canonical continuation
+padding, so any entry's byteLen can be held exactly constant regardless of the new offset. Mechanism in
+`data_roundtrip_1098.py` (`register`/pad). So the entire fixup requirement is met size-neutrally.
+
+### Part 2 — EC256R1 literal: two size-neutral routes (neither yet emitted)
+crypto-10's identifier pool is **IdDecoding-encoded** (not ASCII); `"EC256R1"` absent (confirmed).
+- **Route (a) reclaim a dead pool slot:** needs the DataBytes/identifier table parse (base + IdDecoding
+  entry lengths) to find a genuinely-unreferenced entry ≥ encoded `"EC256R1"` to overwrite in place.
+- **Route (b) runtime String build in cave (RECOMMENDED):** crypto-10 imports `java.lang` (ModId 0x1),
+  String/StringBuffer. Build `"EC256R1"` in cave code via inline `bipush` + relocatable `_lib`
+  String/StringBuffer construction → **no data patch at all** (parallels the fixup solution). Needs the
+  `java.lang.String`/`StringBuffer` `_lib` tokens (rout offsets) from `net_rim_cldc`.
+
+Neither route is proven impossible; route (b) likely removes the EC256R1 data patch entirely. Pending
+one more sub-parse (cldc String tokens for (b), or the IdDecoding pool parse for (a)).
+
+### Net status after Update 1
+Fixup side **fully solved size-neutrally** (Parts 1+3, byte-proven). EC256R1 reduced to one bounded
+sub-parse (route b recommended). No `dataSize`/signature change. Handlers still coupled to the EC256R1
+route choice → not emitted as final bytes yet. **NOT READY**; re-arming watcher for Main.
