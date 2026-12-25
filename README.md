@@ -2,6 +2,11 @@
 
 > **Work in progress** — active research project, expect changes.
 
+> **Quick start — re-applying TLS 1.2 after reboot:** see [REENTRY.md](REENTRY.md).
+> Open `http://<host>:8080/reentry` on the phone and reopen the tab whenever the
+> BlackBerry Browser closes it until `S290_GITHUB_OK` / `S290_DONE` appears in the
+> staging log.
+
 Linux tools for low-level access to the BlackBerry Bold 9900 (Dakota) over USB.
 
 This is a research project documenting the BB 9900's USB protocols,
