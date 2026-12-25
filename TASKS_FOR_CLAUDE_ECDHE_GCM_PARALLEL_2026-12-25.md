@@ -72,6 +72,34 @@ Deliver:
 3. Verify on paper with actual TLS1.2 GCM record test vectors (generate with openssl/Python) that
    nonce/AAD/tag/CTR match OpenSSL exactly; include expected hex for one full record.
 
+## C. Dual-firmware support: 342 AND 1098 (user requirement)
+
+User wants the patch set usable on both OS builds: 7.1.0.342 (debug/recovery device) and
+7.1.0.1098 (more stable daily phone). Do NOT assume one offset/ordinal table fits both.
+
+Deliver a **version profile** design and the 1098 side of it:
+1. Extract real **1098** modules too (from
+   `/media/skinnie/05a64eef-3fdf-450f-aaf7-09748f80297c/bb9900hack/9900_loaderfiles_extracted/`
+   `data1_extracted/net_rim_crypto.cod` jar / `cldc_full_patched` or other 1098 images) into
+   `/tmp/opencode/ecgcm/1098mods/`; note cldc is 1098 in those dirs. Verify what modules/classes
+   exist in 1098 vs 342, especially `net_rim_crypto-10` class numbering/offsets, `crypto-1/2`,
+   `net_rim_cldc-6` `NativeBlockCipher`/`AESEncryptorEngine` ordinals, and WTLS cave ranges.
+2. Produce per-version profile tables (342 and 1098) for the *existing landed patch set* too:
+   scan fingerprints/tokens, baseline P8/P5/D1/D6 offsets & data patches, encdec ENC/DEC target
+   method offsets (P6/P2), snitrust CH offsets + VSC, cipher 0x003C suite table offsets
+   (P7/SD/D1 + class numbers), premaster/etc. new M1/M2 sites. Key every offset by version.
+3. Detect version at runtime in `stage_scan` (e.g., module fingerprint/classref count/code-size
+   signature) and emit `VER=342|1098`; server renders stages with the matching profile. Every
+   patch site must have pre/post byte checks so a wrong profile aborts safely (never writes).
+4. Separate version-independent payloads (new GCM helper bytecode/constants/cipher suite IDs)
+   from version-specific site maps (offsets/classref indices).
+5. Note current live `staging_web` is 342-only; explicitly flag that running `/reentry` on 1098
+   before the 1098 profile is verified aborts/unsafe.
+
+Add this as section C in `astra_out_js/CLAUDE_ECDHE_GCM_PARALLEL_REPORT.md` (or a separate
+`CLAUDE_342_1098_PROFILES.md`): comparison table 342 vs 1098 for every offset/ordinal needed,
+what matches, what differs, and exact extraction/profile instructions.
+
 ## Deliverable
 
 `astra_out_js/CLAUDE_ECDHE_GCM_PARALLEL_REPORT.md`:
