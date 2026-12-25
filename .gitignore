@@ -67,3 +67,7 @@ COORD.md
 
 *.jpg
 *.jpeg
+
+# Coddec build output / scratch
+/decompiled/
+/test.txt

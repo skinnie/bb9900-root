@@ -1,0 +1,89 @@
+# 1098 M1 profile V9 — data-section round-trip patcher + emit SKE/CKE/SNI (offline)
+
+Task owner: Claude (offline/read-only; no phone, no `/tmp/opencode/web/`, no staging edits).
+
+## Status entering V9
+
+V8 solved the fixup mechanism authoritatively with the project coddec run on canonical
+`crypto_orig_sibs/net_rim_crypto-10.cod`:
+- crypto-10 is COD version6; routine fixups use 8-byte AdvancedMemberRefs.
+- `virtualRoutineFixups` has 183 members (routineFixups 70 / staticRoutineFixups 58).
+- DataBuffer I/O member indices found: readByte [31], read [32,92,149,171,180], readFully
+  [58,91,112,147], write [52,53,77,100,105,106,174,175,179], writeByte [56], getAvailable [176].
+- In-module DataBuffer reads have no relocatable `_lib`/static helper; native code uses
+  `01ffff01`/`01ffff02` invokevirtual placeholders fixed by the loader from the routine
+  fixup use-site lists.
+- EC object `_lib` tokens and TLSNoCopy output writers are relocatable and ready.
+- `"EC256R1"` is confirmed absent from crypto-10's pool; must be added by a data patch.
+- 4/6 handlers emitted/validated (33/33); `cave_ske`, `clientKeyExchange` EC path, and SNI in
+  `cave_ext` remain pending on the two data patches.
+
+## Required V9 work
+
+1. **Build the data-section round-trip patcher** (e.g., `data_roundtrip_1098.py`) using the
+   verified layout in `opencode_work/claude_1098/tls1098_layout_full.json` and the coddec v6
+   parser. It must:
+   - Parse → mutate → re-emit the **entire crypto-10 data section** while preserving every
+     existing structure/offset/identifier/string, and update every mini-header/table offset
+     that shifts. Verify a no-op round-trip is byte-identical (or explain any canonicalization).
+   - **Size-neutral constraint:** final data section must fit the original loaded data-section
+     size (use existing gaps/slack/free space or reclaimable unused pool bytes) so RAM staging
+     can patch it page-by-page without resizing the loaded module. Report exact used/free
+     bytes and every page/range that must be patched. If growth is unavoidable, stop and give
+     byte proof plus an explicit staging/header allocation proposal instead of silently
+     growing `data_size`.
+   - **Grow `virtualRoutineFixups` use-site lists** for the exact cave `invokevirtual`
+     placeholder sites used by `cave_ske`/CKE/SNI. For each site, register the code offset
+     under the correct member index (readByte 31, readFully 58/91/112/147, read 32/92/…,
+     getter member as needed). Confirm the use-site offset convention (opcode vs operand
+     offset) by matching existing table entries to actual native `01ffff` bytes; include all
+     existing entries unchanged. The data patch and final cave code offsets are coupled —
+     emit them together and validate the final placement.
+   - **Add `"EC256R1"`** as an identifier/string/literal in the data section using the real
+     COD v6 encoding, record its exact data offset and the `ldc` operand/index, and verify it
+     decodes back via coddec. If an unused/reclaimable existing literal slot is needed for
+     size-neutrality, prove it is unused.
+   - Re-parse the emitted patched data section with coddec (or an independent decoder) and
+     prove: no structural errors, correct member counts, new use-site offsets resolve to the
+     intended cave call sites, literal decodes as `EC256R1`, and no offsets point outside
+     their sections.
+
+2. **Emit the remaining handlers and complete cave layout:**
+   - `cave_ske` (ECDHE ServerKeyExchange parser at reserved cave / repacked layout; entry from
+     serverKeyExchange ECDHE arm, return `0x289d`) — exact bytes, header/stack/CF/branch
+     checks, EC256R1 literal `ldc`, registered DataBuffer read sites, EC tokens per V7/V8.
+   - `clientKeyExchange` EC path replacement (`0x6fab` method/arm / V8 WTLS cave 0xbe69
+     reachable from arm `0x701c`; keep RSA path semantics) — exact bytes/tokens/registered
+     sites, verified branch/CF/stack.
+   - `cave_ext` **SNI preservation**: emit SNI hostname extension (and keep validated
+     renegotiation/groups/signatures/ec_point_formats) using relocatable writers plus
+     registered DataBuffer/getter read sites; ensure return `0x1fe4` and clientHello splice
+     remain correct. If SNI needs more space, repack caves in the `verifyCertificateCapabilities`
+     body (`0x3f71..`) with a full non-overlap layout and exact new offsets/goto_w operands.
+   - Re-verify `cave_keyex_tls`/`cave_keyex_ssl`/`cave_ccs` and all inline patches
+     (`0x764a`, `0x3f70`, `0x1f9a`, keyex map, etc.); recompute every goto_w if addresses
+     move.
+
+3. **Complete the V9 offline pipeline and proof:**
+   - `m1_assemble_1098_v9.py`, `patch_image_1098.py` (all code **and data** patches, exact
+     original-byte prechecks, page/offset manifest), `validate_m1_1098_v9.py`.
+   - Validator must check: data round-trip re-parse, every byte/table offset, registered
+     fixup sites matching emitted placeholder offsets, EC256R1 literal/ldc, every emitted
+     handler's stack/CF/branch/range/maxStack/maxLocals/header consistency, cave no-overlap,
+     M1 baseline patches intact. Re-run existing 33/33 checks.
+   - Produce complete `astra_out_js/tls1098_m1_patch_table_v9.json` (code + data patches,
+     unresolved device-dependent tokens clearly separated) and
+     `astra_out_js/CLAUDE_1098_M1_PROFILE_V9.md`.
+   - If all handlers + data patches are emitted and validated, mark READY; otherwise state
+     exact remaining blockers with byte evidence. Do not leave inferred token values unflagged.
+   - Mirror tools/reports to `astra_out_js/`, `opencode_work/claude_1098/`,
+     `/tmp/opencode/claude_1098/`; append `AGENT_SYNC.md`. No live/device edits.
+
+## Reference files
+- `opencode_work/claude_1098/` (V5–V8 tools, `tls1098_layout_full.json`, `fixup_resolve_1098.py`,
+  `import_lib_1098.py`, `c10_routine_fixup_members.json`, `net_rim_crypto-10_1098_code.bin`)
+- canonical modules: `crypto_orig_sibs/net_rim_crypto-10.cod`, `net_rim_crypto.cod`,
+  `net_rim_crypto-2.cod` (1098)
+- V8 report/table: `astra_out_js/CLAUDE_1098_M1_PROFILE_V8.md`,
+  `astra_out_js/tls1098_m1_patch_table_v8.json`
+- existing code-only partial image: `opencode_work/claude_1098/net_rim_crypto-10_1098_code.M1v6_partial.bin`

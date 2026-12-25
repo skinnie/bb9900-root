@@ -2137,3 +2137,14 @@ then assemble+validate cave_ske / clientKeyExchange / cave_ext-SNI.
     KeyMaterial slots3/4/7/8 = client/server cipher/IV; recordProtocol.getClientMode slot48.
     Fixed IV is the KeyMaterial InitializationVector; `InitializationVector.getData` slot4.
 - Next: Claude V3 emits corrected conn-state caves + crypto/handlers + M1-safe dormant candidate.
+
+## 2026-12-25 — 1098 V8 accepted; V9 data-section patcher queued
+
+- V8's authoritative coddec fixup analysis accepted: DataBuffer reads need use-site registration
+  in `virtualRoutineFixups`; writers/EC tokens relocatable; EC256R1 literal absent and needs
+  data-pool insertion. 4/6 handlers validated, 33/33 baseline checks.
+- Queued `TASKS_FOR_CLAUDE_1098_M1_PROFILE_V9_2026-12-25.md`: build a **size-neutral**
+  crypto-10 data-section round-trip patcher (grow fixup use-site lists + add EC256R1 literal,
+  re-parse with coddec), then emit `cave_ske`, EC `clientKeyExchange`, SNI-preserving
+  `cave_ext`, and complete `m1_assemble_1098_v9.py` / `patch_image_1098.py` /
+  `validate_m1_1098_v9.py` + patch table/report.
