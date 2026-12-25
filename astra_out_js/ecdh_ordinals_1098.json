@@ -1,0 +1,1583 @@
+{
+  "build": "7.1.0.1098",
+  "modules": {
+    "net_rim_crypto-2": {
+      "code_size": 37236,
+      "data_size": 30144,
+      "num_classes": 100
+    },
+    "net_rim_crypto": {
+      "code_size": 43044,
+      "data_size": 32040,
+      "num_classes": 84
+    }
+  },
+  "ecdh_classes": {
+    "net_rim_crypto-2:ECDHKeyAgreement": {
+      "module": "net_rim_crypto-2",
+      "class": "ECDHKeyAgreement",
+      "ordinal": 42,
+      "code_start": 14732,
+      "code_end": 14832,
+      "methods": [
+        {
+          "kind": "static",
+          "idx": 0,
+          "name": "<init>",
+          "code_off": 14741
+        },
+        {
+          "kind": "static",
+          "idx": 1,
+          "name": "generateSharedSecret",
+          "code_off": 14759
+        }
+      ]
+    },
+    "net_rim_crypto-2:ECDSASignatureSigner": {
+      "module": "net_rim_crypto-2",
+      "class": "ECDSASignatureSigner",
+      "ordinal": 43,
+      "code_start": 14832,
+      "code_end": 15180,
+      "methods": [
+        {
+          "kind": "virtual",
+          "idx": 0,
+          "name": "sign",
+          "code_off": 14846
+        },
+        {
+          "kind": "virtual",
+          "idx": 1,
+          "name": "getSLength",
+          "code_off": 14909
+        },
+        {
+          "kind": "virtual",
+          "idx": 2,
+          "name": "getRLength",
+          "code_off": 14920
+        },
+        {
+          "kind": "virtual",
+          "idx": 3,
+          "name": "update",
+          "code_off": 14931
+        },
+        {
+          "kind": "virtual",
+          "idx": 4,
+          "name": "update",
+          "code_off": 14956
+        },
+        {
+          "kind": "virtual",
+          "idx": 5,
+          "name": "update",
+          "code_off": 14985
+        },
+        {
+          "kind": "virtual",
+          "idx": 6,
+          "name": "reset",
+          "code_off": 15007
+        },
+        {
+          "kind": "virtual",
+          "idx": 7,
+          "name": "getDigestAlgorithm",
+          "code_off": 15026
+        },
+        {
+          "kind": "virtual",
+          "idx": 8,
+          "name": "getAlgorithm",
+          "code_off": 15045
+        },
+        {
+          "kind": "static",
+          "idx": 0,
+          "name": "<init>",
+          "code_off": 15082
+        },
+        {
+          "kind": "static",
+          "idx": 1,
+          "name": "<init>",
+          "code_off": 15163
+        }
+      ]
+    },
+    "net_rim_crypto-2:ECDSASignatureVerifier": {
+      "module": "net_rim_crypto-2",
+      "class": "ECDSASignatureVerifier",
+      "ordinal": 44,
+      "code_start": 15180,
+      "code_end": 15610,
+      "methods": [
+        {
+          "kind": "virtual",
+          "idx": 0,
+          "name": "getAlgorithm",
+          "code_off": 15189
+        },
+        {
+          "kind": "virtual",
+          "idx": 1,
+          "name": "update",
+          "code_off": 15226
+        },
+        {
+          "kind": "virtual",
+          "idx": 2,
+          "name": "update",
+          "code_off": 15251
+        },
+        {
+          "kind": "virtual",
+          "idx": 3,
+          "name": "update",
+          "code_off": 15280
+        },
+        {
+          "kind": "virtual",
+          "idx": 4,
+          "name": "verify",
+          "code_off": 15307
+        },
+        {
+          "kind": "static",
+          "idx": 0,
+          "name": "<init>",
+          "code_off": 15377
+        },
+        {
+          "kind": "static",
+          "idx": 1,
+          "name": "<init>",
+          "code_off": 15412
+        }
+      ]
+    },
+    "net_rim_crypto-2:ECIESDecryptor": {
+      "module": "net_rim_crypto-2",
+      "class": "ECIESDecryptor",
+      "ordinal": 45,
+      "code_start": 15610,
+      "code_end": 16537,
+      "methods": [
+        {
+          "kind": "virtual",
+          "idx": 0,
+          "name": "getAlgorithm",
+          "code_off": 15619
+        },
+        {
+          "kind": "virtual",
+          "idx": 1,
+          "name": "decrypt",
+          "code_off": 15661
+        },
+        {
+          "kind": "virtual",
+          "idx": 2,
+          "name": "verify",
+          "code_off": 15671
+        },
+        {
+          "kind": "static",
+          "idx": 0,
+          "name": "<init>",
+          "code_off": 15687
+        },
+        {
+          "kind": "static",
+          "idx": 1,
+          "name": "<init>",
+          "code_off": 15725
+        },
+        {
+          "kind": "static",
+          "idx": 2,
+          "name": "readStreamCompletely",
+          "code_off": 16177
+        },
+        {
+          "kind": "static",
+          "idx": 3,
+          "name": "selfTest",
+          "code_off": 16259
+        },
+        {
+          "kind": "static",
+          "idx": 4,
+          "name": "<clinit>",
+          "code_off": 16488
+        }
+      ]
+    },
+    "net_rim_crypto-2:ECIESEncryptor": {
+      "module": "net_rim_crypto-2",
+      "class": "ECIESEncryptor",
+      "ordinal": 46,
+      "code_start": 16537,
+      "code_end": 17429,
+      "methods": [
+        {
+          "kind": "virtual",
+          "idx": 0,
+          "name": "getAlgorithm",
+          "code_off": 16546
+        },
+        {
+          "kind": "virtual",
+          "idx": 1,
+          "name": "encrypt",
+          "code_off": 16582
+        },
+        {
+          "kind": "virtual",
+          "idx": 2,
+          "name": "close",
+          "code_off": 16609
+        },
+        {
+          "kind": "static",
+          "idx": 0,
+          "name": "<init>",
+          "code_off": 16756
+        },
+        {
+          "kind": "static",
+          "idx": 1,
+          "name": "<init>",
+          "code_off": 16790
+        },
+        {
+          "kind": "static",
+          "idx": 2,
+          "name": "selfTest",
+          "code_off": 17075
+        },
+        {
+          "kind": "static",
+          "idx": 3,
+          "name": "<clinit>",
+          "code_off": 17380
+        }
+      ]
+    },
+    "net_rim_crypto-2:ECMQVKeyAgreement": {
+      "module": "net_rim_crypto-2",
+      "class": "ECMQVKeyAgreement",
+      "ordinal": 47,
+      "code_start": 17429,
+      "code_end": 17589,
+      "methods": [
+        {
+          "kind": "static",
+          "idx": 0,
+          "name": "<init>",
+          "code_off": 17438
+        },
+        {
+          "kind": "static",
+          "idx": 1,
+          "name": "generateSharedSecret",
+          "code_off": 17456
+        }
+      ]
+    },
+    "net_rim_crypto-2:ECNRSignatureSigner": {
+      "module": "net_rim_crypto-2",
+      "class": "ECNRSignatureSigner",
+      "ordinal": 48,
+      "code_start": 17589,
+      "code_end": 17937,
+      "methods": [
+        {
+          "kind": "virtual",
+          "idx": 0,
+          "name": "sign",
+          "code_off": 17603
+        },
+        {
+          "kind": "virtual",
+          "idx": 1,
+          "name": "getSLength",
+          "code_off": 17666
+        },
+        {
+          "kind": "virtual",
+          "idx": 2,
+          "name": "getRLength",
+          "code_off": 17677
+        },
+        {
+          "kind": "virtual",
+          "idx": 3,
+          "name": "update",
+          "code_off": 17688
+        },
+        {
+          "kind": "virtual",
+          "idx": 4,
+          "name": "update",
+          "code_off": 17713
+        },
+        {
+          "kind": "virtual",
+          "idx": 5,
+          "name": "update",
+          "code_off": 17742
+        },
+        {
+          "kind": "virtual",
+          "idx": 6,
+          "name": "reset",
+          "code_off": 17764
+        },
+        {
+          "kind": "virtual",
+          "idx": 7,
+          "name": "getDigestAlgorithm",
+          "code_off": 17783
+        },
+        {
+          "kind": "virtual",
+          "idx": 8,
+          "name": "getAlgorithm",
+          "code_off": 17802
+        },
+        {
+          "kind": "static",
+          "idx": 0,
+          "name": "<init>",
+          "code_off": 17839
+        },
+        {
+          "kind": "static",
+          "idx": 1,
+          "name": "<init>",
+          "code_off": 17920
+        }
+      ]
+    },
+    "net_rim_crypto-2:ECNRSignatureVerifier": {
+      "module": "net_rim_crypto-2",
+      "class": "ECNRSignatureVerifier",
+      "ordinal": 49,
+      "code_start": 17937,
+      "code_end": 18367,
+      "methods": [
+        {
+          "kind": "virtual",
+          "idx": 0,
+          "name": "getAlgorithm",
+          "code_off": 17946
+        },
+        {
+          "kind": "virtual",
+          "idx": 1,
+          "name": "update",
+          "code_off": 17983
+        },
+        {
+          "kind": "virtual",
+          "idx": 2,
+          "name": "update",
+          "code_off": 18008
+        },
+        {
+          "kind": "virtual",
+          "idx": 3,
+          "name": "update",
+          "code_off": 18037
+        },
+        {
+          "kind": "virtual",
+          "idx": 4,
+          "name": "verify",
+          "code_off": 18064
+        },
+        {
+          "kind": "static",
+          "idx": 0,
+          "name": "<init>",
+          "code_off": 18134
+        },
+        {
+          "kind": "static",
+          "idx": 1,
+          "name": "<init>",
+          "code_off": 18169
+        }
+      ]
+    },
+    "net_rim_crypto:ECCryptoSystem": {
+      "module": "net_rim_crypto",
+      "class": "ECCryptoSystem",
+      "ordinal": 30,
+      "code_start": 10510,
+      "code_end": 11273,
+      "methods": [
+        {
+          "kind": "virtual",
+          "idx": 0,
+          "name": "createECKeyPair",
+          "code_off": 10519
+        },
+        {
+          "kind": "virtual",
+          "idx": 1,
+          "name": "getType",
+          "code_off": 10538
+        },
+        {
+          "kind": "virtual",
+          "idx": 2,
+          "name": "getPrivateKeyLength",
+          "code_off": 10562
+        },
+        {
+          "kind": "virtual",
+          "idx": 3,
+          "name": "getCryptoTokenData",
+          "code_off": 10581
+        },
+        {
+          "kind": "virtual",
+          "idx": 4,
+          "name": "getPublicKeyLength",
+          "code_off": 10592
+        },
+        {
+          "kind": "virtual",
+          "idx": 5,
+          "name": "getPublicKeyLength",
+          "code_off": 10612
+        },
+        {
+          "kind": "virtual",
+          "idx": 6,
+          "name": "getFieldReductor",
+          "code_off": 10629
+        },
+        {
+          "kind": "virtual",
+          "idx": 7,
+          "name": "getFieldLength",
+          "code_off": 10648
+        },
+        {
+          "kind": "virtual",
+          "idx": 8,
+          "name": "getBasePoint",
+          "code_off": 10672
+        },
+        {
+          "kind": "virtual",
+          "idx": 9,
+          "name": "getGroupOrder",
+          "code_off": 10710
+        },
+        {
+          "kind": "virtual",
+          "idx": 10,
+          "name": "getA",
+          "code_off": 10729
+        },
+        {
+          "kind": "virtual",
+          "idx": 11,
+          "name": "getB",
+          "code_off": 10748
+        },
+        {
+          "kind": "virtual",
+          "idx": 12,
+          "name": "getCofactor",
+          "code_off": 10767
+        },
+        {
+          "kind": "virtual",
+          "idx": 13,
+          "name": "isStrong",
+          "code_off": 10786
+        },
+        {
+          "kind": "virtual",
+          "idx": 14,
+          "name": "getBitLength",
+          "code_off": 10810
+        },
+        {
+          "kind": "virtual",
+          "idx": 15,
+          "name": "getName",
+          "code_off": 10829
+        },
+        {
+          "kind": "virtual",
+          "idx": 16,
+          "name": "getAsymmetricCryptoToken",
+          "code_off": 10848
+        },
+        {
+          "kind": "virtual",
+          "idx": 17,
+          "name": "getAlgorithm",
+          "code_off": 10859
+        },
+        {
+          "kind": "virtual",
+          "idx": 18,
+          "name": "createKeyPair",
+          "code_off": 10873
+        },
+        {
+          "kind": "virtual",
+          "idx": 19,
+          "name": "verify",
+          "code_off": 10893
+        },
+        {
+          "kind": "virtual",
+          "idx": 20,
+          "name": "hashCode",
+          "code_off": 10943
+        },
+        {
+          "kind": "virtual",
+          "idx": 21,
+          "name": "equals",
+          "code_off": 10954
+        },
+        {
+          "kind": "nonvirtual",
+          "idx": 0,
+          "name": "initialize",
+          "code_off": 11007
+        },
+        {
+          "kind": "nonvirtual",
+          "idx": 1,
+          "name": "initialize",
+          "code_off": 11052
+        },
+        {
+          "kind": "nonvirtual",
+          "idx": 2,
+          "name": "setHashCode",
+          "code_off": 11091
+        },
+        {
+          "kind": "static",
+          "idx": 0,
+          "name": "<init>",
+          "code_off": 11114
+        },
+        {
+          "kind": "static",
+          "idx": 1,
+          "name": "<init>",
+          "code_off": 11138
+        },
+        {
+          "kind": "static",
+          "idx": 2,
+          "name": "<init>",
+          "code_off": 11239
+        },
+        {
+          "kind": "static",
+          "idx": 3,
+          "name": "<init>",
+          "code_off": 11263
+        }
+      ]
+    },
+    "net_rim_crypto:ECCryptoToken": {
+      "module": "net_rim_crypto",
+      "class": "ECCryptoToken",
+      "ordinal": 31,
+      "code_start": 11273,
+      "code_end": 11988,
+      "methods": [
+        {
+          "kind": "virtual",
+          "idx": 0,
+          "name": "getAlgorithm",
+          "code_off": 11282
+        },
+        {
+          "kind": "virtual",
+          "idx": 1,
+          "name": "providesUserAuthentication",
+          "code_off": 11296
+        },
+        {
+          "kind": "virtual",
+          "idx": 2,
+          "name": "getECCryptoSystemName",
+          "code_off": 11307
+        },
+        {
+          "kind": "virtual",
+          "idx": 3,
+          "name": "getECCryptoSystemBitLength",
+          "code_off": 11327
+        },
+        {
+          "kind": "virtual",
+          "idx": 4,
+          "name": "getECCryptoSystemFieldLength",
+          "code_off": 11347
+        },
+        {
+          "kind": "virtual",
+          "idx": 5,
+          "name": "getECCryptoSystemBasePoint",
+          "code_off": 11367
+        },
+        {
+          "kind": "virtual",
+          "idx": 6,
+          "name": "getECCryptoSystemGroupOrder",
+          "code_off": 11387
+        },
+        {
+          "kind": "virtual",
+          "idx": 7,
+          "name": "getECCryptoSystemA",
+          "code_off": 11407
+        },
+        {
+          "kind": "virtual",
+          "idx": 8,
+          "name": "getECCryptoSystemB",
+          "code_off": 11427
+        },
+        {
+          "kind": "virtual",
+          "idx": 9,
+          "name": "getECCryptoSystemCofactor",
+          "code_off": 11447
+        },
+        {
+          "kind": "virtual",
+          "idx": 10,
+          "name": "getECCryptoSystemFieldReductor",
+          "code_off": 11467
+        },
+        {
+          "kind": "virtual",
+          "idx": 11,
+          "name": "getECPublicKeyLength",
+          "code_off": 11487
+        },
+        {
+          "kind": "virtual",
+          "idx": 12,
+          "name": "getECPrivateKeyLength",
+          "code_off": 11507
+        },
+        {
+          "kind": "virtual",
+          "idx": 13,
+          "name": "isECCCryptoSystemTypePrime",
+          "code_off": 11527
+        },
+        {
+          "kind": "virtual",
+          "idx": 14,
+          "name": "extractECPublicKeyData",
+          "code_off": 11547
+        },
+        {
+          "kind": "virtual",
+          "idx": 15,
+          "name": "extractECPublicKeyData",
+          "code_off": 11567
+        },
+        {
+          "kind": "virtual",
+          "idx": 16,
+          "name": "extractECPublicKeyData",
+          "code_off": 11587
+        },
+        {
+          "kind": "virtual",
+          "idx": 17,
+          "name": "extractECPublicKeyData",
+          "code_off": 11607
+        },
+        {
+          "kind": "virtual",
+          "idx": 18,
+          "name": "extractECPrivateKeyData",
+          "code_off": 11627
+        },
+        {
+          "kind": "virtual",
+          "idx": 19,
+          "name": "getSuggestedECCryptoSystems",
+          "code_off": 11647
+        },
+        {
+          "kind": "virtual",
+          "idx": 20,
+          "name": "getECCryptoSystemData",
+          "code_off": 11667
+        },
+        {
+          "kind": "virtual",
+          "idx": 21,
+          "name": "verifyECCryptoSystemData",
+          "code_off": 11687
+        },
+        {
+          "kind": "virtual",
+          "idx": 22,
+          "name": "createECKeyPair",
+          "code_off": 11697
+        },
+        {
+          "kind": "virtual",
+          "idx": 23,
+          "name": "injectECPublicKey",
+          "code_off": 11717
+        },
+        {
+          "kind": "virtual",
+          "idx": 24,
+          "name": "injectECPrivateKey",
+          "code_off": 11737
+        },
+        {
+          "kind": "virtual",
+          "idx": 25,
+          "name": "deleteECPublicKey",
+          "code_off": 11757
+        },
+        {
+          "kind": "virtual",
+          "idx": 26,
+          "name": "deleteECPrivateKey",
+          "code_off": 11777
+        },
+        {
+          "kind": "virtual",
+          "idx": 27,
+          "name": "generateECDHSharedSecret",
+          "code_off": 11802
+        },
+        {
+          "kind": "virtual",
+          "idx": 28,
+          "name": "signECDSA",
+          "code_off": 11827
+        },
+        {
+          "kind": "virtual",
+          "idx": 29,
+          "name": "signECDSA",
+          "code_off": 11852
+        },
+        {
+          "kind": "virtual",
+          "idx": 30,
+          "name": "verifyECDSA",
+          "code_off": 11877
+        },
+        {
+          "kind": "virtual",
+          "idx": 31,
+          "name": "generateECMQVSharedSecret",
+          "code_off": 11902
+        },
+        {
+          "kind": "virtual",
+          "idx": 32,
+          "name": "signECNR",
+          "code_off": 11927
+        },
+        {
+          "kind": "virtual",
+          "idx": 33,
+          "name": "verifyECNR",
+          "code_off": 11952
+        },
+        {
+          "kind": "virtual",
+          "idx": 34,
+          "name": "isSupported",
+          "code_off": 11972
+        },
+        {
+          "kind": "static",
+          "idx": 0,
+          "name": "<init>",
+          "code_off": 11984
+        }
+      ]
+    },
+    "net_rim_crypto:ECKey": {
+      "module": "net_rim_crypto",
+      "class": "ECKey",
+      "ordinal": 32,
+      "code_start": 11988,
+      "code_end": 11998,
+      "methods": [
+        {
+          "kind": "virtual",
+          "idx": 0,
+          "name": "getECCryptoSystem",
+          "code_off": 11997
+        }
+      ]
+    },
+    "net_rim_crypto:ECKeyPair": {
+      "module": "net_rim_crypto",
+      "class": "ECKeyPair",
+      "ordinal": 33,
+      "code_start": 11998,
+      "code_end": 12213,
+      "methods": [
+        {
+          "kind": "virtual",
+          "idx": 0,
+          "name": "getECPublicKey",
+          "code_off": 12007
+        },
+        {
+          "kind": "virtual",
+          "idx": 1,
+          "name": "getECPrivateKey",
+          "code_off": 12025
+        },
+        {
+          "kind": "virtual",
+          "idx": 2,
+          "name": "getECCryptoSystem",
+          "code_off": 12043
+        },
+        {
+          "kind": "virtual",
+          "idx": 3,
+          "name": "verify",
+          "code_off": 12061
+        },
+        {
+          "kind": "virtual",
+          "idx": 4,
+          "name": "hashCode",
+          "code_off": 12107
+        },
+        {
+          "kind": "virtual",
+          "idx": 5,
+          "name": "equals",
+          "code_off": 12127
+        },
+        {
+          "kind": "static",
+          "idx": 0,
+          "name": "<init>",
+          "code_off": 12160
+        },
+        {
+          "kind": "static",
+          "idx": 1,
+          "name": "<init>",
+          "code_off": 12210
+        }
+      ]
+    },
+    "net_rim_crypto:ECPrivateKey": {
+      "module": "net_rim_crypto",
+      "class": "ECPrivateKey",
+      "ordinal": 34,
+      "code_start": 12213,
+      "code_end": 12745,
+      "methods": [
+        {
+          "kind": "virtual",
+          "idx": 0,
+          "name": "getCryptoTokenData",
+          "code_off": 12222
+        },
+        {
+          "kind": "virtual",
+          "idx": 1,
+          "name": "getECCryptoToken",
+          "code_off": 12233
+        },
+        {
+          "kind": "virtual",
+          "idx": 2,
+          "name": "getPublicKeyData",
+          "code_off": 12244
+        },
+        {
+          "kind": "virtual",
+          "idx": 3,
+          "name": "getPrivateKeyData",
+          "code_off": 12263
+        },
+        {
+          "kind": "virtual",
+          "idx": 4,
+          "name": "verify",
+          "code_off": 12295
+        },
+        {
+          "kind": "virtual",
+          "idx": 5,
+          "name": "getCryptoSystem",
+          "code_off": 12440
+        },
+        {
+          "kind": "virtual",
+          "idx": 6,
+          "name": "getECCryptoSystem",
+          "code_off": 12451
+        },
+        {
+          "kind": "virtual",
+          "idx": 7,
+          "name": "getAlgorithm",
+          "code_off": 12462
+        },
+        {
+          "kind": "virtual",
+          "idx": 8,
+          "name": "hashCode",
+          "code_off": 12476
+        },
+        {
+          "kind": "virtual",
+          "idx": 9,
+          "name": "equals",
+          "code_off": 12487
+        },
+        {
+          "kind": "nonvirtual",
+          "idx": 0,
+          "name": "initialize",
+          "code_off": 12554
+        },
+        {
+          "kind": "nonvirtual",
+          "idx": 1,
+          "name": "setHashCode",
+          "code_off": 12582
+        },
+        {
+          "kind": "static",
+          "idx": 0,
+          "name": "<init>",
+          "code_off": 12615
+        },
+        {
+          "kind": "static",
+          "idx": 1,
+          "name": "<init>",
+          "code_off": 12669
+        }
+      ]
+    },
+    "net_rim_crypto:ECPublicKey": {
+      "module": "net_rim_crypto",
+      "class": "ECPublicKey",
+      "ordinal": 35,
+      "code_start": 12745,
+      "code_end": 13617,
+      "methods": [
+        {
+          "kind": "virtual",
+          "idx": 0,
+          "name": "getCryptoTokenData",
+          "code_off": 12754
+        },
+        {
+          "kind": "virtual",
+          "idx": 1,
+          "name": "getECCryptoToken",
+          "code_off": 12765
+        },
+        {
+          "kind": "virtual",
+          "idx": 2,
+          "name": "getPublicKeyData",
+          "code_off": 12776
+        },
+        {
+          "kind": "virtual",
+          "idx": 3,
+          "name": "getPublicKeyData",
+          "code_off": 12796
+        },
+        {
+          "kind": "virtual",
+          "idx": 4,
+          "name": "verify",
+          "code_off": 12832
+        },
+        {
+          "kind": "virtual",
+          "idx": 5,
+          "name": "getCryptoSystem",
+          "code_off": 13056
+        },
+        {
+          "kind": "virtual",
+          "idx": 6,
+          "name": "getECCryptoSystem",
+          "code_off": 13067
+        },
+        {
+          "kind": "virtual",
+          "idx": 7,
+          "name": "getAlgorithm",
+          "code_off": 13078
+        },
+        {
+          "kind": "virtual",
+          "idx": 8,
+          "name": "hashCode",
+          "code_off": 13092
+        },
+        {
+          "kind": "virtual",
+          "idx": 9,
+          "name": "equals",
+          "code_off": 13116
+        },
+        {
+          "kind": "nonvirtual",
+          "idx": 0,
+          "name": "initialize",
+          "code_off": 13277
+        },
+        {
+          "kind": "nonvirtual",
+          "idx": 1,
+          "name": "setHashCode",
+          "code_off": 13318
+        },
+        {
+          "kind": "static",
+          "idx": 0,
+          "name": "isCompressed",
+          "code_off": 13441
+        },
+        {
+          "kind": "static",
+          "idx": 1,
+          "name": "<init>",
+          "code_off": 13472
+        },
+        {
+          "kind": "static",
+          "idx": 2,
+          "name": "<init>",
+          "code_off": 13526
+        }
+      ]
+    },
+    "net_rim_crypto:SoftwareECCryptoToken": {
+      "module": "net_rim_crypto",
+      "class": "SoftwareECCryptoToken",
+      "ordinal": 76,
+      "code_start": 34260,
+      "code_end": 36711,
+      "methods": [
+        {
+          "kind": "virtual",
+          "idx": 0,
+          "name": "getSuggestedECCryptoSystems",
+          "code_off": 34274
+        },
+        {
+          "kind": "virtual",
+          "idx": 1,
+          "name": "getECCryptoSystemData",
+          "code_off": 34703
+        },
+        {
+          "kind": "virtual",
+          "idx": 2,
+          "name": "getECCryptoSystemName",
+          "code_off": 34722
+        },
+        {
+          "kind": "virtual",
+          "idx": 3,
+          "name": "getECCryptoSystemBitLength",
+          "code_off": 34754
+        },
+        {
+          "kind": "virtual",
+          "idx": 4,
+          "name": "getECCryptoSystemFieldLength",
+          "code_off": 34786
+        },
+        {
+          "kind": "virtual",
+          "idx": 5,
+          "name": "getECCryptoSystemBasePoint",
+          "code_off": 34818
+        },
+        {
+          "kind": "virtual",
+          "idx": 6,
+          "name": "getECCryptoSystemGroupOrder",
+          "code_off": 34850
+        },
+        {
+          "kind": "virtual",
+          "idx": 7,
+          "name": "getECCryptoSystemA",
+          "code_off": 34882
+        },
+        {
+          "kind": "virtual",
+          "idx": 8,
+          "name": "getECCryptoSystemB",
+          "code_off": 34914
+        },
+        {
+          "kind": "virtual",
+          "idx": 9,
+          "name": "getECCryptoSystemCofactor",
+          "code_off": 34946
+        },
+        {
+          "kind": "virtual",
+          "idx": 10,
+          "name": "getECCryptoSystemFieldReductor",
+          "code_off": 34978
+        },
+        {
+          "kind": "virtual",
+          "idx": 11,
+          "name": "getECPublicKeyLength",
+          "code_off": 35015
+        },
+        {
+          "kind": "virtual",
+          "idx": 12,
+          "name": "getECPrivateKeyLength",
+          "code_off": 35048
+        },
+        {
+          "kind": "virtual",
+          "idx": 13,
+          "name": "isECCCryptoSystemTypePrime",
+          "code_off": 35080
+        },
+        {
+          "kind": "virtual",
+          "idx": 14,
+          "name": "createECKeyPair",
+          "code_off": 35117
+        },
+        {
+          "kind": "virtual",
+          "idx": 15,
+          "name": "injectECPublicKey",
+          "code_off": 35309
+        },
+        {
+          "kind": "virtual",
+          "idx": 16,
+          "name": "injectECPrivateKey",
+          "code_off": 35351
+        },
+        {
+          "kind": "virtual",
+          "idx": 17,
+          "name": "deleteECPublicKey",
+          "code_off": 35388
+        },
+        {
+          "kind": "virtual",
+          "idx": 18,
+          "name": "deleteECPrivateKey",
+          "code_off": 35398
+        },
+        {
+          "kind": "virtual",
+          "idx": 19,
+          "name": "extractECPublicKeyData",
+          "code_off": 35408
+        },
+        {
+          "kind": "virtual",
+          "idx": 20,
+          "name": "extractECPublicKeyData",
+          "code_off": 35438
+        },
+        {
+          "kind": "virtual",
+          "idx": 21,
+          "name": "extractECPublicKeyData",
+          "code_off": 35469
+        },
+        {
+          "kind": "virtual",
+          "idx": 22,
+          "name": "extractECPublicKeyData",
+          "code_off": 35499
+        },
+        {
+          "kind": "virtual",
+          "idx": 23,
+          "name": "extractECPrivateKeyData",
+          "code_off": 35530
+        },
+        {
+          "kind": "virtual",
+          "idx": 24,
+          "name": "generateECDHSharedSecret",
+          "code_off": 35565
+        },
+        {
+          "kind": "virtual",
+          "idx": 25,
+          "name": "generateECMQVSharedSecret",
+          "code_off": 35690
+        },
+        {
+          "kind": "virtual",
+          "idx": 26,
+          "name": "isSupported",
+          "code_off": 35873
+        },
+        {
+          "kind": "virtual",
+          "idx": 27,
+          "name": "signECDSA",
+          "code_off": 35930
+        },
+        {
+          "kind": "virtual",
+          "idx": 28,
+          "name": "verifyECDSA",
+          "code_off": 36033
+        },
+        {
+          "kind": "virtual",
+          "idx": 29,
+          "name": "signECNR",
+          "code_off": 36133
+        },
+        {
+          "kind": "virtual",
+          "idx": 30,
+          "name": "verifyECNR",
+          "code_off": 36236
+        },
+        {
+          "kind": "virtual",
+          "idx": 31,
+          "name": "hashCode",
+          "code_off": 36331
+        },
+        {
+          "kind": "virtual",
+          "idx": 32,
+          "name": "equals",
+          "code_off": 36345
+        },
+        {
+          "kind": "static",
+          "idx": 0,
+          "name": "getInstance",
+          "code_off": 36365
+        },
+        {
+          "kind": "static",
+          "idx": 1,
+          "name": "<init>",
+          "code_off": 36380
+        },
+        {
+          "kind": "static",
+          "idx": 2,
+          "name": "selfTest",
+          "code_off": 36401
+        },
+        {
+          "kind": "static",
+          "idx": 3,
+          "name": "selfTest",
+          "code_off": 36612
+        },
+        {
+          "kind": "static",
+          "idx": 4,
+          "name": "selfTest",
+          "code_off": 36629
+        },
+        {
+          "kind": "static",
+          "idx": 5,
+          "name": "<clinit>",
+          "code_off": 36652
+        }
+      ]
+    },
+    "net_rim_crypto:SoftwareECCryptoToken$ECCryptoSystemData": {
+      "module": "net_rim_crypto",
+      "class": "SoftwareECCryptoToken$ECCryptoSystemData",
+      "ordinal": 77,
+      "code_start": 36711,
+      "code_end": 39705,
+      "methods": [
+        {
+          "kind": "virtual",
+          "idx": 0,
+          "name": "getAlgorithm",
+          "code_off": 36720
+        },
+        {
+          "kind": "virtual",
+          "idx": 1,
+          "name": "getName",
+          "code_off": 36734
+        },
+        {
+          "kind": "virtual",
+          "idx": 2,
+          "name": "getBitLength",
+          "code_off": 36745
+        },
+        {
+          "kind": "virtual",
+          "idx": 3,
+          "name": "isPrime",
+          "code_off": 36756
+        },
+        {
+          "kind": "virtual",
+          "idx": 4,
+          "name": "getFieldLength",
+          "code_off": 36767
+        },
+        {
+          "kind": "virtual",
+          "idx": 5,
+          "name": "getGroupOrder",
+          "code_off": 36786
+        },
+        {
+          "kind": "virtual",
+          "idx": 6,
+          "name": "getA",
+          "code_off": 36817
+        },
+        {
+          "kind": "virtual",
+          "idx": 7,
+          "name": "getB",
+          "code_off": 36851
+        },
+        {
+          "kind": "virtual",
+          "idx": 8,
+          "name": "getCofactor",
+          "code_off": 36885
+        },
+        {
+          "kind": "virtual",
+          "idx": 9,
+          "name": "getFieldReductor",
+          "code_off": 36916
+        },
+        {
+          "kind": "virtual",
+          "idx": 10,
+          "name": "getBasePoint",
+          "code_off": 36950
+        },
+        {
+          "kind": "virtual",
+          "idx": 11,
+          "name": "getPublicKeyLength",
+          "code_off": 36982
+        },
+        {
+          "kind": "virtual",
+          "idx": 12,
+          "name": "getPrivateKeyLength",
+          "code_off": 37012
+        },
+        {
+          "kind": "virtual",
+          "idx": 13,
+          "name": "hashCode",
+          "code_off": 37023
+        },
+        {
+          "kind": "virtual",
+          "idx": 14,
+          "name": "equals",
+          "code_off": 37038
+        },
+        {
+          "kind": "static",
+          "idx": 0,
+          "name": "selfTest",
+          "code_off": 37070
+        },
+        {
+          "kind": "static",
+          "idx": 1,
+          "name": "selfTest",
+          "code_off": 37101
+        },
+        {
+          "kind": "static",
+          "idx": 2,
+          "name": "selfTest",
+          "code_off": 37189
+        },
+        {
+          "kind": "static",
+          "idx": 3,
+          "name": "getIndex",
+          "code_off": 37322
+        },
+        {
+          "kind": "static",
+          "idx": 4,
+          "name": "<init>",
+          "code_off": 37547
+        },
+        {
+          "kind": "static",
+          "idx": 5,
+          "name": "<clinit>",
+          "code_off": 38092
+        }
+      ]
+    },
+    "net_rim_crypto:SoftwareECCryptoToken$ECPrivateKeyData": {
+      "module": "net_rim_crypto",
+      "class": "SoftwareECCryptoToken$ECPrivateKeyData",
+      "ordinal": 78,
+      "code_start": 39705,
+      "code_end": 40096,
+      "methods": [
+        {
+          "kind": "virtual",
+          "idx": 0,
+          "name": "copyPrivateKeyData",
+          "code_off": 39714
+        },
+        {
+          "kind": "virtual",
+          "idx": 1,
+          "name": "copyPublicKeyData",
+          "code_off": 39733
+        },
+        {
+          "kind": "virtual",
+          "idx": 2,
+          "name": "copyPublicKeyData",
+          "code_off": 39754
+        },
+        {
+          "kind": "virtual",
+          "idx": 3,
+          "name": "hashCode",
+          "code_off": 39825
+        },
+        {
+          "kind": "virtual",
+          "idx": 4,
+          "name": "equals",
+          "code_off": 39836
+        },
+        {
+          "kind": "nonvirtual",
+          "idx": 0,
+          "name": "getPrivateKeyData",
+          "code_off": 39897
+        },
+        {
+          "kind": "nonvirtual",
+          "idx": 1,
+          "name": "getPublicKeyData",
+          "code_off": 39915
+        },
+        {
+          "kind": "nonvirtual",
+          "idx": 2,
+          "name": "setHashCode",
+          "code_off": 39959
+        },
+        {
+          "kind": "static",
+          "idx": 0,
+          "name": "<init>",
+          "code_off": 39998
+        }
+      ]
+    },
+    "net_rim_crypto:SoftwareECCryptoToken$ECPublicKeyData": {
+      "module": "net_rim_crypto",
+      "class": "SoftwareECCryptoToken$ECPublicKeyData",
+      "ordinal": 79,
+      "code_start": 40096,
+      "code_end": 40410,
+      "methods": [
+        {
+          "kind": "virtual",
+          "idx": 0,
+          "name": "copyPublicKeyData",
+          "code_off": 40105
+        },
+        {
+          "kind": "virtual",
+          "idx": 1,
+          "name": "getPublicKeyData",
+          "code_off": 40123
+        },
+        {
+          "kind": "virtual",
+          "idx": 2,
+          "name": "copyPublicKeyData",
+          "code_off": 40134
+        },
+        {
+          "kind": "virtual",
+          "idx": 3,
+          "name": "hashCode",
+          "code_off": 40219
+        },
+        {
+          "kind": "virtual",
+          "idx": 4,
+          "name": "equals",
+          "code_off": 40230
+        },
+        {
+          "kind": "nonvirtual",
+          "idx": 0,
+          "name": "setHashCode",
+          "code_off": 40286
+        },
+        {
+          "kind": "static",
+          "idx": 0,
+          "name": "<init>",
+          "code_off": 40320
+        }
+      ]
+    }
+  }
+}
