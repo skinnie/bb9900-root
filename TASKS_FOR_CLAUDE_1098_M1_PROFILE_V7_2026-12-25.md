@@ -30,6 +30,7 @@ Yes: build the EC import-table parser and emit the remaining handler bytes. Conf
 2. **Emit + validate remaining handlers** (using V6 cave layout, 1098 cave `verifyCertificateCapabilities` region):
    - `cave_ske` (EC ServerKeyExchange parser; tail `0x289d`) with exact 1098 tokens, stack/CF/maxStack/maxLocals.
    - `clientKeyExchange` replacement (`0x6fab` method / CKE switch arm `0x701c`/`0x6fc3` as appropriate): EC path generating 65-byte client point + ECDH shared secret into pre-master field, RSA path preserved; exact bytes.
+   - **SNI requirement:** V6's `cave_ext` dropped SNI because variable `byte[]`/`String` writes use load-time fixup-form `01ffff02` sites. Do not leave SNI dropped if it can be solved: investigate reusing the original fixup-resolved call sites (e.g., trampoline/helper placed where fixups exist), or calling a routine-token/_lib-addressable writer in `net_rim_crypto-9`/`net_rim_crypto-10`, or retaining the original host-extension writer path and appending static extensions. Modern HTTPS hosts (Google/GitHub/Cloudflare) require SNI; document the exact mechanism or the hard technical reason it cannot be relocated.
    - Verify/repair any tokens in `cave_ext`/`cave_keyex_tls`/`cave_keyex_ssl`/`cave_ccs` where cross-module references are needed; keep validated 33/33 checks.
    - Confirm `getConnectionState` and `serverHello`/`serverKeyExchange`/`clientKeyExchange` kex internal ID consistency.
 3. **Complete offline profile build**:
