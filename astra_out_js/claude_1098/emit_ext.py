@@ -58,12 +58,42 @@ def tile_const(S):
 
 
 def build(base):
+    """cave_ext with SNI (MAIN UPDATE 14). Host via DataBuffer.writeStringBytes(String,int,int) slot30
+    (de 7b, argc4), NO fixup/classref/data patch. If getDomainName()==null, fall back to the SNI-less
+    block (342 ext_writer shape). Both paths share the 4 base extensions (suffix). clientHello frame
+    already covers this (maxStack=6>=4, maxLocals=13>=5): no header bump needed.
+    Server_name layout (hl=hostlen): type 0x0000; ext_len hl+5; list_len hl+3; write3(hl)=name_type(0)||name_len;
+    host bytes. Outer extensions_length with SNI = hl + 38 (= 9 server_name header + hl + 29 base)."""
     b = bytearray()
-    b += w2(len(EXT))          # outer extensions_length (2 bytes) = 29
-    b += tile_const(EXT)       # the 29-byte extension block, exactly
-    disp = RET - (base + len(b) + 1)
+    # host = this.field20.getDomainName(); astore_3
+    b += bytes([0x67, 0x14, 0xde, 0x9c, 0x58])
+    # aload_3; ifnull -> L_nosni
+    b += bytes([0x42, 0x9f, 0x00]); oc_ifnull = len(b) - 2
+    # --- SNI path ---
+    b += bytes([0x42, 0xd9, 0x51])                       # hl = host.stringlength; istore_4
+    b += bytes([0x40, 0x3b, 0x24, 38, 0x7a]) + WS        # outer len = hl + 38
+    b += bytes([0x40, 0x24, 0x00]) + WS                  # server_name type 0x0000
+    b += bytes([0x40, 0x3b, 0x24, 5, 0x7a]) + WS         # ext_len = hl + 5
+    b += bytes([0x40, 0x3b, 0x24, 3, 0x7a]) + WS         # server_name_list_len = hl + 3
+    b += bytes([0x40, 0x3b]) + WB                        # write3(hl) = name_type(0) || name_len(hl)
+    b += bytes([0x40, 0x42, 0x23, 0x3b, 0xde, 0x7b])     # buf.writeStringBytes(host, 0, hl)  [slot30 argc4]
+    b += bytes([0xa1, 0x00]); oc_goto = len(b) - 2       # goto -> L_suffix
+    # --- no-SNI path ---
+    nosni = len(b)
+    b += bytes([0x40, 0x24, len(EXT)]) + WS              # outer len = 29
+    # --- shared suffix: the 4 base extensions, exactly ---
+    suffix = len(b)
+    b += tile_const(EXT)
+    # goto_w 0x1fe4
+    gw = len(b)
+    disp = RET - (base + gw + 1)
     assert -32768 <= disp <= 32767, 'goto_w out of range'
     b += bytes([0xa2]) + struct.pack('<h', disp)
+    # patch short branches (target = (opcode+1) + s8)
+    for oc, tgt in ((oc_ifnull, nosni), (oc_goto, suffix)):
+        d = tgt - (oc + 1)
+        assert -128 <= d <= 127, ('branch oob', d)
+        b[oc + 1] = d & 0xFF
     return bytes(b)
 
 

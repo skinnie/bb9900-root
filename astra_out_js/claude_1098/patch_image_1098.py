@@ -32,12 +32,12 @@ from emit_keyex_1098 import asm as kasm
 import emit_ske_1098 as SKE
 import emit_cke_1098 as CKE
 import emit_ext as EXT
+import struct
 
 OUT = Path('/tmp/claude-1000/s/408790435756/scratchpad')
 
-# cave_ext: correct 2-/3-byte packing (MAIN UPDATE 13); sourced from emit_ext.build so it stays in sync.
-CAVE_EXT = EXT.build(0x3f71)
 CAVE_CCS = bytes.fromhex('3fa74f23503a39990f3f3aaf723894032c18780301a1ef2318')
+EXT_BASE = 0x3f71               # cave_ext base (fixed; verifyCert window start)
 
 
 def _asm1(mod, base):
@@ -45,38 +45,57 @@ def _asm1(mod, base):
     return b[0] if isinstance(b, tuple) else b
 
 
-def build_caves():
-    ske = _asm1(SKE, 0x4005)
+def layout():
+    """Pack the verifyCert-window caves sequentially from EXT_BASE (cave_ext grows with SNI, so the
+    others shift right). Returns {name: base} and the assembled bytes for each."""
+    ext = EXT.build(EXT_BASE)
+    ske_base = EXT_BASE + len(ext)
+    ske = _asm1(SKE, ske_base)
+    kt_base = ske_base + len(ske)
+    kt = kasm('tls', kt_base)[0]
+    ks_base = kt_base + len(kt)
+    ks = kasm('ssl', ks_base)[0]
+    ccs_base = ks_base + len(ks)
     cke = _asm1(CKE, 0xbe69)
-    kt = kasm('tls', 0x4079)[0]
-    ks = kasm('ssl', 0x40a9)[0]
     return {
-        0x3f71: ('cave_ext', CAVE_EXT),
-        0x4005: ('cave_ske', ske),
-        0x4079: ('cave_keyex_tls', kt),
-        0x40a9: ('cave_keyex_ssl', ks),
-        0x40d9: ('cave_ccs', CAVE_CCS),
-        0xbe69: ('cave_cke', cke),
+        'bases': {'ext': EXT_BASE, 'ske': ske_base, 'kt': kt_base, 'ks': ks_base, 'ccs': ccs_base, 'cke': 0xbe69},
+        'caves': {EXT_BASE: ('cave_ext', ext), ske_base: ('cave_ske', ske), kt_base: ('cave_keyex_tls', kt),
+                  ks_base: ('cave_keyex_ssl', ks), ccs_base: ('cave_ccs', CAVE_CCS), 0xbe69: ('cave_cke', cke)},
     }
 
 
-# (offset, old_hex, new_hex, label)
-BYTE_PATCHES = [
-    (0x3f70, '41', '1f', 'verifyCert trust-bypass'),
-    (0x764a, '8a', '8c', 'getCipherSuites ishr'),
-    (0x1f9a, '671893', 'a2d61f', 'clientHello splice->cave_ext'),
-    (0x5f15, '6d155e', 'a263e1', 'getKeyEx TLS->keyex_tls cave'),
-    (0x13e1, '6d0721', 'a2c72c', 'getKeyEx SSL->keyex_ssl cave'),
-    (0x42cf, '3fa74f', 'a209fe', 'checkCipherSuite->ccs cave'),
-    (0x701c, 'b9ffff', 'a24c4e', 'clientKeyExchange EC arm->cave_cke'),
-    (0x2480, '1600', '851b', 'SKE tableswitch targets[1]->cave_ske'),
-    (0x6fc8, '1800', '5400', 'CKE lookupswitch key1->EC arm 0x701c'),
-    (0x5f13, '16', '17', 'getKeyEx TLS maxStack+1'),
-    (0x13df, '16', '17', 'getKeyEx SSL maxStack+1'),
-    (0x245f, '07', '08', 'serverKeyExchange maxStack 7->8'),
-    (0x6faa, '02', '09', 'clientKeyExchange maxStack 2->9'),
-    (0x6fa8, '05', '07', 'clientKeyExchange maxLocals 5->7'),
-]
+def build_caves():
+    return layout()['caves']
+
+
+def _gw(opcode_off, target):
+    """goto_w new_hex at opcode_off hitting target: a2 + s16 LE disp (disp = target-(opcode_off+1))."""
+    return ('a2' + struct.pack('<h', target - (opcode_off + 1)).hex())
+
+
+def build_byte_patches():
+    b = layout()['bases']
+    # (offset, old_hex, new_hex, label); cave-base-dependent entries computed from the layout.
+    return [
+        (0x3f70, '41', '1f', 'verifyCert trust-bypass'),
+        (0x764a, '8a', '8c', 'getCipherSuites ishr'),
+        (0x1f9a, '671893', _gw(0x1f9a, b['ext']), 'clientHello splice->cave_ext'),
+        (0x5f15, '6d155e', _gw(0x5f15, b['kt']), 'getKeyEx TLS->keyex_tls cave'),
+        (0x13e1, '6d0721', _gw(0x13e1, b['ks']), 'getKeyEx SSL->keyex_ssl cave'),
+        (0x42cf, '3fa74f', _gw(0x42cf, b['ccs']), 'checkCipherSuite->ccs cave'),
+        (0x701c, 'b9ffff', 'a24c4e', 'clientKeyExchange EC arm->cave_cke'),
+        # SKE tableswitch targets[1] disp (i16 LE at 0x2480): target = 0x2480 + disp -> cave_ske base
+        (0x2480, '1600', struct.pack('<h', b['ske'] - 0x2480).hex(), 'SKE tableswitch targets[1]->cave_ske'),
+        (0x6fc8, '1800', '5400', 'CKE lookupswitch key1->EC arm 0x701c'),
+        (0x5f13, '16', '17', 'getKeyEx TLS maxStack+1'),
+        (0x13df, '16', '17', 'getKeyEx SSL maxStack+1'),
+        (0x245f, '07', '08', 'serverKeyExchange maxStack 7->8'),
+        (0x6faa, '02', '09', 'clientKeyExchange maxStack 2->9'),
+        (0x6fa8, '05', '07', 'clientKeyExchange maxLocals 5->7'),
+    ]
+
+
+BYTE_PATCHES = build_byte_patches()
 
 # verifyCert cave window and WTLS cave capacity
 CAVE_WIN = (0x3f71, 0x4142)      # inclusive-exclusive usable
@@ -118,9 +137,11 @@ def apply(cod: bytearray, verbose=True):
         assert cur == old, 'PRECHECK FAIL %s @code0x%x: have %s expect %s' % (label, off, cur.hex(), old.hex())
         cod[fo:fo + len(new)] = new
         log.append('patch %-34s @code0x%x %s->%s' % (label, off, oldh, newh))
-    # 3) data patch (net-zero fixup repoints) via data_roundtrip (operates at DATA_START)
+    # 3) data patch (net-zero fixup repoints) via data_roundtrip (operates at DATA_START).
+    #    cave_ske moved right when cave_ext grew for SNI -> its read/classref sites shift with it.
     import data_roundtrip_1098 as DR
-    _, dlog = DR.apply_combined_patch(cod)
+    ske_base = layout()['bases']['ske']
+    _, dlog = DR.apply_combined_patch(cod, ske_base=ske_base)
     log += ['data: ' + x for x in dlog]
     if verbose:
         print('\n'.join(log))

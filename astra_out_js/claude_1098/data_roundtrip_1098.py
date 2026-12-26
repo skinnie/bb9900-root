@@ -212,12 +212,23 @@ _CC_REPOINTS = [
 ]
 
 
-def apply_combined_patch(buf):
+# verifyCert cave window: any cave target here is ske-relative and shifts when cave_ext grows.
+_VC_WIN = (0x3f71, 0x4142)
+_SKE_BASE0 = 0x4005
+
+
+def _shift(off, delta):
+    return off + delta if _VC_WIN[0] <= off < _VC_WIN[1] else off
+
+
+def apply_combined_patch(buf, ske_base=_SKE_BASE0):
     log = []
+    delta = ske_base - _SKE_BASE0     # shift for ske-relative cave sites (cave_ext grew -> ske moved right)
     rel = TABLES["virtualRoutineFixups"]
     cnt, fo, end, members = parse_table(buf, rel)
     orig_len = end - fo
-    for dead, cave, lbl in _VRT_GROUPS:
+    for dead, cave0, lbl in _VRT_GROUPS:
+        cave = [_shift(c, delta) for c in cave0]
         hits = [i for i, (ref, offs) in enumerate(members) if dead[0] in offs]
         if not hits:
             raise KeyError("%s: dead site %#x not registered under any member" % (lbl, dead[0]))
@@ -239,7 +250,8 @@ def apply_combined_patch(buf):
 
     cnt2, fo2, end2, entries = parse_classcode(buf)
     orig2 = end2 - fo2
-    for frm, to, cref, lbl in _CC_REPOINTS:
+    for frm, to0, cref, lbl in _CC_REPOINTS:
+        to = _shift(to0, delta)
         repoint_classref(entries, frm, to, to_classref=cref)
         log.append("classcode %s: %#x -> %#x (classref %#x)" % (lbl, frm, to, cref))
     reser2 = serialize_classcode(entries)

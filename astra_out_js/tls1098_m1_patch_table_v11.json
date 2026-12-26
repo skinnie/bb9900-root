@@ -1,0 +1,117 @@
+{
+ "profile": "M1 1098 existing-handlers + SNI (MAIN UPDATE 13/14/15)",
+ "size_neutral": true,
+ "cod": 85504,
+ "codeSize": 52996,
+ "dataSize": 31784,
+ "cave_layout": {
+  "ext": "0x3f71",
+  "ske": "0x403b",
+  "kt": "0x40af",
+  "ks": "0x40df",
+  "ccs": "0x410f",
+  "cke": "0xbe69"
+ },
+ "cave_sizes": {
+  "cave_ext": 202,
+  "cave_ske": 116,
+  "cave_keyex_tls": 48,
+  "cave_keyex_ssl": 48,
+  "cave_ccs": 25,
+  "cave_cke": 161
+ },
+ "verifyCert_window": "0x3f71..0x4142 (465B); used 439B",
+ "cave_ext": "202B, correct 2/3-byte packing + SNI server_name via DataBuffer.writeStringBytes slot30 (de7b); null-host branch falls back to 4 base extensions",
+ "keyex_fix_MU15": "C027/C023->key0x01->id1(ECDHE hijack); 003C->key0x03->id2(RSA, stock arms). Both maps: 0x01->1,0x03->2. Offered suites yield ids 1,1,2; DH donors 5-9/11 unreachable.",
+ "extensions": "server_name(SNI, dynamic host) + renegotiation_info(empty, initial-ClientHello only) + supported_groups(secp256r1) + signature_algorithms(rsa_pkcs1_sha256,ecdsa_secp256r1_sha256) + ec_point_formats(uncompressed)",
+ "byte_patches": [
+  {
+   "off": "0x3f70",
+   "old": "41",
+   "new": "1f",
+   "label": "verifyCert trust-bypass"
+  },
+  {
+   "off": "0x764a",
+   "old": "8a",
+   "new": "8c",
+   "label": "getCipherSuites ishr"
+  },
+  {
+   "off": "0x1f9a",
+   "old": "671893",
+   "new": "a2d61f",
+   "label": "clientHello splice->cave_ext"
+  },
+  {
+   "off": "0x5f15",
+   "old": "6d155e",
+   "new": "a299e1",
+   "label": "getKeyEx TLS->keyex_tls cave"
+  },
+  {
+   "off": "0x13e1",
+   "old": "6d0721",
+   "new": "a2fd2c",
+   "label": "getKeyEx SSL->keyex_ssl cave"
+  },
+  {
+   "off": "0x42cf",
+   "old": "3fa74f",
+   "new": "a23ffe",
+   "label": "checkCipherSuite->ccs cave"
+  },
+  {
+   "off": "0x701c",
+   "old": "b9ffff",
+   "new": "a24c4e",
+   "label": "clientKeyExchange EC arm->cave_cke"
+  },
+  {
+   "off": "0x2480",
+   "old": "1600",
+   "new": "bb1b",
+   "label": "SKE tableswitch targets[1]->cave_ske"
+  },
+  {
+   "off": "0x6fc8",
+   "old": "1800",
+   "new": "5400",
+   "label": "CKE lookupswitch key1->EC arm 0x701c"
+  },
+  {
+   "off": "0x5f13",
+   "old": "16",
+   "new": "17",
+   "label": "getKeyEx TLS maxStack+1"
+  },
+  {
+   "off": "0x13df",
+   "old": "16",
+   "new": "17",
+   "label": "getKeyEx SSL maxStack+1"
+  },
+  {
+   "off": "0x245f",
+   "old": "07",
+   "new": "08",
+   "label": "serverKeyExchange maxStack 7->8"
+  },
+  {
+   "off": "0x6faa",
+   "old": "02",
+   "new": "09",
+   "label": "clientKeyExchange maxStack 2->9"
+  },
+  {
+   "off": "0x6fa8",
+   "old": "05",
+   "new": "07",
+   "label": "clientKeyExchange maxLocals 5->7"
+  }
+ ],
+ "data_patch": "net-zero; ske-relative sites shift with cave_ske base (now 0x403b); cke sites fixed",
+ "validation": "validate_m1_1098.py 70/70 PASS (CFI/stack incl cave_ext peak4, goto_w, cave-fit, byte-stream TLS parse both SNI paths, keyex reachability, 4 tables net-zero, sites registered)",
+ "frame": "clientHello maxStack=6/maxLocals=13 already cover SNI (peak4, slot4): no bump needed",
+ "pending": "Phase 3: getPriority, getConnectionState AES128-CBC+SHA256, getPublicKeyAlgorithm, SHA256Digest/MAC (Claude#4 dossier). NOT READY."
+}

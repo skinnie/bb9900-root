@@ -54,10 +54,10 @@ def main():
     code = bytes(cod2[CODE_START:CODE_START + PI.CODE_SIZE])
 
     # 2+4) caves: stack/CFI + terminal goto_w
-    caves = PI.build_caves()
-    EXPECT_PEAK = {'cave_ext': 2, 'cave_ske': 8, 'cave_keyex_tls': 3, 'cave_keyex_ssl': 3,
+    lay = PI.layout(); caves = lay['caves']; BZ = lay['bases']
+    EXPECT_PEAK = {'cave_ext': 4, 'cave_ske': 8, 'cave_keyex_tls': 3, 'cave_keyex_ssl': 3,
                    'cave_ccs': 2, 'cave_cke': 9}
-    EXPECT_GOTO = {0x4005: 0x289d, 0x4079: 0x5f1a, 0x40a9: 0x13e6, 0x3f71: 0x1fe4}
+    EXPECT_GOTO = {BZ['ske']: 0x289d, BZ['kt']: 0x5f1a, BZ['ks']: 0x13e6, BZ['ext']: 0x1fe4}
     ov_map = {'cave_ske': {0x1e: (2, 0)}}
     for o, (nm, b) in sorted(caves.items()):
         # decode-clean
@@ -80,17 +80,28 @@ def main():
             chk(tgt == EXPECT_GOTO[o], '%s terminal goto_w -> 0x%s (want 0x%x)'
                 % (nm, ('%x' % tgt) if tgt else str(kind), EXPECT_GOTO[o]))
 
-    # 2b) cave_ext byte-stream: reconstruct exact wire bytes + parse as TLS extensions (MAIN UPDATE 13)
+    # 2b) cave_ext byte-stream: reconstruct exact wire bytes + parse both paths (MAIN UPDATE 13/14 SNI)
     try:
-        ext_cave = caves[0x3f71][1]
-        ok_ext, txt, exts = EBS.report(ext_cave, expect_types=[0xff01, 0x000a, 0x000d, 0x000b])
-        chk(ok_ext, 'cave_ext wire bytes parse as 4 well-formed extensions (reneg/groups/sigalgs/pointfmt)')
-        # spot-check key data payloads
-        byt = {t: d for t, l, d in exts}
+        ext_cave = caves[BZ['ext']][1]
+        # no-SNI (null host) path: the 4 base extensions
+        exts0 = EBS.parse_extensions(EBS.simulate(ext_cave, host_len=None))
+        t0 = [t for t, _, _ in exts0]
+        chk(t0 == [0xff01, 0x000a, 0x000d, 0x000b], 'cave_ext null-host path = 4 base extensions')
+        byt = {t: d for t, l, d in exts0}
         chk(byt.get(0x000a) == bytes.fromhex('00020017'), 'supported_groups = secp256r1 (0x0017)')
         chk(byt.get(0x000d) == bytes.fromhex('000404010403'), 'signature_algorithms = rsa_sha256 + ecdsa_sha256')
         chk(byt.get(0x000b) == bytes.fromhex('0100'), 'ec_point_formats = uncompressed')
-        chk(byt.get(0xff01) == bytes.fromhex('00'), 'renegotiation_info = empty')
+        chk(byt.get(0xff01) == bytes.fromhex('00'), 'renegotiation_info = empty (initial ClientHello)')
+        # SNI path: server_name prepended, structurally correct for multiple host lengths
+        sni_ok = True
+        for hl in (1, 11, 64, 255):
+            exts = EBS.parse_extensions(EBS.simulate(ext_cave, host_len=hl))
+            types = [t for t, _, _ in exts]
+            snm = {t: d for t, _, d in exts}.get(0x0000)
+            good = (types == [0x0000, 0xff01, 0x000a, 0x000d, 0x000b]) and snm is not None \
+                and EBS.check_server_name(snm, hl)[0]
+            sni_ok = sni_ok and good
+        chk(sni_ok, 'cave_ext SNI path emits well-formed server_name for host_len in {1,11,64,255}')
     except Exception as e:
         chk(False, 'cave_ext extension parse: %s' % e)
 
@@ -113,19 +124,37 @@ def main():
     chk(vend - DR.DATA_START == DR.NEXT_TABLE_REL, 'virtualRoutineFixups ends at classCodeFixups (30060)')
     cnt2, fo2, end2, entries = DR.parse_classcode(cod2)
     chk(end2 - fo2 == 1116, 'classCodeFixups size == 1116 (got %d)' % (end2 - fo2))
-    # confirm cave sites now registered
+    # confirm cave sites now registered (ske-relative sites shifted with the grown cave_ext)
+    d = BZ['ske'] - 0x4005
     _, _, _, vmembers = DR.parse_table(cod2, DR.TABLES['virtualRoutineFixups'])
     allsites = set().union(*[set(offs) for ref, offs in vmembers])
-    for s in (0x4007, 0x400d, 0x4013, 0x4019, 0x4024, 0xbe77, 0xbefb, 0xbf02):
+    for s in (0x4007 + d, 0x400d + d, 0x4013 + d, 0x4019 + d, 0x4024 + d, 0xbe77, 0xbefb, 0xbf02):
         chk(s in allsites, 'vrt cave site 0x%x registered' % s)
     ccsites = set().union(*[set(offs) for cref, offs in entries])
-    for s in (0xbe6a, 0x402c, 0xbe86):
+    for s in (0xbe6a, 0x402c + d, 0xbe86):
         chk(s in ccsites, 'classcode cave site 0x%x registered' % s)
 
     # 6) spot-check key entry patches present
     for off, _, newh, label in PI.BYTE_PATCHES:
         new = bytes.fromhex(newh)
         chk(bytes(code[off:off + len(new)]) == new, 'entry/inline applied: %s' % label)
+
+    # 7) keyex reachability (MAIN UPDATE 15): the offered suites normalize to map keys that resolve to
+    #    ids 1,1,2 and never to a DH donor id (5-9/11). We check the cave's normalization targets against
+    #    the verified stock map (SSL30 & TLS10 both: 0x01->1, 0x03->2).
+    import emit_keyex_1098 as KX
+    MAP = {0x00: 0, 0x01: 1, 0x02: 1, 0x03: 2, 0x04: 1, 0x05: 1, 0x08: 2, 0x09: 1, 0x0a: 1,
+           0x0c: 3, 0x0d: 3, 0x0f: 4, 0x10: 4, 0x11: 7, 0x14: 9, 0x15: 8, 0x16: 8,
+           0x17: 11, 0x18: 5, 0x19: 11, 0x1a: 5, 0x1b: 5}  # SSL30 verified dump
+    DH_DONOR = {5, 6, 7, 8, 9, 11}
+    ids = []
+    for suite, key in KX.SUITES:
+        rid = MAP.get(key)
+        ids.append(rid)
+        chk(rid is not None, 'keyex suite 0x%04x -> map key 0x%02x present in stock map' % (suite, key))
+        chk(rid not in DH_DONOR, 'keyex suite 0x%04x id %s is NOT a DH donor (5-9/11)' % (suite, rid))
+    chk(ids == [1, 1, 2], 'offered suites C027/C023/003C normalize to ids 1,1,2 (got %s)' % ids)
+    chk(not (DH_DONOR & set(ids)), 'DH donor ids 5-9/11 unreachable from offered suites')
 
     summarize()
 

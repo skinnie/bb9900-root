@@ -182,3 +182,8 @@
   trace handshake-object fields/connection) + relocatable server_name writer within cave free space (80B left).
   PHASE 3 pending: getPriority TLS/SSL, getConnectionState AES128-CBC+SHA256 arms, getPublicKeyAlgorithm, SHA256 digest/MAC.
   NOT READY (full profile incomplete).
+
+- [2026-12-26 09:30 UTC] MAIN UPDATE 13/14/15 COMPLETE, validator 70/70. cave_ext malformation fixed
+  (2/3-byte packing + byte-stream sim/TLS parser); SNI server_name via writeStringBytes slot30 (de7b),
+  cave_ext=202B, caves shifted right (ske 0x403b.. used 439/465), data sites shift +0x36, size-neutral;
+  keyex 003C->id2(RSA) audit fix with reachability checks (ids 1,1,2). Phase 3 integration pending.

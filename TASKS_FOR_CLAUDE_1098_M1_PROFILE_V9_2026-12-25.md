@@ -621,3 +621,36 @@ artifacts bit-exact but found a HIGH bug in the 1098 keyex/CKE routing:
 
 Continue SNI with MAIN UPDATE 14 (`DataBuffer.writeStringBytes` slot30 = `de 7b`) and then Phase 3
 baseline items. Watcher armed.
+
+## MAIN UPDATE 16 — 2026-12-26T07:36Z — SNI/003C accepted (70/70); integrate Phase 3 now
+
+Main independently ran `validate_m1_1098.py`: **70/70 PASS**, size-neutral .cod 85504, SNI
+server_name + null-host fallback parse, keyex ids 1,1,2 + DH-donor reachability verified.
+Accepted.
+
+Claude #4's Phase-3 dossier is available at
+`/media/skinnie/05a64eef-3fdf-450f-aaf7-09748f80297c/bb9900hack/astra_out_js/CLAUDE_1098_PHASE3_RE_2026-12-26.md`
+(+ `astra_out_js/claude_1098_re4/phase3_patch_records.json`). #4 is currently finalizing exact bytes
+for the two data-slot/classref items and Main will relay when ready. Proceed now with what is ready:
+
+1. **Integrate `getConnectionState` cipher default redirect (READY-BYTE-EXACT):**
+   `0x5cd3: fc 00 -> bc 00` (TLS `TLSCipherSuiteFactory.getConnectionState` @0x5bf8; routes default
+   C027/C023/003C to AES128-CBC arm 0x5d8f; cross-checked equals 342 `0x6e94=bc00`). Add exact
+   original-byte precheck, patch_image entry, validator decode/check. Do **not** patch SSL30
+   getConnectionState (M1 TLS-only per 342/dossier) and do **not** patch getPublicKeyAlgorithm
+   (no-op per dossier/342).
+2. **Integrate `getConnectionState` SHA256 MAC arm `@0x5eb4`** once SHA256Digest classref/ldc is
+   assigned (13-byte replacement template in dossier:
+   `41 24 20 de 59 41 28 <S256lo> <S256hi> de 55 41 1b`). #4 is producing the exact classref/
+   string/name-ptr patch bytes; in parallel you can parse the 1098 classref name-pointer table and
+   find the same spare classref/reclaimable string slot, but prefer #4's bytes when Main relays.
+3. **Implement `getPriority` TLS @0x625c** (`dd 2d 05 10 00 <off> 1b` + nop fill) using a
+   size-neutral 16-byte int[] slot containing `{C027,C023,003C,002F}`. Dossier recommends reusing
+   the stock priority array slot (trace helpers rout925d/928a/927f) or a proven reclaimable slot;
+   #4 is finalizing the exact offset. Add exact precheck/validator and verify offered suites are
+   `{C027,C023,003C,002F}` (order per 342 reference; SSL30 getPriority optional/not required for M1).
+4. Integrate all into `patch_image_1098.py` (code+data prechecks), extend `validate_m1_1098.py`:
+   exact byte-stream decode checks + getConnectionState routing for C027/C023/003C -> AES128-CBC +
+   SHA256/len32, 002F -> untouched SHA1 path, getPriority advertised list check, digest classref
+   resolves SHA256Digest, no live tree/state breaks. Update patch table/report/status/mirrors.
+   Mark READY only when the full profile validates. Watch for Main's relay of #4's final bytes.

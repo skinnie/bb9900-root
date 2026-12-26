@@ -28,7 +28,8 @@ def step(nm, raw):
               'bipush', 'sipush', 'iipush', 'ldc', 'aload_0_getfield', 'new_lib', 'getstatic'):
         return (0, 1)
     # unary (1 pop, 1 push)
-    if nm in ('arraylength', 'instanceof_lib', 'checkcast_lib', 'i2s', 'i2b', 'newarray', 'getfield'):
+    if nm in ('arraylength', 'instanceof_lib', 'checkcast_lib', 'i2s', 'i2b', 'newarray', 'getfield',
+              'stringlength'):
         return (1, 1)
     if nm == 'iaload':
         return (2, 1)          # array, index -> value
@@ -96,8 +97,8 @@ def _mref(nm, raw, default_argc):
 
 def _ivs(slot, argc, raw):
     # invokevirtual_short slot tables from design (returns value or void)
-    RET1 = {22, 39, 59, 58 - 0}   # generatePremasterSecret(22)->1, write(39)? ; readUnsignedByte(59)->1
-    VOID = {29, 41, 58}           # this.write(29)->void, readFully(58)->void
+    RET1 = {22, 39, 59}           # generatePremasterSecret(22)->1, getDomainName(39)->1, readUnsignedByte(59)->1
+    VOID = {29, 41, 58, 30}       # this.write(29), readFully(58), writeStringBytes(30)->void (SNI host bytes)
     if slot in VOID:
         return (argc, 0)
     if slot in RET1:

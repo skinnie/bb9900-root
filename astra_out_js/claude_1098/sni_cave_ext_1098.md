@@ -36,3 +36,10 @@ total-extensions-length field, (d) keep cave_ext within the verifyCert cave free
   and recompute every entry goto_w + cave_ske/keyex goto_w + data-patch cave_ske read sites (base shifts).
   NOTE: growing cave_ext shifts cave_ske base -> its read-site operand offsets (0x4007.. ) move -> the data
   patch's virtualRoutineFixups member58/59 adds must use the NEW ske base. Recompute in patch_image when ext grows.
+
+## RESOLVED (MAIN UPDATE 14): host-write = DataBuffer.writeStringBytes(String,int,int) slot30 (de 7b, argc4)
+0x2998 was phantom. Host bytes written by `aload_1; aload_3; iconst_0; iload_4(hl); de 7b` -- a short-form
+vtable call, NO fixup/classref/data patch. cave_ext now 202B; server_name emitted with name_type packed via
+write3(hl); null-host branch falls back to the 4 base extensions (342 ext_writer shape). clientHello frame
+(maxStack=6, maxLocals=13) already covers it -> no header bump. ext_bytesim.py simulates both paths and the
+TLS parser confirms server_name structure for host_len in {1,11,64,255}. VALIDATED 70/70.

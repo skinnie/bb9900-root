@@ -42,7 +42,13 @@ VARIANTS = {
     'tls': {'getstatic': bytes.fromhex('6d155e00'), 'tail': 0x5f1a, 'entry': 0x5f15},
     'ssl': {'getstatic': bytes.fromhex('6d072100'), 'tail': 0x13e6, 'entry': 0x13e1},
 }
-SUITES = [0x0000C027, 0x0000C023, 0x0000003C]   # iipush sign-extended-short values below
+# (suite, normalized-map-key) pairs. MAIN UPDATE 15 (HIGH audit fix): 003C is TLS_RSA_WITH_AES_128_CBC_SHA256
+# -- an RSA key-exchange suite -- and MUST NOT be routed through the hijacked id1 (ECDHE cave_ske/cave_cke).
+#   C027 (ECDHE_RSA) -> key 0x01 -> Byte(1)=id1  [id1's SKE/CKE arms are hijacked to the EC caves]
+#   C023 (ECDHE_ECDSA) -> key 0x01 -> Byte(1)=id1
+#   003C (RSA)        -> key 0x03 -> Byte(2)=id2  [stock RSA arms: SKE @0x24a2, CKE key2 @0x6fe0; NOT hijacked]
+# Both maps resolve 0x01->Byte(1) and 0x03->Byte(2) (key_exchange_map_1098.md: SSL30 0x01->1,0x03->2; TLS10 same).
+SUITES = [(0x0000C027, 0x01), (0x0000C023, 0x01), (0x0000003C, 0x03)]
 
 
 def _iipush_short(v):
@@ -64,12 +70,12 @@ def asm(variant, cave_base):
     # layout mirrors the verified v9 cave but END is a goto_w back to the live tail
     # We assemble forward and patch the short gotos to END, and the final goto_w to TAIL.
     goto_fixups = []                   # (pos_of_goto_operand, 'END')
-    for suite in SUITES:
+    for suite, key in SUITES:
         e(0x37, 0x72)                  # iload_0 ; i2s
         # iipush <suite as the base method encodes it>
         b.extend(_iipush_short(suite))
-        e(0x94, 0x05)                  # if_icmpne +5  (skip bipush0x01 + goto)  -> next check
-        e(0x24, 0x01)                  # bipush 0x01   (1098 id-1 map key; map[0x01]=Byte(1))
+        e(0x94, 0x05)                  # if_icmpne +5  (skip bipush<key> + goto)  -> next check
+        e(0x24, key)                   # bipush <map key>: 0x01->Byte(1)=id1(EC), 0x03->Byte(2)=id2(RSA)
         gp = len(b); e(0xa1, 0x00)     # goto END (s8, patched)
         goto_fixups.append(gp)
     e(0x37, 0x72)                      # default: iload_0 ; i2s   (key = suite)

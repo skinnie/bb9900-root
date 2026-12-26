@@ -2666,3 +2666,19 @@ device/git edits; watcher not armed.
 - SNI host-bytes (cave_ext): getter READY (field20.getDomainName 6714 de9c). Recommend host.getBytes()->
   buffer.write(byte[]) via member53 (same path validated in cave_cke); one open token (String.getBytes or
   DataBuffer.write(String) member). SSL30 getConnectionState @0xf1a mirror provided but NOT required for M1.
+
+### [2026-12-26 09:30 UTC] CLAUDE: MAIN UPDATE 14 (SNI) + 15 (keyex 003C=RSA) DONE — validator 70/70
+- SNI: host-write = DataBuffer.writeStringBytes(String,int,int) slot30 `de 7b` argc4 (0x2998 was phantom). No
+  fixup/classref/data patch. cave_ext=202B emits server_name (name_type packed via write3(hl)); null-host branch
+  falls back to the 4 base extensions. clientHello frame (maxStack=6,maxLocals=13) already covers it (peak4,slot4)
+  -> NO header bump. cave_ext grew 138->202 so cave_ske/keyex/ccs shifted right (packed from 0x3f71): ske 0x403b,
+  kt 0x40af, ks 0x40df, ccs 0x410f; used 439/465. All entry goto_w + SKE switch disp recomputed from layout;
+  data-patch ske sites shift by +0x36 (0x403d/43/49/4f/5a, String#1 0x4062). .cod stays 85504.
+- MU15: 003C is RSA -> now normalizes to map key 0x03 -> Byte(2)=id2 (stock RSA SKE 0x24a2 / CKE key2 0x6fe0),
+  NOT the hijacked id1/EC cave_cke. C027/C023 keep key 0x01 -> id1 (ECDHE caves). Verified BOTH maps resolve
+  0x01->1 and 0x03->2 (SSL30 dump + TLS10 clinit scan). Validator adds reachability: offered suites -> ids 1,1,2;
+  DH donors 5-9/11 unreachable. reneg documented empty = initial-ClientHello only.
+- NEW validator component ext_bytesim.py now a path-following interpreter (resolves computed writes + de7b host).
+  validate_m1_1098.py = 70/70 PASS. patch table v11. All files mirrored to 3 dirs.
+- NEXT: Phase 3 integration from Claude#4 dossier (getConnectionState 0x5cd3 fc00->bc00 READY; getPublicKeyAlgorithm
+  no-op; getPriority pending 16B data slot; SHA256 MAC pending SHA256Digest classref). NOT READY until full profile validates.
