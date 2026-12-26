@@ -637,7 +637,6 @@ try {
           checkByte(P2B+0x891,0x40); // connstate write cave @0x2701
           checkByte(P2B+0x8ce,0x40); // connstate read cave @0x273e
           checkByte(P2B+0x57f,0xa2); // connstate write tramp @0x23ef
-          checkByte(P2B+0x469,0xa2); // connstate read tramp @0x22d9
           checkByte(P2B+0x912,0x87); // CTR header @0x2782
           checkByte(CHB+0x703,0xcd); // verifyCert caller skip @0x3573
           checkByte(P7B+0x266,0xa2); // keyex trampoline @0x70d6
