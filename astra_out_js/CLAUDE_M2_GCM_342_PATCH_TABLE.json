@@ -111,7 +111,7 @@
     "transform_validated": "m2_validate.py::test_tls_record == pycryptodome AES-GCM oracle",
     "asks": "P2 dead cave >=110B; 2nd P5/P6 dead region or new scan page w/ proven dead bytes; verifyCert slot+header; free connstate field"
   },
-  "status": "V6_WRITE_EMITTED+READ(readGcmOpen_443B)_EXECUTION_VALIDATED(200/200+tamper200/200)__READ_EMIT_BLOCKED_ON_REGION_ALLOCATION;SPLICE_DEVICE_HYPOTHESES",
+  "status": "V6_BOTH_HANDLERS_EMITTED_BYTE_FINAL(write_2cave+read_2callable@0x7243/0x2605)+ALL_CRYPTO_EXECUTION_VALIDATED;READ_SPLICE_DEVICE_HYPOTHESES_ONLY(rejoin0x5a53/MAC-bypass)",
   "blockers": [
     {
       "id": "AES-ORDINAL",

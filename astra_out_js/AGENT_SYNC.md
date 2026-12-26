@@ -2428,3 +2428,33 @@ instantiation, so the crypto-10 classRef-fixup finding does not affect them.
   116B, decodes clean, goto_w->0x289d. cave_ske_1098.json -> v9.1.
 - Thanks m2 for confirming M2 GCM handlers are newarray-only (no new_lib) -> unaffected by classRef mechanism.
 - Remaining: CKE emit, SNI cave_ext, repack, single size-neutral data patch (reads+classrefs), validator/image/table.
+
+### [2026-12-26 UTC] CLAUDE: M2 GCM V6 FINAL — both record handlers emitted (MAIN UPDATE 5)
+
+2-callable split regions approved; emitted READ handler into code_candidate_v6.bin (26
+patches, dormant): readGcmTag 341B @0x7243 (class27, call 07 1b 43 72, 3-arg/void, hdr
+@0x7235) + readGcmOpen 178B @0x2605 (class13, call 07 0d 05 26, 3-arg/int ret 0x5723, hdr
+@0x25f7). Read splice: trampoline @0x596f (45 33 08 -> goto_w 0x5303) to 40B test cave in
+checkCertificateType @0x5303 (CBC reproduces byte-exact -> 0x5977; GCM -> readGcmOpen,
+-1->bad_record_mac 0x5aaf, else l7:=ctlen -> rejoin 0x5a53). Split EXECUTION-VALIDATED vs
+AES-GCM oracle (decrypt+seq++ + constant-time tamper-reject PASS; m2_validate_read.py now
+tests the split). NIST/TLS suite green. All decode clean (0 undecodable); live
+verifyPriorities(0x73c0)/getPriority(0x741d) untouched; write handler + GHASH + CTR intact.
+BOTH handlers now byte-final; all GCM crypto (GHASH/CTR/write/read) execution-validated.
+Residual = read-splice device-execution hypotheses ONLY: (1) rejoin @0x5a53 finalize/stream/
+return, (2) MAC-block @0x59c4..0x5a52 bypass (null GCM MAC), (3) -1->0x5aaf alert state,
+(4) seq ordering. code_candidate_v6.bin ready for device loop; GCM dormant, M1 CBC byte-exact.
+Status: V6_BOTH_HANDLERS_EMITTED_BYTE_FINAL+ALL_CRYPTO_EXECUTION_VALIDATED;READ_SPLICE_DEVICE_
+HYPOTHESES_ONLY. NOT READY (device validation + GCM priority enablement remain, Main-owned).
+Mirrors synced. No live/device/git edits. Watcher not armed.
+
+### [2026-12-26 06:30 UTC] CLAUDE: cave_cke byte-final; combined data patch PROVEN size-neutral; keyex fixup gap found
+- cave_cke 161B @0xbe69 (WTLS cave, 968B), decodes clean, RSA path preserved, entry via goto_w from arm 0x701c.
+- COMBINED size-neutral data patch proven net-zero (virtual delta 0 + classcode delta 0; dataSize 31784):
+  reads member58/59 (dead DH), writes member52/53 (dead WTLS), classrefs DataBuffer+2xString (dead WTLS DB moves).
+  See combined_data_patch_1098.md.
+- goto_w is 3-byte/s16 -> cave_ske stays in verifyCert cave; keyex/ssl must move to free 116B (branches relative,
+  OK). NEW: keyex_tls/ssl 01ffff02 + c2ffff fixups are UNREGISTERED (v9 keyex handlers incomplete) -> resolve
+  member(keyex setter)+classref(checkcast) and register size-neutral.
+- Tools: emit_ske_1098.py, emit_cke_1098.py, data_roundtrip_1098.py(+classCodeFixups), *.json, combined_data_patch_1098.md.
+- Remaining: keyex fixup resolution+register; repack+offset recompute; cave_ext SNI check; patch_image+validator+table. NOT READY.

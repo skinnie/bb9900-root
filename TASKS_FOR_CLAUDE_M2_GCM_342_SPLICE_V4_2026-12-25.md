@@ -266,3 +266,44 @@ class27 `0x7243` (≤395 B) + core in class13 `0x2605` (≤252 B), calling each 
 handling), update `code_candidate_v5.bin` (or v6) + manifest + validator, keep GCM
 dormant/M1 CBC+stream byte-exact, and list only residual device-execution hypotheses.
 Watcher: relay remains active.
+
+## MAIN UPDATE 6 — 2026-12-26T02:45Z
+
+V6 accepted: `readGcmTag` 341 B @`0x7243` + `readGcmOpen` 178 B @`0x2605` + read splice
+40 B @`0x5303` / trampoline @`0x596f`, execution-validated; both record handlers byte-final
+and all crypto execution-validated; dormant candidate `code_candidate_v6.bin` (26 patches).
+Excellent.
+
+**Final M2 turn — package the device-ready artifacts (all offline):**
+
+1. **Opt-in GCM enablement patch (separate from the dormant candidate).** Inspect the
+   class13 priority data at raw data `0x378` (its count/length field if any, class
+   initializer/live getters, and how M1's existing 4 priority rows were patched), plus the
+   TLSCipherSuites suite-descriptor path and any live suite-list consumer. Produce the
+   exact minimal data patch that makes `0xC02F` and `0xC02B` offered in client priority
+   order and accepted/routed by `getConnectionState` (cave1/cave2) and any other live
+   consumer. If the priority list has fixed capacity, determine the clean mechanism (e.g.
+   priority-order rows or growing/repointing the list via the same data mechanism M1 used,
+   accounting for any count field). Give exact original/new bytes, offsets, prechecks
+   against the M1 data dump, data-size/signature/cod-header implications, and verify
+   offline that the patched data parses/decodes. Do **not** bake this into the dormant
+   candidate and do not deploy to device.
+2. **Emit an opt-in enablement script + manifest** (e.g. `m2_gcm_enable.py` /
+   `m2_gcm_enable_patch.json`) that applies the data patch to the M1 data image with
+   prechecks and documents the two device-test stages:
+   - Stage A: dormant `code_candidate_v6.bin` only (GCM unreachable; M1 CBC :8464/:8465
+     and public probes must pass byte-identically).
+   - Stage B: v6 code + opt-in data patch (GCM suites offered; if handshake/record fails,
+     revert the data patch only — M1 CBC fallback remains intact).
+3. **Finalize reproducibly:** update `m2_patch_image.py` to V6 so `--emit-v6` reproduces
+   `code_candidate_v6.bin` byte-for-byte from the M1 base with original-byte prechecks for
+   all 26 patches; update `m2_validate.py` to validate the complete V6 candidate (all
+   patches/prechecks, every blob decodes, live methods untouched, M1 CBC fallback,
+   NIST/TLS-record/readGcmOpen suites) and the opt-in data patch. Record exact input/base
+   hashes and both candidate hashes in the manifest.
+4. Finalize `CLAUDE_M2_GCM_342_DESIGN.md`, `CLAUDE_M2_GCM_342_PATCH_TABLE.json`,
+   `CLAUDE_M2_V4_STATUS.md`, and `AGENT_SYNC.md` with exact device-test steps, artifact
+   paths/hashes, and the residual device-execution hypotheses only. Mirrors under
+   `astra_out_js/`, `opencode_work/claude_m2/`, `/tmp/opencode/claude_m2/`.
+   No more region-allocation or crypto work remains; after this turn M2 offline work is
+   complete unless device results require fixes.

@@ -289,3 +289,123 @@ def build_read_gcm_open():
     a.label('fail')
     a.iconst(-1); a.op('ireturn')
     return a.resolve()
+
+
+# ---- 2-callable split (MAIN UPDATE 5): tag helper in class27 @0x7243, core in class13 @0x2605
+READGCM_TAG_ENTRY = 0x7243
+READGCM_TAG_CALL  = bytes([0x07, 0x1b, 0x43, 0x72])   # readGcmTag(this,body,outTag)
+
+def build_read_gcm_tag(base=READGCM_TAG_ENTRY):
+    """void readGcmTag(this=l0, body=l1, outTag=l2): compute GCM tag over the CIPHERTEXT
+    into outTag[16]. AAD = seq8(fld5)|type|ver(fld8)|ctlen; tag = GHASH(H, AAD|C|lenblk) ^
+    AES(J0). Heavy half; callable 07 1b 43 72 (class27 @0x7243, 395B region).
+    locals: 3 len,4 ctlen,5 eng,6 iv4,9 H,10 z16,11 ghIn,12 S,13 j0,14 ej0,15 nblk,16 ghlen,
+    17 seq,18 k."""
+    a = Asm(base)
+    a.op('enter')
+    a.aload(1); a.op('arraylength'); a.istore(3)
+    a.iload(3); a.iconst(24); a.op('isub'); a.istore(4)
+    a.aload(0); a.b += bytes([0x63, 0x1b, 0xde, 0x80]); a.astore(5)
+    a.aload(0); a.b += bytes([0x63, 0x1b, 0xde, 0x78, 0xde, 0x10]); a.astore(6)
+    a.iconst(16); a.b += bytes([0xa5, 0x02]); a.astore(10)
+    a.iconst(16); a.b += bytes([0xa5, 0x02]); a.astore(9)
+    a.aload(5); a.aload(10); a.iconst(0); a.aload(9); a.iconst(0); a.b += AES_CALL   # H=AES(0)
+    a.iconst(16); a.b += bytes([0xa5, 0x02]); a.astore(13)                           # j0
+    _acopy(a, AL(6), IC(0), AL(13), IC(0), IC(4))
+    _acopy(a, AL(1), IC(0), AL(13), IC(4), IC(8))
+    a.aload(13); a.iconst(15); a.iconst(1); a.op('bastore')
+    a.iconst(16); a.b += bytes([0xa5, 0x02]); a.astore(14)                           # ej0
+    a.aload(5); a.aload(13); a.iconst(0); a.aload(14); a.iconst(0); a.b += AES_CALL
+    a.iload(4); a.iconst(15); a.op('iadd'); a.iconst(4); a.op('iushr'); a.istore(15)
+    a.iconst(16); a.iload(15); a.op('imul'); a.iconst(16); a.op('iadd'); a.iconst(16); a.op('iadd'); a.istore(16)
+    a.iload(16); a.b += bytes([0xa5, 0x02]); a.astore(11)                            # ghIn
+    a.aload(0); a.b += bytes([0x63, 0x05]); a.istore(17)                             # seq
+    for i, sh in ((4, 24), (5, 16), (6, 8), (7, 0)):
+        a.aload(11); a.iconst(i); a.iload(17)
+        if sh: a.iconst(sh); a.op('iushr')
+        a.op('i2b'); a.op('bastore')
+    for g, hidx in ((8, 0), (9, 1), (10, 2)):
+        a.aload(11); a.iconst(g); a.aload(0); a.b += bytes([0x63, 0x08]); a.iconst(hidx); a.op('baload'); a.op('bastore')
+    a.aload(11); a.iconst(11); a.iload(4); a.iconst(8); a.op('iushr'); a.op('i2b'); a.op('bastore')
+    a.aload(11); a.iconst(12); a.iload(4); a.op('i2b'); a.op('bastore')
+    _acopy(a, AL(1), IC(8), AL(11), IC(16), IL(4))
+    a.aload(11); a.iload(16); a.iconst(9); a.op('isub'); a.iconst(104); a.op('bastore')
+    for shift, back in ((16, 3), (8, 2), (0, 1)):
+        a.aload(11); a.iload(16); a.iconst(back); a.op('isub')
+        a.iload(4); a.iconst(3); a.op('ishl')
+        if shift: a.iconst(shift); a.op('iushr')
+        a.op('i2b'); a.op('bastore')
+    a.iconst(16); a.b += bytes([0xa5, 0x02]); a.astore(12)                           # S=ghash
+    a.aload(9); a.aload(11); a.aload(12); a.b += GHASH_CALL
+    a.iconst(0); a.istore(18)                                                        # outTag[k]=S^ej0
+    a.label('t'); a.iload(18); a.iconst(16); a.if_icmpge('te')
+    a.aload(2); a.iload(18)
+    a.aload(12); a.iload(18); a.op('baload'); a.aload(14); a.iload(18); a.op('baload'); a.op('ixor')
+    a.op('bastore'); a.iinc(18, 1); a.goto('t')
+    a.label('te')
+    a.op('return')
+    return a.resolve()
+
+
+def build_read_gcm_open_core(base=READGCM_ENTRY):
+    """int readGcmOpen(this=l0, body=l1, _dummy=l2): ctlen=len-24; call readGcmTag; constant-
+    time compare to body[len-16..]; on fail -1; else CTR-decrypt in place to body[0..ctlen];
+    seq++ (fld5); return ctlen. Core half; callable 07 0d 05 26 (class13 @0x2605, 252B).
+    locals: 3 len,4 ctlen,5 eng,6 iv4,7 cb,8 ct,17 diff,18 k,20 tag16."""
+    a = Asm(base)
+    a.op('enter')
+    a.aload(1); a.op('arraylength'); a.istore(3)
+    a.iload(3); a.iconst(24); a.op('isub'); a.istore(4)
+    a.iload(4); a.ifge('ck1'); a.goto_w('fail'); a.label('ck1')
+    a.iconst(16); a.b += bytes([0xa5, 0x02]); a.astore(20)                           # tag16
+    a.aload(0); a.aload(1); a.aload(20); a.b += READGCM_TAG_CALL                     # readGcmTag(this,body,tag16)
+    a.iconst(0); a.istore(17); a.iconst(0); a.istore(18)
+    a.label('cmp'); a.iload(18); a.iconst(16); a.if_icmpge('cmpend')
+    a.iload(17)
+    a.aload(20); a.iload(18); a.op('baload')
+    a.aload(1); a.iload(3); a.iconst(16); a.op('isub'); a.iload(18); a.op('iadd'); a.op('baload')
+    a.op('ixor'); a.op('ior'); a.istore(17)
+    a.iinc(18, 1); a.goto('cmp')
+    a.label('cmpend')
+    a.iload(17); a.ifeq('ck2'); a.goto_w('fail'); a.label('ck2')
+    a.aload(0); a.b += bytes([0x63, 0x1b, 0xde, 0x80]); a.astore(5)
+    a.aload(0); a.b += bytes([0x63, 0x1b, 0xde, 0x78, 0xde, 0x10]); a.astore(6)
+    a.iconst(16); a.b += bytes([0xa5, 0x02]); a.astore(7)                            # cb
+    _acopy(a, AL(6), IC(0), AL(7), IC(0), IC(4))
+    _acopy(a, AL(1), IC(0), AL(7), IC(4), IC(8))
+    a.aload(7); a.iconst(15); a.iconst(2); a.op('bastore')
+    a.iload(4); a.b += bytes([0xa5, 0x02]); a.astore(8)                              # ct
+    _acopy(a, AL(1), IC(8), AL(8), IC(0), IL(4))
+    a.aload(5); a.aload(7); a.aload(8); a.b += CTR_CALL                              # ctr decrypt
+    _acopy(a, AL(8), IC(0), AL(1), IC(0), IL(4))
+    a.aload(0); a.aload(0); a.b += bytes([0x63, 0x05]); a.iconst(1); a.op('iadd'); a.b += bytes([0x5f, 0x05])  # seq++
+    a.iload(4); a.op('ireturn')
+    a.label('fail'); a.iconst(-1); a.op('ireturn')
+    return a.resolve()
+
+
+READ_SPLICE_AT   = 0x596f         # read decrypt call: 45 33 08 | 01 04 00 02 | 50(istore_3)
+READ_SPLICE_RESUME = 0x5977       # CBC path rejoins here
+READ_SPLICE_CAVE = 0x5303         # checkCertificateType body (86B, P5, same page as read)
+READ_GCM_REJOIN  = 0x5a53         # DEVICE HYPOTHESIS: post-MAC finalize (stream-push + return)
+READ_BADMAC      = 0x5aaf         # bad_record_mac athrow
+
+def build_read_splice_cave(base=READ_SPLICE_CAVE):
+    """Inline test cave for the read splice (reached by goto_w from 0x596f, read's frame).
+    CBC/non-GCM: reproduce the original decryptor call and rejoin 0x5977 (byte-exact).
+    GCM: call readGcmOpen(this,body,dummy) -> l3; on -1 route to bad_record_mac; else set
+    l7:=ctlen and rejoin read's finalize past the MAC-verify block.
+    DEVICE HYPOTHESES (see design doc): rejoin @0x5a53, MAC-block bypass, l7 contract, alert state."""
+    a = Asm(base)
+    # test: this.fld27.getIVLength()==4 ?  (getIVLength slot12 = de30)
+    a.aload(0); a.b += bytes([0x63, 0x1b, 0xde, 0x30]); a.iconst(4); a.if_icmpeq('rgcm')
+    # CBC: reproduce original 0x596f (aload_6; aload(8); invokevirtual 01 04 00 02; istore_3)
+    a.b += bytes([0x45]); a.aload(8); a.b += bytes([0x01, 0x04, 0x00, 0x02]); a.istore(3)
+    _gotow(a, READ_SPLICE_RESUME)
+    a.label('rgcm')
+    a.aload(0); a.aload(8); a.aload(0); a.b += READGCM_CALL; a.istore(3)   # readGcmOpen(this,body,dummy)->l3
+    a.iload(3); a.ifge('rok'); _gotow(a, READ_BADMAC)                      # -1 -> bad_record_mac
+    a.label('rok')
+    a.iload(3); a.istore(7)                                               # l7 := ctlen (device hypothesis)
+    _gotow(a, READ_GCM_REJOIN)
+    return a.resolve()

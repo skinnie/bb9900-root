@@ -1325,3 +1325,37 @@ MAC-verify block @0x59c4 must be BYPASSED (jump past it) rather than executed;
 (3) read's monitor (fld7 _readLock) exit on the GCM return path;
 (4) seq-increment ordering vs read's own fld5 increment @0x5a06 (readGcmOpen does it; the
 bypassed block must not double-increment).
+
+### V6 final — READ handler EMITTED byte-final (2-callable split) + read splice (MAIN UPDATE 5)
+
+Read routine split per Main's regions, both EMITTED in code_candidate_v6.bin (26 patches),
+dormant, and EXECUTION-VALIDATED as a pair (m2_validate_read.py; vs AES-GCM oracle:
+decrypt+seq++ + constant-time tamper-reject PASS):
+- **readGcmTag** 341 B @0x7243 (class27 addCipherSuite, header @0x7235 → 3-arg/void
+  `9b2d...d75f1f57<cs>001900001403 08`), call `07 1b 43 72`: H, AAD, GHASH over ciphertext,
+  E(J0), writes tag' → outTag[16].
+- **readGcmOpen** 178 B @0x2605 (class13 getSupported, header @0x25f7 → 3-arg/int ret
+  0x5723), call `07 0d 05 26`: ctlen=len−24; calls readGcmTag; constant-time compares to
+  body[len−16..]; −1 on mismatch; else CTR-decrypt in place to body[0..ctlen]; seq++ (fld5);
+  returns ctlen. Both decode clean (204 / 101 insns, 0 undecodable).
+- **Read splice**: trampoline @0x596f (`45 33 08` → goto_w 0x5303) to a 40 B test cave in
+  checkCertificateType @0x5303 (dead, P5): CBC/non-GCM reproduces the original decryptor
+  call byte-exact and rejoins 0x5977; GCM calls readGcmOpen → l3, routes −1 to
+  bad_record_mac @0x5aaf, else sets l7:=ctlen and rejoins @0x5a53. Live verifyPriorities
+  (0x73c0) / getPriority (0x741d) untouched; write handler + GHASH + CTR intact.
+
+Both GCM record handlers are now emitted byte-final and dormant. GCM negotiates nowhere
+yet (priority rows withheld), so the splices test getIVLength()==4 → always the CBC path.
+
+RESIDUAL DEVICE-EXECUTION HYPOTHESES (the only items not provable offline — all in the
+read splice integration; both callable crypto routines are execution-validated):
+1. **GCM rejoin @0x5a53** — that read's post-MAC finalize (stream-push @0x5a83, monitor
+   release @0x5aa5, return l13 @0x5ab2) consumes the in-place plaintext at body[0..ctlen]
+   with l7:=ctlen. Best-grounded from the read-tail trace; confirm on device.
+2. **MAC-block bypass** — for a GCM suite the MAC object (l5=fld27.slot13) is null/0-len, so
+   the MAC-verify block @0x59c4..0x5a52 must be skipped (the splice jumps past it). Confirm
+   the GCM conn-state yields a null MAC.
+3. **bad_record_mac routing** (−1 → @0x5aaf) reaches the alert/athrow with the state it
+   expects (monitor held).
+4. **seq ordering** — readGcmOpen increments fld5; the bypassed block must not also do so.
+These surface only when a GCM suite is enabled on-device; until then the handlers are inert.

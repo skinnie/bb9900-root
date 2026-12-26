@@ -106,3 +106,15 @@ callable region OR a 2-callable split (tag-helper ~280B + core ~200B) with a ~30
 Read splice/device hypotheses: MAC-null bypass of @0x59c4 block, rejoin/return point,
 monitor exit, seq-increment ordering. Write handler remains emitted in code_candidate_v5.bin.
 NOT READY. Watcher not armed (per MAIN UPDATE 3, only on user's direct word).
+
+---
+**2026-12-26T02:37:52Z update (MAIN UPDATE 5 processed):** READ handler EMITTED byte-final as 2-callable
+split into code_candidate_v6.bin (26 patches, dormant): readGcmTag 341B @0x7243 (07 1b 43 72)
++ readGcmOpen 178B @0x2605 (07 0d 05 26), both headers patched 3-arg; read splice trampoline
+@0x596f -> 40B test cave @0x5303. Split EXECUTION-VALIDATED (decrypt+seq++ + constant-time
+tamper-reject PASS). All decode clean; write handler/GHASH/CTR intact; live verifyPriorities/
+getPriority untouched. BOTH record handlers now emitted + all crypto execution-validated.
+Residual = read-splice DEVICE-EXECUTION HYPOTHESES only: rejoin @0x5a53, MAC-block bypass,
+bad_record_mac routing, seq ordering. Candidate v6 ready for device loop (GCM dormant; M1 CBC
+byte-exact). NOT READY pending device validation + GCM priority enablement (Main). Watcher
+not armed (user's direct word only).

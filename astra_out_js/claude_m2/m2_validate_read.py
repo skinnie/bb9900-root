@@ -9,7 +9,7 @@ import m2_handlers as H, m2_gcm_routines as R, m2_bbvm
 from m2_validate import aes_ecb
 from Crypto.Cipher import AES as _A
 
-blob = H.build_read_gcm_open()
+tag_code = H.build_read_gcm_tag(); core = H.build_read_gcm_open_core()
 ctr_code = R.build_ctr_method(); gh_code = R.build_ghash_method()
 
 def make_vm(key):
@@ -17,6 +17,7 @@ def make_vm(key):
     vm.vtable[32] = lambda r, a: r['engine']; vm.vtable[30] = lambda r, a: r['ivobj']; vm.vtable[4] = lambda r, a: r['data']
     vm.statics[(0x0d, 0x2790)] = ((lambda a: (m2_bbvm.BBVM(aes_fn=aes_ecb(key)).run(ctr_code, 0, 10, [a[0], a[1], a[2]]), None)[1]), 3)
     vm.statics[(0x12, 0x5130)] = ((lambda a: (m2_bbvm.BBVM(aes_fn=aes_ecb(key)).run(gh_code, 0, 12, [a[0], a[1], a[2]]), None)[1]), 3)
+    vm.statics[(0x1b, 0x7243)] = ((lambda a: (make_vm(key).run(tag_code, 0, 20, [a[0], a[1], a[2]]), None)[1]), 3)  # readGcmTag
     return vm
 
 def seal(key, iv4, seq, typ, ver, pt):
@@ -34,13 +35,13 @@ def main(N=30):
         key = os.urandom(16); iv4 = os.urandom(4); seq = random.randint(0, 70000); typ = 23; ver = 0x0303
         pt = os.urandom(random.randint(0, 96)); wire = seal(key, iv4, seq, typ, ver, pt)
         this = mkthis(iv4, seq, typ, ver); body = bytearray(wire)
-        ret = make_vm(key).run(blob, 0, 20, [this, body, None])
+        ret = make_vm(key).run(core, 0, 21, [this, body, None])
         assert ret == len(pt) and bytes(body[:len(pt)]) == pt and this[5] == seq + 1, f"decrypt t{t} ret{ret}"
         ok += 1
         w2 = bytearray(wire); w2[random.randrange(len(w2))] ^= (1 << random.randrange(8))
-        assert make_vm(key).run(blob, 0, 20, [mkthis(iv4, seq, typ, ver), w2, None]) == -1, f"tamper t{t}"
+        assert make_vm(key).run(core, 0, 21, [mkthis(iv4, seq, typ, ver), w2, None]) == -1, f"tamper t{t}"
         tam += 1
-    print(f"readGcmOpen ({len(blob)}B) EXECUTED vs AES-GCM oracle: decrypt+seq++ {ok}/{N}, tamper-reject {tam}/{N} -> PASS")
+    print(f"SPLIT read (readGcmTag {len(tag_code)}B@0x7243 + readGcmOpen {len(core)}B@0x2605) EXECUTED vs AES-GCM oracle: decrypt+seq++ {ok}/{N}, tamper-reject {tam}/{N} -> PASS")
 
 if __name__ == '__main__':
     main()

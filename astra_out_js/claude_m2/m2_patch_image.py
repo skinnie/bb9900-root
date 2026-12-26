@@ -177,7 +177,7 @@ if __name__ == '__main__':
         print("  Safe to stage: GCM unreachable (not in priority). Confirms M1 still works and")
         print("  that P7 cave bytes land correctly, without touching the live CBC/record path.")
 
-    if '--emit-v3' in sys.argv or '--emit-v4' in sys.argv or '--emit-v5' in sys.argv:
+    if '--emit-v3' in sys.argv or '--emit-v4' in sys.argv or '--emit-v5' in sys.argv or '--emit-v6' in sys.argv:
         # V3 candidate: routing (P7) + corrected conn-state caves (P2) + trampolines +
         # verifyCert caller-skip + M1 checkCipherSuite cave relocation. GCM still DORMANT
         # (no priority). Conn-state trampolines at 0x23ef/0x22d9 are live but fall back to
@@ -222,7 +222,7 @@ if __name__ == '__main__':
         put(V3.CCS_TRAMPOLINE_AT, V3.CCS_TRAMPOLINE_NEW, "ccs-trampoline",
             expect=bytes([0x0e, 0xa2, 0xaf, 0xfc]))
         ver = 'v3'
-        if '--emit-v4' in sys.argv or '--emit-v5' in sys.argv:
+        if '--emit-v4' in sys.argv or '--emit-v5' in sys.argv or '--emit-v6' in sys.argv:
             # V4 addition: repurpose verifyCert @0x5130 as the GHASH crypto method
             # (3-arg/void, matches proto=0x5fd7). Header patch + body. Dormant: the
             # caller is already skipped and no handler/GCM-suite calls it yet.
@@ -247,7 +247,7 @@ if __name__ == '__main__':
                             "removeCipherSuite), both 3-arg/void repurposed + header-patched. "
                             "Record handlers @0x539d/0x54be still pending (device-bound I/O).")
             ver = 'v4'
-        if '--emit-v5' in sys.argv:
+        if '--emit-v5' in sys.argv or '--emit-v6' in sys.argv:
             # V5: GCM WRITE handler, inline in write(@0x5d15)'s frame, 2-cave split
             # (MAIN UPDATE 3 approved). Trampoline @0x5df9; crypto half in Region C
             # (findDHKeyPair @0x54be), output half in Region B (checkForDH @0x539d),
@@ -279,6 +279,39 @@ if __name__ == '__main__':
                             f"0x539d, goto_w-chained). write header maxLocals->28/maxStack->8. "
                             f"Dormant (getIVLength!=4 for CBC). READ handler pending device.")
             ver = 'v5'
+        if '--emit-v6' in sys.argv:
+            # V6: GCM READ handler, 2-callable split (MAIN UPDATE 5 regions) + read splice.
+            #   readGcmTag  @0x7243 (class27 addCipherSuite, 395B) call 07 1b 43 72 -- void
+            #   readGcmOpen @0x2605 (class13 getSupported, 252B)  call 07 0d 05 26 -- int
+            #   splice @0x596f -> test cave @0x5303 (checkCertificateType, dead).
+            # Both methods EXECUTION-VALIDATED (m2_validate_read.py). Dormant: the splice
+            # tests getIVLength()==4 (false for CBC/M1). The GCM rejoin @0x5a53 + MAC-bypass
+            # are device-execution hypotheses (never exercised until a GCM suite negotiates).
+            tag = HH.build_read_gcm_tag(); core = HH.build_read_gcm_open_core()
+            spl = HH.build_read_splice_cave()
+            assert len(tag) <= 0x73c0 - 0x7243, "readGcmTag exceeds class27 region"
+            assert len(core) <= 0x2701 - 0x2605, "readGcmOpen exceeds class13 region"
+            assert len(spl) <= 0x5358 - 0x5303, "read splice cave exceeds checkCertificateType"
+            # headers (3-arg template): tag void(0x571f), core int(0x5723, as read @0x5862)
+            taghdr = _st.pack('<HHHH', 0x2d9b, 0x5fd7, 0x571f, len(tag)) + _st.pack('<H', 0x0019) + bytes([0x00, 20, 3, 8])
+            put(0x7235, taghdr, "addCipherSuite-header(readGcmTag:3arg/void)",
+                expect=bytes.fromhex('9b2d21591f576b00110001050205'))
+            put(HH.READGCM_TAG_ENTRY, tag, "read-handler:readGcmTag@0x7243")
+            corehdr = _st.pack('<HHHH', 0x011e, 0x5fd7, 0x5723, len(core)) + _st.pack('<H', 0x0019) + bytes([0x00, 21, 3, 8])
+            put(0x25f7, corehdr, "getSupported-header(readGcmOpen:3arg/int)")
+            put(HH.READGCM_ENTRY, core, "read-handler:readGcmOpen@0x2605")
+            # read splice: trampoline @0x596f overwrites aload_6;aload(8) (45 33 08) -> goto_w cave
+            rtr = bytes([0xa2]) + _st.pack('<h', HH.READ_SPLICE_CAVE - (0x596f + 1))
+            put(0x596f, rtr, "read-trampoline->splice(goto_w)", expect=bytes([0x45, 0x33, 0x08]))
+            assert code[HH.READ_SPLICE_CAVE:HH.READ_SPLICE_CAVE + 4] == bytes.fromhex('0e3f0805'), "splice cave anchor"
+            assert code[HH.READGCM_TAG_ENTRY:HH.READGCM_TAG_ENTRY + 4] == bytes.fromhex('0e37db1b'), "readGcmTag anchor"
+            assert code[HH.READGCM_ENTRY:HH.READGCM_ENTRY + 4] == bytes.fromhex('dd08023d'), "readGcmOpen anchor"
+            put(HH.READ_SPLICE_CAVE, spl, "read-splice-test-cave@0x5303")
+            man["note"] += (f" V6: + GCM READ handler 2-callable split: readGcmTag {len(tag)}B "
+                            f"@0x7243 (07 1b 43 72) + readGcmOpen {len(core)}B @0x2605 (07 0d 05 26), "
+                            f"execution-validated; read splice {len(spl)}B @0x5303 trampoline @0x596f. "
+                            f"Dormant. GCM rejoin @0x5a53 + MAC-bypass are device-execution hypotheses.")
+            ver = 'v6'
         out = OPENCODE + f'/code_candidate_{ver}.bin'
         open(out, 'wb').write(patched)
         man["sha256"] = hashlib.sha256(patched).hexdigest(); man["size"] = len(patched)
