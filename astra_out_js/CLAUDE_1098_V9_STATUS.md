@@ -120,3 +120,19 @@
   REMAINING: emit CKE EC path (DataBuffer b9ffff + member52/53 write repoints + EC); SNI cave_ext; repack 5
   handlers 0x3f71..0x4142 (final bases -> recompute goto_w/read/classref sites + clientHello splice); one
   size-neutral data patch (reads + classrefs); assembler/patch-image/validator/table. Watcher re-armed.
+
+- [2026-12-26 06:30 UTC] MAIN UPDATE 6 — cave_cke emitted byte-final; combined data patch PROVEN size-neutral.
+  cave_cke 161B @WTLS cave 0xbe69 (fits 968B); decodes clean; entry goto_w from arm 0x701c (disp +0x4e4c in
+  s16 OK); RSA path preserved. Sites: DataBuffer+String classref (b9ffff), 2x member52 + 1x member53 writes.
+  COMBINED DATA PATCH proven EXACTLY size-neutral (combined_data_patch_1098.md): virtualRoutineFixups delta 0
+  (reads+writes in-place), classCodeFixups net-zero (DataBuffer in-place + 2 String moves from dead WTLS DB
+  sites 0xacd0/0xad78/0xae9e). dataSize stays 31784, no re-sign. All 4 tables reparse.
+  REPACK FINDINGS: goto_w is 3-byte/s16 (V4 "5-byte/s32" note was wrong) -> cave_ske MUST stay in verifyCert
+  cave (reaches 0x289d; WTLS cave is out of s16 range). So keyex_tls/ssl MUST move to free 116B for cave_ske
+  (their internal branches are relative/position-independent). **NEW GAP FOUND**: keyex_tls/ssl 01ffff02
+  (keyex setter) + c2ffff (checkcast) fixup sites are UNREGISTERED in all tables -> v9 keyex handlers are
+  incomplete (would resolve to garbage); need member+classref resolution + size-neutral registration,
+  independent of the move. NOT READY.
+  REMAINING: resolve+register keyex member/classref; repack (move keyex/ssl/ccs, recompute offsets);
+  verify cave_ext SNI-preservation; patch_image (prechecks) + validator (stack/CF/NIST/TLS/33-33) + table.
+  Watcher re-armed.

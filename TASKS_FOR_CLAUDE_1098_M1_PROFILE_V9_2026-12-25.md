@@ -274,3 +274,39 @@ genuine Main decision is blocked:**
    table/report, mirrors, status.
 5. Mark READY only if all emitted+validated; list only genuine device-staging tokens as
    device-dependent. Re-arm watcher.
+
+## MAIN UPDATE 7 — 2026-12-26T02:55Z
+
+`cave_cke` 161 B byte-final (DataBuffer classRef + member52/53 writes + EC compute, RSA path
+preserved) and the combined size-neutral data patch proof accepted. Good catch on the
+3-byte s16 `goto_w` range and the unregistered keyex fixup sites.
+
+**Proceed straight through the remaining items — no Main decision is pending unless you
+prove a fixup cannot be registered size-neutrally:**
+
+1. **Keyex fixups:** resolve the live `01 ff ff 02` member (map.get) and `c2 ff ff`
+   classref (checkcast target) entries for `getKeyExchangeAlgorithm` @`0x5f14`/`0x13e0`,
+   then register the keyex-cave sites size-neutrally by repointing dead sites under the
+   **same member/classref entries** (or equivalent net-zero move). If no dead same-entry
+   sites exist for one of them, you may instead emit the smaller key-normalization-only
+   cave that does `getstatic MAP`, normalizes the key (i128 cases), and jumps back to the
+   original live `map.get; checkcast; areturn` tail so the original fixup sites are reused
+   unchanged (no new fixup registration needed) — either approach is acceptable if it
+   decodes/validates and stays size-neutral.
+2. **Repack all 5 handlers** in `0x3f71..0x4142` (465 B): keep `cave_ske` in the verifyCert
+   cave (its `goto_w` to `0x289d` is in s16 range there), move `cave_keyex_tls/ssl` +
+   `cave_ccs` + `cave_ext` to fit, recompute every `goto_w`/branch, read/classref/fixup
+   site, and the `clientHello` splice/return operand.
+3. **Verify/finalize `cave_ext` SNI preservation** (known extension fields written
+   correctly, SNI retained/preserved as required, return `0x1fe4` exact, byte-length
+   prefix correct).
+4. Apply the one combined size-neutral data patch (reads + writes + classRefs + any keyex
+   fixup repoints) via `data_roundtrip_1098.py`; prove all 4 tables reparse byte-layout at
+   `dataSize=31784` with no signature/header change.
+5. Finish `m1_assemble_1098_v9.py` (or v10), `patch_image_1098.py` (full code+data patch
+   list with exact original-byte prechecks), `validate_m1_1098_v9.py` (all handlers:
+   decode, stack/CF/branches, cave fit/overlap, cave_ske return, data reparse, NIST/TLS/
+   record logic, M1 33/33), full patch table/report, mirrors, status, `AGENT_SYNC.md`.
+6. Mark READY only if all emitted bytes/patches validate; list only genuine device-staging
+   tokens (scan bases, runtime checks) as device-dependent. Do not stop at another
+   sub-milestone unless a genuine Main decision is blocked. Re-arm watcher.

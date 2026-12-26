@@ -1,0 +1,31 @@
+{
+ "schema": "cave_cke/v9",
+ "bytes_len": 161,
+ "cave": "WTLSRecordProtocol.read 0xbe69..0xc231 (968B dead)",
+ "entry": "goto_w from CKE EC switch arm 0x701c",
+ "base": 48745,
+ "hex": "b9ffffcf0601894b015842241001ffff024223080a402c71b9031ecfb9ffffcf2407a502cf24002445b2cf24012443b2cf24022432b2cf24032435b2cf24042436b2cf24052452b2cf24062431b2060184ba020603822b0259b90321cf430603802f02490533050403f92e016707c203232308072aa73949063f33065f0a33050403e72e01230403e831024906423306a701ffff0242330601ffff023f42de751f",
+ "fixup_sites": {
+  "write_int_member52": [
+   "0xbe77",
+   "0xbefb"
+  ],
+  "write_bytes_member53": [
+   "0xbf02"
+  ],
+  "classref_DataBuffer": [
+   "0xbe6a"
+  ],
+  "classref_String": [
+   "0xbe86"
+  ]
+ },
+ "repoint_plan": [
+  "member52(write int) x2 -> dead WTLS 0xacdd,0xafd4",
+  "classref_String->moved dead WTLS DB site",
+  "member53(write byte[]) -> dead WTLS 0xc330",
+  "classref_DataBuffer->dead WTLS DB site 0xc186"
+ ],
+ "note": "EC-only cave; RSA path preserved in-method. DataBuffer new=classref fixup, <init>=mod1 direct. premaster->field10; client point written 1-byte-len+body; this.write(slot0x75) sends+backpatches.",
+ "validated": "decodes clean; 2 classref-new, 3 member-write, 2 mod3-EC-new; fits 968B"
+}
