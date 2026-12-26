@@ -187,3 +187,10 @@
   (2/3-byte packing + byte-stream sim/TLS parser); SNI server_name via writeStringBytes slot30 (de7b),
   cave_ext=202B, caves shifted right (ske 0x403b.. used 439/465), data sites shift +0x36, size-neutral;
   keyex 003C->id2(RSA) audit fix with reachability checks (ids 1,1,2). Phase 3 integration pending.
+
+- [2026-12-26 10:50 UTC] OFFLINE-READY (MAIN UPDATE 18). Both corrections CONFIRMED by Main; independent
+  validator 88/88 PASS. Full M1 TLS1.2 profile integrated, size-neutral (.cod 85504). Patched sha256
+  be26487a26b0c5b91d772a1273c45d8d28cf8047ae1f7d2a59fd81548b27070e. Final READY report:
+  CLAUDE_1098_M1_READY_2026-12-26.md; manifest tls1098_m1_patch_table_v13_FINAL.json. Device-only residuals
+  separated (DigestFactory SHA256 reg, null getPublicKeyAlgorithm cert path, handshake offers, 680B re-sign).
+  Final READY call + commit + re-sign are Main's.

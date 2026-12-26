@@ -2721,3 +2721,15 @@ device/git edits; watcher not armed.
   not 0x629d (0x6294..0x629c = live method@0x629d's header). item4 ldc unaffected (operand already = .cod charoff).
 - NOT marking hard READY: need #4/Main to confirm arrayinit=identity (proven for ldc; inferred for arrayinit as all
   stock int[] arrays sit <0xb0c), DigestFactory.getInstance('SHA256') device registration, and downstream re-sign.
+
+### [2026-12-26 10:50 UTC] CLAUDE: OFFLINE-READY — MAIN UPDATE 18 corrections confirmed, 88/88
+- Both #4-spec corrections CONFIRMED by Main (identity .cod-data offsets; data.bin was gap-removal corruption;
+  arrayinit 0x3268; cc-pad 0x6294). Main independent validator run 88/88 PASS.
+- FINAL deliverables (mirrored to 3 dirs): CLAUDE_1098_M1_READY_2026-12-26.md, tls1098_m1_patch_table_v13_FINAL.json,
+  crypto-10_1098_M1_patched.cod. Patched sha256 be26487a...070e; stock 13a28e89...0d04; size 85504 (size-neutral).
+- Full profile: trust-bypass, cipher-add, ClientHello ext+SNI, keyex id1(ECDHE)/id2(RSA), EC SKE/CKE, CCS,
+  getConnectionState AES128-CBC+HMAC-SHA256, getPriority advert. 6 caves + 17 code patches + 2 data patches +
+  net-zero fixup repoints, all prechecked.
+- DEVICE-ONLY residuals separated (not offline-resolvable): DigestFactory.getInstance('SHA256') registration/HMAC,
+  null getPublicKeyAlgorithm cert path, negotiated offers, stale 680B signature re-sign. Final READY call + commit
+  + re-sign are Main's (no git push from this session).

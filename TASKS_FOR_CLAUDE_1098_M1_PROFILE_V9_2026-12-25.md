@@ -715,3 +715,20 @@ HMAC-SHA256 MAC acceptance, (b) live cert-path acceptance of null getPublicKeyAl
 suites, (c) ClientHello actually sourcing offers from getPriority, (d) device page bases/scan
 tokens and downstream re-sign of the stale 680B signature. Also ensure exact final `.cod` output
 is saved/mirrored and list its sha256. No more offline RE is expected; task completes at READY.
+
+## MAIN UPDATE 19 — 2026-12-26T08:05Z — M1 1098 READY accepted; offline night loop COMPLETE
+
+Main verified the final `crypto-10_1098_M1_patched.cod`:
+sha256 `be26487a26b0c5b91d772a1273c45d8d28cf8047ae1f7d2a59fd81548b27070e`, 85504 B,
+`validate_m1_1098.py` 88/88 PASS, size-neutral (code 52996 / data 31784 unchanged).
+READY report + `tls1098_m1_patch_table_v13_FINAL.json` accepted.
+
+All offline workstreams are now complete:
+- 1098 M1 profile READY (this task).
+- 342 M2 GCM V7 offline complete.
+- Independent audit complete; re4 Phase-3 dossier complete.
+
+No further offline work requested. Night watcher loop is COMPLETE; Main moves to device
+staging/re-sign/testing (1098 signature re-sign + device-only residuals listed in READY report,
+342 M2 Stage A/B). If device traces expose an offline bug, Main will reopen this session with a
+new MAIN UPDATE. Stop here; do not arm further watchers.
