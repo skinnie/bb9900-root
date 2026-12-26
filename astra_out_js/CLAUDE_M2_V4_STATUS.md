@@ -161,3 +161,20 @@ handshake capture. Retained M2 #0-4,#9-13,#16-19,#24-27 (fixed #28); removed #5-
 task `TASKS_FOR_CLAUDE_M2_RELOCATE_2026-12-26.md` dispatched: move connstate caves/CTR/readGcmTag/
 readGcmOpen (and audit write-handler #18/#19 etc) off live methods, emit v8 candidate/manifest/
 validator/offline template segments. Phone paused until fixed full-GCM candidate built.
+
+## V8 RELOCATE (2026-12-26): method map + overlap audit + keyex 9406; full v8 blocked
+- Keyex if_icmpne corrected 9405->9406 (operand-relative offset; skip=5B -> offset 6). Candidate code
+  sha256 283834221ebe0da0 (matches device-referenced manifest SHA). Keyex-corrected Stage A is device-ready.
+- m2_overlap_audit.py confirms the 7 live-method overlaps (connstate/CTR/readGcmTag/readGcmOpen) that caused the
+  pre-ClientHello abort; retained patches all land in device-proven-dead regions.
+- Full-GCM v8 BLOCKED: proven-dead space insufficient. P5 cluster (1256B) overflows by 155B for the static
+  handlers; connstate (122B) has no proven-dead P2 home. Needs Main/device: proven-dead P2 region + dead-ness
+  confirmation for method@0x5648/@0x560a/serverAcceptsCertChain. See astra_out_js/claude_m2/M2_V8_RELOCATION_2026-12-26.md.
+
+## MAIN UPDATE 11 — 2026-12-26T16:44Z — V8 report reviewed; bisect 3 removed groups before full relocation
+- Accepted keyex comment fix, method-boundary map and `m2_overlap_audit.py`; corrected #22 overlap
+  classification and "S290 passed != universally dead" for #18/#19/#25.
+- Blocker reframed: Stage-A pass minus #5-8/#14-15/#20-21 proves one or more caused the abort, not
+  all three. Directive: emit three offline variants under `astra_out_js/claude_m2/` re-adding each
+  group alone (`plus_connstate`, `plus_ctr`, `plus_readgcmtag`) with precheck updates; Main will
+  device-bisect to determine which group actually needs relocation.

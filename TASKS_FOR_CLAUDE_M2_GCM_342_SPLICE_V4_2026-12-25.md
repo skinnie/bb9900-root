@@ -394,3 +394,31 @@ Device result (fresh reboot, full reentry flow, active template = `stage_cipher_
   `removeAll`/`prioritize`, #20-21 readGcmTag over `TLSCipherSuites` methods, #22-23 readGcmOpen,
   #18-19/others audit), rebuild full-GCM candidate v8 + manifest + validators + offline template
   segment list. Do not touch live staging or phone; deliver artifacts in `astra_out_js/claude_m2/`.
+
+## MAIN UPDATE 11 — 2026-12-26T16:44Z — V8 relocation report accepted with corrections; prepare 3 bisection variants
+
+Reviewed `astra_out_js/claude_m2/M2_V8_RELOCATION_2026-12-26.md` and `m2_overlap_audit.py`.
+- **Accepted:** exact method-boundary map/overlap table for the 7 known live overlaps; keyex `9406`
+  fix/comment in `m2_handlers.py`; overlap audit tool. Full-GCM v8 not emitted yet is correct.
+- **Corrections:** (a) audit marks #22 header `0x25f7` DEAD, but its 14B span also overwrites the
+  preceding live method tail at `0x25f7..0x25fb` (so #22 is live-overlap too; already excluded).
+  (b) "Passed S290" proves only that retained overwrites are not hit in the tested ECDHE/CBC path;
+  #18/#19/#25 overwrite `SSLHandshakeUtilities`/cert methods that are live for other TLS paths (DHE,
+  client-cert); do not label them universally DEAD; keep as relocation debt before final.
+  (c) Stage-A passing minus #5-8/#14-15/#20-21 proves at least one of those three groups caused the
+  pre-ClientHello abort — it does NOT prove all three groups were simultaneously fatal. Do not block on
+  relocating all 673B before bisecting.
+- **Directive (offline, own dir only; do NOT edit `/tmp/opencode/web/templates/*`):**
+  1. From active passing `stage_cipher_m2_safe.js`, emit three variant template files under
+     `astra_out_js/claude_m2/` (raw templates retaining placeholders, plus rendered-integration notes):
+     - `stage_cipher_m2_plus_connstate.js`: add back #5-8 (connstate caves/tramps) only.
+     - `stage_cipher_m2_plus_ctr.js`: add back #14-15 (CTR header/body) only.
+     - `stage_cipher_m2_plus_readgcmtag.js`: add back #20-21 (readGcmTag header/body) only.
+     Keep #22-23 excluded; update any `checkByte` prechecks needed for each variant; verify each
+     renders/parses (JS syntax after placeholder substitution) and duplicate their category hashes.
+  2. Note any cheaper relocation/fix option per group if bisection identifies it as the culprit:
+     e.g. for connstate, whether trampolines can target a different safe P2/nearby region or the
+     cave can be compacted/inlined into dead bytes of `updateWriteConnectionState/updateReadConnectionState`;
+     for CTR/readGcmTag, alternate stale/repurposable method slots smaller than the P5 overflow.
+  3. Report file list + exact insertion instructions; Main will device-test each variant sequentially.
+  Stay offline/read-only w.r.t. live staging/phone. Stop after emitting variants unless Main reopens.

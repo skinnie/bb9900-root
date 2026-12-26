@@ -438,7 +438,11 @@ def build_keyex_gcm_cave(base=KEYEX_CAVE, norm_key=0x2f):
     a = Asm(base)
     a.b += bytes([0x6d, 0x1b, 0x70, 0x00])                 # getstatic KEY_EXCHANGE_MAP  -> [MAP]
     for lo in (0x2f, 0x2b):                                 # i2s(0xC02F)/i2s(0xC02B) low byte of 0xffffC0xx
-        # iload_0; i2s; iipush 0xffffC0xx; if_icmpne +5 (skip bipush+goto_w); bipush norm_key; goto_w 0x7103
+        # iload_0; i2s; iipush 0xffffC0xx; if_icmpne +6; bipush norm_key; goto_w 0x7103.
+        # NOTE on the +6: if_icmpne's 8-bit offset is relative to its OPERAND byte (opcode+1),
+        # so to skip bipush(2)+goto_w(3)=5 bytes of fall-through the offset is 5+1 = 6, NOT 5.
+        # (M1's get_keyex_patch uses +5 because its skip body is bipush(2)+goto(2)=4, so 4+1=5.)
+        # v7 shipped 0x05 here, which landed mid-goto_w; device bring-up corrected it to 0x06.
         assert 0 <= norm_key <= 0x7f, "norm_key must fit bipush (342 uses 0x2f)"
         a.b += bytes([0x37, 0x72, 0x26, lo, 0xc0, 0xff, 0xff, 0x94, 0x06, 0x24, norm_key])
         _gotow(a, KEYEX_MAPGET_TAIL)                        # normalized -> map.get(norm_key)

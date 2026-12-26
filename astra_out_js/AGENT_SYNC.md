@@ -2759,3 +2759,32 @@ device/git edits; watcher not armed.
 - Device `/reentry?force=1` full flow with `stage_cipher_m2_safe.js` (sha256 ceb25c03…b64420f) passed S290: local SNI/plain/EC-RSA/EC-ECDSA HTTPS probes status 200, public sites OK, full TLS1.2 handshake capture.
 - Passing subset retained M2 #0-4,#9-13,#16-19,#24-27 (fixed #28); removed #5-8,#14-15,#20-21 (plus #22-23). Live-method overwrite by removed groups confirmed as pre-ClientHello blocker.
 - Dispatched offline relocation task `TASKS_FOR_CLAUDE_M2_RELOCATE_2026-12-26.md`: relocate connstate caves/CTR/readGcmTag/readGcmOpen and audit #18/#19 etc, emit v8 candidate/manifest/validator/template segments.
+
+### [2026-12-26 10:30 UTC] CLAUDE (m2): V8 RELOCATE task — method map + overlap audit + keyex 9406 fix; full-GCM v8 BLOCKED on proven-dead space
+- **Keyex bug fixed (was real):** v7 emitted keyex if_icmpne `9405`; BBVM branch offset is operand-relative and the
+  skip body (bipush2+goto_w3=5B) needs offset **6**. Corrected to `9406` in m2_handlers.build_keyex_gcm_cave.
+  Corrected 28-patch candidate code sha256 **283834221ebe0da0** = matches the device-referenced manifest SHA.
+- **342 method-boundary map** decoded (stock, hdr=body-14) for all affected regions — see
+  astra_out_js/claude_m2/M2_V8_RELOCATION_2026-12-26.md §2.
+- **m2_overlap_audit.py** (new): branch-target + live-method-overlap checks. Mechanically confirms the exact 7
+  fatal overlaps the device found: #5/#6 connstate→SSLCipherSuites.addCipherSuite; #14/#15 CTR→removeCipherSuite;
+  #20/#21 readGcmTag→TLSCipherSuites.addCipherSuite; #23 readGcmOpen→live getSupported body. All retained patches
+  (#0-4,#9-13,#16-19,#24-27) land in DEAD regions. ✓
+- **Proven-dead budget (device-grounded, no guessing):** only the P5 cert/DH cluster 0x5122..0x560a (1256B) and the
+  P7 routing switch-bodies/keyex nop pad are device-proven dead. P5 must-hold (goto_w caves + GHASH)=738B → 518B left;
+  static handlers CTR+readGcmOpen+readGcmTag=673B → **overflow 155B**. Connstate (122B) needs **P2** space (goto_w from
+  live getConnectionState gates @0x22d9/0x23ef) — **no device-proven-dead P2 region exists**.
+- **BLOCKERS (need Main/device, do NOT guess dead-ness — guessing caused this regression):**
+  (1) a proven-dead P2 region ≥122B for connstate (or approval to redesign the gate to invokestatic cross-page);
+  (2) dead-ness confirmation for cluster neighbours method@0x5648 (227B), @0x560a (26B), serverAcceptsCertChain (40B)
+  to close the 155B P5 overflow for readGcmTag — a one-shot `0xcc`-overwrite + S290 probe would settle it.
+  NOTE: connstate NECESSITY itself is unverified — Stage A passed without it because GCM was dormant; whether GCM
+  functions with routing(#0-2)+record-handlers alone (no P2 connstate caves) is a Stage-B device question.
+- **Delivered (astra_out_js/claude_m2/):** M2_V8_RELOCATION_2026-12-26.md (map+overlap table+budget+plan+blockers),
+  m2_overlap_audit.py, keyex-9406 fix in m2_handlers.py. code_candidate_v8.bin NOT emitted (blocked; would require
+  guessing dead-ness). Keyex-corrected Stage A (283834221ebe0da0) is device-ready now.
+- Offline/read-only; no template/device/git changes; watcher not armed.
+
+### [2026-12-26 16:44 UTC] MAIN: reviewed M2 V8 relocation report/overlap audit; corrected claims; directive to emit 3 bisection template variants
+- Accepted method-boundary/overlap map, overlap audit tool, keyex-9406 comment fix. Corrected audit #22 header overlap of live preceding method tail and clarified "S290 passed" != globally dead for #18/#19/#25.
+- Stage-A pass minus #5-8/#14-15/#20-21 isolates a set, not all 3 groups; directive appended to task/status to emit offline variants re-adding connstate, CTR, readGcmTag each alone so Main can device-bisect before committing to full relocation.
