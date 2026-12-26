@@ -2792,3 +2792,7 @@ device/git edits; watcher not armed.
 ### [2026-12-26 20:08 UTC] MAIN: generated 3 M2 bisection variants (worker safeguard-aborted); stage plus_readgcmtag
 - Worker fork failed by API safeguard; Main produced `stage_cipher_m2_plus_{connstate,ctr,readgcmtag}.js` under astra_out_js/claude_m2/ + /tmp/opencode/web/templates, render syntax OK, minimal diffs from passing safe template.
 - Active template set to `plus_readgcmtag` (safe + #20-21) for next device test; other two ready for sequential bisection.
+
+### [2026-12-26 20:23 UTC] MAIN: plus_readgcmtag (#20-21) confirmed culprit (S290 abort + phone reboot); stage plus_ctr
+- Device run on stage_cipher_m2_plus_readgcmtag.js passed S286-S289/S292 but failed S290 SNI/PLAIN HTTPS (101) and phone rebooted; confirms M2 #20-21 live-method overwrite is fatal pre-ClientHello.
+- Active template switched to stage_cipher_m2_plus_ctr.js (safe + #14-15 only) for next fresh-boot bisection test.

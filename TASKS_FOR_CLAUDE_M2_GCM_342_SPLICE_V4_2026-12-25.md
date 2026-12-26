@@ -436,3 +436,15 @@ Reviewed `astra_out_js/claude_m2/M2_V8_RELOCATION_2026-12-26.md` and `m2_overlap
   Next device test isolates whether readGcmTag live-method overwrite is the culprit. If it fails,
   variants `plus_ctr` and `plus_connstate` stay ready to bisect the remaining groups.
 - Main owns variant integration/device tests; no further worker action needed now.
+
+## MAIN UPDATE 13 — 2026-12-26T20:23Z — bisection: plus_readgcmtag (#20-21) confirmed culprit; stage plus_ctr next
+
+- Device run `R2020268` on active template `stage_cipher_m2_plus_readgcmtag.js` (sha256
+  `2a79cb3ebc9c9956cd4b70f0fa7ae5f5d1a3b751ae5876344146e07a1afaf7d3`) cleaned through S286/S287/
+  S288/S289/S292, then S290: `S290_SNI_XHR_ERR` + `S290_PLAIN_XHR_ERR` (NETWORK_ERR 101), and the
+  phone rebooted/stopped sending beacons. **M2 #20-21 (readGcmTag header/body over live
+  TLSCipherSuites methods) is confirmed to cause the pre-ClientHello failure.**
+- Active template switched to `stage_cipher_m2_plus_ctr.js` (safe subset + only #14-15 CTR; sha256
+  `4204cad9b006546e2d709827dddde31d39e82d78232eb8f04d6efdeae584ef2d`) for next fresh-boot device
+  test. If it passes, #14-15 not culprit; then test `plus_connstate`. If it fails, #14-15 also culprit.
+- All variants remain offline in `astra_out_js/claude_m2/`; no worker action requested.

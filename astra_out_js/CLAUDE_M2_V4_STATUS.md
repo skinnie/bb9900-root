@@ -183,3 +183,8 @@ validator/offline template segments. Phone paused until fixed full-GCM candidate
 - Follow-up worker aborted by API safeguard before writing variants. Main generated three minimal offline
   variant templates in `astra_out_js/claude_m2/` (`plus_connstate`, `plus_ctr`, `plus_readgcmtag`), syntax
   checked after placeholder render. Active template = `plus_readgcmtag` for next device bisection test.
+
+## MAIN UPDATE 13 — 2026-12-26T20:23Z — readGcmTag (#20-21) culprit confirmed; staging CTR-only test
+- `plus_readgcmtag` device run reached S290 then first HTTPS probes errored 101 and phone rebooted:
+  **#20-21 confirmed as a pre-ClientHello-breaking group**. Active template switched to
+  `stage_cipher_m2_plus_ctr.js` (safe + #14-15 only) for next bisection test.
