@@ -691,3 +691,27 @@ status/mirrors; if all validate, mark **READY** with only genuine device-only re
 ClientHello sourcing offers from getPriority, runtime scan bases/tokens). Reference report:
 `astra_out_js/CLAUDE_1098_PHASE3_RE_2026-12-26.md`; records:
 `astra_out_js/claude_1098_re4/phase3_patch_records.json`.
+
+## MAIN UPDATE 18 — 2026-12-26T08:00Z — corrections CONFIRMED; mark profile READY
+
+Main independently verified both of your corrections against `crypto_orig_sibs/net_rim_crypto-10.cod`:
+- `.cod` layout is header44 + code52996 + data31784 + trailing signature680 = 85504 (no load-time
+  gap). `data` offsets are identity: `cod_data[0x2cc0]="SHA1"`, `[0x2c54]="RSA"`, `[0x2b74]="MD5"`
+  match `ldc` operands directly. `net_rim_crypto-10_1098_data.bin` was corrupted by an extraction
+  script that mistook the 680B trailing signature for a data gap and deleted 680 bytes at 0xb0c
+  (hence the +0x2a8 shift); `data_roundtrip_1098.py` already parses the authoritative `.cod`.
+  **arrayinit data offsets are also `.cod-data` identity** (same flat data section; no alternate
+  frame exists in COD v6/loaded data). Keep `0x3268`, not 0x2fc0.
+- cc-pad to `0x6294` confirmed: next method header at `0x6294..0x629c`, code `0x629d`; padding to
+  `0x629d` would clobber it. Your 0x625c..0x6294 stub+cc is correct.
+- Main ran `validate_m1_1098.py`: **88/88 PASS**, `.cod` 85504, size-neutral, prechecks all
+  satisfied, getConnectionState cipher default 0x5d8f, MAC default -> SHA256 name-driven
+  (`ldc 0x322c`), getPriority int[4] @0x3268, getPublicKeyAlgorithm unchanged.
+
+**Finalize as READY:** update patch table/report/status/mirrors/AGENT_SYNC to READY with the final
+artifact hash(es), complete code+data patch list, prechecks, validation result 88/88, and clearly
+separated device-only residuals: (a) DigestFactory.getInstance("SHA256") registration / real
+HMAC-SHA256 MAC acceptance, (b) live cert-path acceptance of null getPublicKeyAlgorithm for EC
+suites, (c) ClientHello actually sourcing offers from getPriority, (d) device page bases/scan
+tokens and downstream re-sign of the stale 680B signature. Also ensure exact final `.cod` output
+is saved/mirrored and list its sha256. No more offline RE is expected; task completes at READY.

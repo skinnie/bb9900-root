@@ -2709,3 +2709,15 @@ device/git edits; watcher not armed.
   NOT required for M1 (TLS1.2-only; 342 unpatched). Item5 SNI = Main's writeStringBytes slot30; not pursued.
 - Residual device-only: getInstance("SHA256") registered (expected OK); analyze3 dig sha256 mac sha256 maclen32.
 - Deliverables updated: CLAUDE_1098_PHASE3_RE_2026-12-26.md, claude_1098_re4/{phase3_patch_records.json,verify_phase3.py}.
+
+### [2026-12-26 10:30 UTC] CLAUDE: MAIN UPDATE 17 — Phase3 2b+item1 integrated; FULL PROFILE 88/88 (2 corrections)
+- 2b MAC SHA256 (0x5eb4), item4 SHA256 literal (.cod 0x3228), item1 getPriority (0x625c stub + int[4]@.cod0x3268),
+  2a already in. validate_m1_1098.py 88/88. Size-neutral, prechecked. patch table v12.
+- DATA-FRAME RESOLVED: device uses .cod-data offsets (IDENTITY), PROVEN via ldc 0x2cc0/0x2c54/0x2b10 ->
+  "SHA1"/"RSA"/"DSA". #4's _data.bin is a +0x2a8 mis-extraction past 0xb0c (680B sig). So #4 data offsets mapped
+  to .cod via +0x2a8.
+- 2 CORRECTIONS to #4 spec (see CLAUDE_1098_PHASE3_INTEGRATION_2026-12-26.md): (1) getPriority arrayinit operand
+  0x2fc0->0x3268 (0x2fc0 = live "SSL:<-SHD" literal; int[4] dead-literal home is .cod 0x3268). (2) cc-pad to 0x6294
+  not 0x629d (0x6294..0x629c = live method@0x629d's header). item4 ldc unaffected (operand already = .cod charoff).
+- NOT marking hard READY: need #4/Main to confirm arrayinit=identity (proven for ldc; inferred for arrayinit as all
+  stock int[] arrays sit <0xb0c), DigestFactory.getInstance('SHA256') device registration, and downstream re-sign.

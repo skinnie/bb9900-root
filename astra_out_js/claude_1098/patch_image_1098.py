@@ -87,6 +87,20 @@ def build_byte_patches():
         # Phase 3 item 2a (MAIN UPDATE 16): getConnectionState cipher-switch default disp (s16 LE @0x5cd3)
         # fc00 (->0x5dcf) -> bc00 (->0x5d8f AES128-CBC arm); routes 003C/C027/C023 (non-keys) to AES128. Matches 342.
         (0x5cd3, 'fc00', 'bc00', 'getConnectionState cipher default->AES128-CBC arm'),
+        # Phase 3 item 2b (MAIN UPDATE 17, #4): getConnectionState MAC default arm @0x5eb4 -> SHA256 (maclen 32,
+        # name-driven via de55 ldc 0x322c='SHA256'). 13B exact fit. Suite 0x2f stays SHA1 arm 0x5ea7.
+        (0x5eb4, '6700de54242f080a405471411b', '412420de5941282c32de55411b',
+         'getConnectionState MAC default->SHA256 (maclen32, de55 name)'),
+        # Phase 3 item 1 (MAIN UPDATE 17, #4 -- with TWO corrections, flagged to Main):
+        #  (a) arrayinit operand = 0x3268 (.cod-data offset of the int[4]), NOT #4's 0x2fc0. The device reads
+        #      data via .cod-data offsets (IDENTITY, proven: ldc 0x2cc0/0x2c54/0x2b10 -> "SHA1"/"RSA"/"DSA").
+        #      #4's _data.bin is a +0x2a8 mis-extraction past 0xb0c; its 0x2fc0 points at LIVE "SSL:<-SHD".
+        #  (b) cc-pad to 0x6294 (getPriority bc_len=56 per its own header), NOT 0x629d -- 0x6294..0x629c is the
+        #      live method@0x629d's 9-byte header.
+        (0x625c,
+         'dd08023cc6925508ffffffff96042ca102234e38931107150d623f04025d920108ffffffff1b3f04028a92013f04027f920108ffffffff1b',
+         'dd2d05100068321b' + 'cc' * 48,
+         'getPriority stub->int[4]@.cod0x3268 + cc pad to 0x6294'),
         # SKE tableswitch targets[1] disp (i16 LE at 0x2480): target = 0x2480 + disp -> cave_ske base
         (0x2480, '1600', struct.pack('<h', b['ske'] - 0x2480).hex(), 'SKE tableswitch targets[1]->cave_ske'),
         (0x6fc8, '1800', '5400', 'CKE lookupswitch key1->EC arm 0x701c'),
@@ -99,6 +113,23 @@ def build_byte_patches():
 
 
 BYTE_PATCHES = build_byte_patches()
+
+# Phase 3 DATA patches (MAIN UPDATE 17, #4). The DEVICE addresses data by .cod-data offset (IDENTITY frame,
+# PROVEN: ldc 0x2cc0/0x2c54/0x2b10 resolve to .cod-data[op-4] = "SHA1"/"RSA"/"DSA"; ldc/arrayinit operands ARE
+# .cod-data offsets). #4's _data.bin is a +0x2a8 mis-extraction past 0xb0c (0x2a8 = 680B signature); its dead
+# 'TLSRenegotiationTestCase' literal sits at .cod-data = #4_data.bin_off + 0x2a8 (byte-verified). So these writes
+# land at the .cod-data offsets below; the MAC ldc operand (0x322c) and getPriority arrayinit operand (corrected
+# to 0x3268) are those same .cod-data offsets. Targets are DEAD test-class literals -> safe, size-neutral.
+DATA_BIN_TO_COD = 0x2a8
+DATA_PATCHES = [
+    # item4: SHA256 digest-name literal. data.bin 0x2f80 -> .cod 0x3228. hdr len 54->6, chars -> 'SHA256'.
+    (0x2f80 + DATA_BIN_TO_COD, '360024d86e65742e7269', '060024d8534841323536',
+     'item4 SHA256 digest-name literal (ldc 0x322c)'),
+    # item1: getPriority int[4] {C027,C023,003C,002F} little-endian. data.bin 0x2fc0 -> .cod 0x3268; dead hdr
+    # @.cod 0x3264 (330024d8) kept. 20B old->new (hdr + 16B ints).
+    (0x2fbc + DATA_BIN_TO_COD, '330024d86e65742e72696d2e6465766963652e61',
+     '330024d827c0000023c000003c0000002f000000', 'item1 getPriority suite int[4] @.cod0x3268'),
+]
 
 # verifyCert cave window and WTLS cave capacity
 CAVE_WIN = (0x3f71, 0x4142)      # inclusive-exclusive usable
@@ -146,6 +177,15 @@ def apply(cod: bytearray, verbose=True):
     ske_base = layout()['bases']['ske']
     _, dlog = DR.apply_combined_patch(cod, ske_base=ske_base)
     log += ['data: ' + x for x in dlog]
+    # 3b) Phase 3 data literal-reclaim writes (in-place, size-neutral), prechecked, at DATA_START+off
+    for off, oldh, newh, label in DATA_PATCHES:
+        old = bytes.fromhex(oldh); new = bytes.fromhex(newh)
+        assert len(old) == len(new), label
+        fo = DATA_START + off
+        cur = bytes(cod[fo:fo + len(old)])
+        assert cur == old, 'DATA PRECHECK FAIL %s @data0x%x: have %s expect %s' % (label, off, cur.hex(), old.hex())
+        cod[fo:fo + len(new)] = new
+        log.append('data3 %-40s @data0x%x %s->%s' % (label, off, oldh, newh))
     if verbose:
         print('\n'.join(log))
     return cod, log

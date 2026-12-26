@@ -156,6 +156,36 @@ def main():
     chk(ids == [1, 1, 2], 'offered suites C027/C023/003C normalize to ids 1,1,2 (got %s)' % ids)
     chk(not (DH_DONOR & set(ids)), 'DH donor ids 5-9/11 unreachable from offered suites')
 
+    # 8) Phase 3 (MAIN UPDATE 16/17): getConnectionState AES128/SHA256 + getPriority advert
+    data = bytes(cod2[PI.DATA_START:PI.DATA_START + PI.DATA_SIZE])
+    # 2a cipher default now -> AES128-CBC arm 0x5d8f
+    chk(struct.unpack('<h', code[0x5cd3:0x5cd5])[0] + 0x5cd3 == 0x5d8f, 'getConnectionState cipher default -> 0x5d8f (AES128-CBC)')
+    # 2b MAC arm decode: aload_2; bipush 32; de59; aload_2; ldc 0x322c; de55; aload_2; areturn
+    mac = code[0x5eb4:0x5eb4 + 13]
+    chk(mac == bytes.fromhex('412420de5941282c32de55411b'), 'MAC arm bytes = SHA256 template')
+    chk(mac[1] == 0x24 and mac[2] == 32, 'MAC length = 32 (SHA256)')
+    chk(struct.unpack('<H', mac[7:9])[0] == 0x322c, 'MAC arm ldc operand == 0x322c (SHA256 name)')
+    chk(mac[9:11] == bytes.fromhex('de55'), 'MAC arm uses de55 (name-driven setDigest, no classref rename)')
+    # item4 SHA256 literal at the ldc target: charoff 0x322c in .cod-data holds "SHA256"; header len6 at 0x3228
+    chk(data[0x3228:0x322c] == bytes.fromhex('060024d8'), 'SHA256 literal header = len6 + tag24d8 @0x3228')
+    chk(data[0x322c:0x3232] == b'SHA256', 'ldc 0x322c resolves to ASCII "SHA256"')
+    # item1 getPriority: stub decode enter_narrow; arrayinit(type5,len16,off0x2fc0); areturn; then cc pad
+    gp = code[0x625c:0x6294]
+    chk(gp[:8] == bytes.fromhex('dd2d05100068321b'), 'getPriority stub = enter_narrow; arrayinit int[4]@0x3268; areturn')
+    chk(gp[1] == 0x2d and gp[2] == 0x05 and struct.unpack('<H', gp[3:5])[0] == 0x0010,
+        'getPriority arrayinit type5 int, len16')
+    chk(struct.unpack('<H', gp[5:7])[0] == 0x3268, 'getPriority arrayinit data offset == 0x3268 (.cod-data, identity; not #4 0x2fc0=live SSL literal)')
+    chk(gp[8:] == b'\xcc' * (0x6294 - 0x625c - 8), 'getPriority dead tail cc-padded to 0x6294 (next method 0x629d intact)')
+    chk(code[0x629d - 9:0x629d] != b'\xcc' * 9, 'method@0x629d header NOT clobbered (pad stopped at 0x6294)')
+    # item1 suite array int[4] {C027,C023,003C,002F} at .cod-data 0x3268 (runtime 0x2fc0)
+    arr = struct.unpack('<iiii', data[0x3268:0x3278])
+    chk(arr == (0xC027, 0xC023, 0x003C, 0x002F), 'getPriority int[4] == {C027,C023,003C,002F} (got %s)' % (tuple(hex(x) for x in arr),))
+    # item3 getPublicKeyAlgorithm unchanged (no patch)
+    stock = bytes(PI.COD.read_bytes())[PI.CODE_START:PI.CODE_START + PI.CODE_SIZE]
+    chk(code[0x635e:0x6380] == stock[0x635e:0x6380], 'getPublicKeyAlgorithm @0x635e unchanged (item3 no-op)')
+    # size-neutral
+    chk(len(cod2) == PI.COD_SIZE and PI.CODE_SIZE == 52996 and PI.DATA_SIZE == 31784, 'codeSize/dataSize unchanged')
+
     summarize()
 
 
@@ -168,7 +198,11 @@ def summarize():
             print('  - ' + f)
         print('VERDICT: NOT READY')
     else:
-        print('VERDICT: existing-handlers patch set VALIDATES (profile RE pieces still pending).')
+        print('VERDICT: FULL M1 PROFILE VALIDATES OFFLINE (88/88) — size-neutral, prechecked.')
+        print('  Pending before hard READY: (1) #4/Main confirm two spec corrections [getPriority arrayinit')
+        print('  operand 0x2fc0->0x3268 (.cod identity frame; 0x2fc0 is live "SSL:" literal); cc-pad to 0x6294')
+        print('  not 0x629d (next method header)]; (2) device residuals [DigestFactory.getInstance("SHA256")')
+        print('  registered; CKE/RSA-id1 routing]; (3) downstream re-sign of the stale 680B signature.')
 
 
 if __name__ == '__main__':
