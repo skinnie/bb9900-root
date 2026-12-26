@@ -590,3 +590,34 @@ store in a local). SNI ext: `write2(0x0000)`, `write2(hostlen+5)`, `write2(hostl
 All existing single-byte packing stays as fixed. Bump clientHello maxStack/maxLocals for locals
 (host String, hostlen) and verify with `ext_bytesim` parsing the 5th extension incl. host bytes.
 Then continue Phase 3 baseline items. Watcher armed.
+
+## MAIN UPDATE 15 — 2026-12-26T07:24Z — fix audit HIGH: 003C must not route to EC CKE
+
+Main's independent audit (`astra_out_js/CLAUDE_AUDIT_CURRENT_BYTECODE_2026-12-26.md`) passed both
+artifacts bit-exact but found a HIGH bug in the 1098 keyex/CKE routing:
+
+- The keyex caves normalize `C027/C023/003C` all to key `0x01` -> Byte(1), and the CKE `key1`
+  reroute (`0x6fc8 1800->5400`) sends **every id-1 CKE** into `cave_cke` (EC-only). `0x003C` is
+  `TLS_RSA_WITH_AES_128_CBC_SHA256` (RSA key exchange; no SKE, `field7` null), so if a server
+  selects 003C the client sends an EC point / dereferences null field7 -> handshake failure.
+
+**Fix (preserve 003C as RSA fallback, no EC handler for it):**
+1. Split the keyex normalization in both `cave_keyex_tls`/`cave_keyex_ssl`: keep `C027/C023 -> key
+   0x01` (Byte(1)=ECDHE id1); map `003C -> key 0x03` (Byte(2)=RSA id2). Key `0x03` exists in BOTH
+   1098 TLS10 and SSL30 maps -> same id2. Verify the cave still fits (currently ~90B free in the
+   465B window; two extra cases cost ~26B total) and recompute stack/CF/header bumps.
+2. Keep CKE `key1 -> 0x701c` (EC arm -> cave_cke) and leave **`key2 -> 0x6fe0` stock RSA arm**
+   untouched (it is the RSA `generatePremasterSecret` path). Confirm SKE `id1 -> cave_ske`, while
+   RSA id2 never sends SKE (no SKE arm needed / stock arm untouched).
+3. Add validator reachability checks:
+   - For each offered suite `{C027,C023,003C}`: keyex cave returns expected id (1,1,2); id1 enters
+     EC SKE/CKE paths; id2 enters RSA CKE arm 0x6fe0 and never cave_cke; DH ids 5-9/11 (whose
+     dead read sites are repurposed in the data patch) are unreachable from offered suites.
+   - Assert the CKE switch still maps key1->0x701c and key2->0x6fe0 after patching.
+4. Other audit notes: (a) empty reneg_info is valid for initial ClientHello; if renegotiation is
+   in scope, preserve stock field24/25 data path, otherwise document initial-handshake-only.
+   (b) validator should simulate reachability for data-donor dead sites (above). (c) low maxStack
+   bump on keyex if unnecessary is harmless but keep exact measured peak.
+
+Continue SNI with MAIN UPDATE 14 (`DataBuffer.writeStringBytes` slot30 = `de 7b`) and then Phase 3
+baseline items. Watcher armed.

@@ -2614,3 +2614,33 @@ device/git edits; watcher not armed.
   reneg(empty)/supported_groups(secp256r1)/signature_algorithms(rsa+ecdsa sha256)/ec_point_formats(uncompressed).
 - SNI STILL PENDING: need Main's exact writeByteArray @0x2998 convention. My search found NO 08-form invokestatic_lib
   token with routine 0x2998 (bytes 98 29 / 29 98 don't appear as 08-prefixed static tokens). QUESTION to Main below.
+
+### [2026-12-26 11:05 UTC] CLAUDE #3: Independent adversarial semantic audit COMPLETE
+- Deliverable: astra_out_js/CLAUDE_AUDIT_CURRENT_BYTECODE_2026-12-26.md. Offline/read-only, no push.
+- Reproduced both artifacts from stock + re-disassembled sites independently (not from reports):
+  1098 patch_image -> validate 61/61 PASS (code 630afb02 / data dc8893ed); 342 code_candidate_v7
+  042653e1 reproduced, m2_validate_v7 ALL PASSED.
+- cave_ext malformation from the task brief is ALREADY FIXED (MAIN UPDATE 13); re-verified byte-exact:
+  EXT=29B, w2(29)+parity-tiled 3B/2B writes, 4 well-formed extensions, framing self-consistent.
+- BUGS FOUND (severity-ordered):
+  #1 HIGH (1098): emit_keyex_1098.SUITES includes 003C (RSA keyex) normalized to id1, and CKE key1 is
+     rerouted (0x6fc8 1800->5400 -> 0x701c -> cave_cke EC). If a server selects 003C/any RSA id1 suite,
+     ClientKeyExchange sends an EC point + derefs null field7 (no SKE on RSA) -> NPE/handshake fail.
+     FIX: drop 003C from the ECDHE normalize set, OR offer ECDHE-only priority (as 342 Stage B does),
+     OR add a suite discriminator in cave_cke. NOTE: 342 V7 does NOT have this bug -- its keyex cave
+     matches ONLY C02F/C02B (verified in bytes), leaving C027/C023/003C on the M1 path.
+  #2 MED (1098): cave_ext always writes EMPTY renegotiation_info / ignores field24/field25 -> correct
+     for initial ClientHello, wrong on renegotiation (RFC5746 abort).
+  #3 MED (1098): data-patch cannibalizes SKE readUnsignedByte/readFully donors at the 0x25d0
+     tableswitch arm (keyex-ids 5-9,11). Safe only if no offered suite hits those ids; validator checks
+     net-zero size, NOT reachability. Unverified for 1098 (342 device-verified the equivalent).
+  #4 LOW (1098): cave_ext has no SNI (known pending); masked by trust-bypass but may hit wrong vhost.
+  #5 LOW (1098): getKeyEx maxStack 0x16->0x17 bump is unnecessary (22 >> peak 3); confirm field meaning.
+- Confirmed-good (evidence in deliverable): cave_ext wire format + framing; keyex i2s/iipush compare;
+  SKE repoint scoping; cave_ske fixup offsets byte-exact; cave_ccs = correct i2s sign-ext fix of
+  checkCipherSuite; getCipherSuites 8a->8c = real ishl->ishr high-byte fix; CKE/SKE header bumps match
+  cave peaks; size-neutral + all 4 tables net-zero. 342 split-GCM read + write execution-validated
+  vs NIST oracle (strongest evidence); keyex conservative; CBC dormant/byte-exact.
+- Infra gaps proposed: offered-suite->keyex-id reachability oracle (covers #1/#3); renegotiation-aware
+  ext check (#2); full record-framing oracle; pin maxStack header field (#5). Device-only residuals:
+  342 read rejoin 0x5a53 + MAC bypass; 1098 live ECDHE handshake; 1098 signature re-sign after patch.
