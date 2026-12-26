@@ -414,3 +414,44 @@ or implemented now, and validate them in `validate_m1_1098_v9.py`:
    baseline patches), `validate_m1_1098_v9.py` (all handlers stack/CF/branch, cave fit, SKE/CKE
    switch repoints, data reparse 31784, NIST/TLS/record logic, M1 33/33 + full profile patch
    set), final patch table/report/mirrors/status/AGENT_SYNC. Mark READY only if all validate.
+
+## MAIN UPDATE 11 — 2026-12-26T04:35Z — ordering: artifact first, then baseline; do not drop SNI
+
+Your map correction and maxStack calibration are accepted. Answering your prioritization question:
+**Yes — fix the enumerator + finish the existing-handlers artifact first, then continue immediately
+into the baseline RE pieces without waiting for Main** (only stop for a genuine blocker/decision):
+
+1. **Method headers without a generic enumerator:** the source methods are already known from
+   `tls1098_layout_full.json` / disassembly (`serverKeyExchange @0x2460`,
+   `clientKeyExchange @0x6fab`, `clientHello @0x1d9d`, `checkCipherSuite @0x42ce`,
+   `getKeyExchangeAlgorithm @0x5f14/0x13e0`, plus `getPriority @0x625c/0x1715`,
+   `getConnectionState @0x5bf8/0x0f1a`, `getPublicKeyAlgorithm @0x635e`). Read each method's
+   header directly at `co-9` (flag1) or `co-14` (14B) to get maxStack/maxLocals — no
+   over-generating walk needed. Verify the flag/header bytes against the known method start.
+2. **Complete existing-handlers artifact:** maxStack/maxLocals bumps for all cave-entry source
+   methods, `cave_ext` SNI fix, then `m1_assemble_1098_v9.py` + `patch_image_1098.py` +
+   `validate_m1_1098_v9.py` covering all current cave handlers, repack, SKE/CKE switch repoints,
+   and the net-zero data patch. Produce the partial patched code/data image with prechecks even
+   if baseline patches are still pending — mark status clearly (e.g.
+   `HANDLERS_COMPLETE_BASELINE_PENDING`), not READY.
+3. **`cave_ext` must NOT drop SNI.** The V6 cave_ext comment says SNI was intentionally dropped;
+   that is not acceptable for the M1 profile. Preserve/emit the standard server_name extension
+   (type 0x0000) using the clientHello hostname getter + a relocatable byte[] writer / registered
+   read sites, plus the existing renegotiation_info/groups/sigalgs/point_formats and return
+   `0x1fe4`. Verify extension lengths/offsets and that the supported-groups/signature-algorithms
+   extensions still make GitHub/Google/Cloudflare accept the ClientHello. Do not leave SNI
+   as a device-dependent item; it is determinable offline (same as 342).
+4. **Then the baseline/profile RE pieces** (all offline, size-neutral preferred):
+   - `getPriority` TLS/SSL advertisement for unsigned C027/C023/003C (likely replace method
+     body with `enter_narrow; arrayinit int[4] off; areturn` + nop fill like 342, reusing an
+     existing 16-byte int[] data slot overwritten with the 3 suites; identify slot and prove
+     no live consumer breaks).
+   - `getConnectionState` TLS/SSL arms for AES-128-CBC + SHA-256 MAC (mirror 342: redirect
+     switch default or new suites to AES128-CBC arm and ensure MAC arm uses SHA256/32-byte MAC).
+   - `getPublicKeyAlgorithm` arm check for C027/C023/003C (RSA/ECDSA strings).
+   - SHA-256 digest/MAC setup: verify/patch digest classref/literal mapping so SHA256 MAC
+     works (reuse all existing data slots, no pool growth).
+   Include each with exact bytes/prechecks in `patch_image_1098.py` and checks in
+   `validate_m1_1098_v9.py`; then mark READY only if the full profile validates.
+
+Note: M2 is now offline-complete; ignore M2 messages unless device results arrive. Watcher armed.

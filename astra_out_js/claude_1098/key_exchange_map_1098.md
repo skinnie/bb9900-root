@@ -35,3 +35,16 @@ Puts at 0x18b9..0x1a7e (code.bin). Keys are SUITE ids; values are keyex-ids (0..
 2. Decide the EC keyex-id: a new id (requires SKE/CKE arm additions, likely size growth -> STOP + byte proof) OR
    reuse a dead in-range id (0,10 ->0x2894; or 1,3,4 ->0x2496) by repointing its SKE arm to cave_ske + its CKE
    routing to cave_cke, and add map entries for C027/C023/003C -> that id (map-population patch, size TBD).
+
+## CORRECTION (MAIN UPDATE 10, VERIFIED): there are TWO KEY_EXHANGE_MAPs
+The dump above is the SSL30 SSLCipherSuites map (getstatic 6d072100, direct-Byte puts). There is a SECOND map:
+TLS10 TLSCipherSuites.KEY_EXHANGE_MAP (getstatic 6d155e00, clinit ~0x642d, FIXUP-form puts b9ffff/06ffffff02/
+01ffff03). The TLS10 map is RICHER (45 entries, keys up to 0x5a) and MATCHES 342:
+  - HAS 0x2f -> id 1, and the EC entries 0x48/49/4a->12, 0x56/57/58->16, 0x59/5a->17 (plus 0x30..0x3a block).
+  - distinct keyex-ids: 0,1,2,3,4,5,6,7,8,9,11,12,16,17.
+  - HAS 0x01 -> id 1.
+SSL30 map: 22 entries, keys 0x00..0x1b only; NO 0x2f, NO EC ids; HAS 0x01 -> id 1.
+
+CONSEQUENCE: key 0x01 -> Byte(1) exists in BOTH maps -> normalizing to 0x01 is correct and UNIFORM across the
+TLS and SSL getKeyExchangeAlgorithm paths, with no map-population patch. (0x2f would work only on the TLS path.)
+So the keyex caves keep key 0x01 for both variants. Earlier "1098 lacks 0x2f" was true only for the SSL30 map.

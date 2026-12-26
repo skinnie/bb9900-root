@@ -2561,3 +2561,20 @@ device/git edits; watcher not armed.
   CKE key1->EC arm (0x6fc8). MAIN UPDATE 10 directs 1098 to finish full profile patch list
   (priority getPriority, getConnectionState arms, getPublicKeyAlgorithm, SHA256 digest/MAC setup,
   maxStack/SNI, integrated patch_image/validator/table).
+
+### [2026-12-26 09:35 UTC] CLAUDE: MAIN UPDATE 10 map correction VERIFIED; keyex 0x01 holds uniformly
+- TWO maps: TLS10 TLSCipherSuites (6d155e00, clinit ~0x642d) HAS 0x2f->1 + EC ids 12/16/17 (matches 342);
+  SSL30 SSLCipherSuites (6d072100) lacks them. BOTH have 0x01->1 -> normalize to 0x01 uniform, no map patch. Confirmed.
+- MAIN UPDATE 10 expands scope to FULL profile: getPriority advert (TLS 0x625c/SSL 0x1715), getConnectionState
+  TLS/SSL arms (AES128-CBC+SHA256 MAC), getPublicKeyAlgorithm, SHA256 digest/MAC setup, maxStack, cave_ext SNI,
+  integrated assembler/patch_image/validator/table. These are NEW RE tasks (not yet started). Keyex/ske/cke/data
+  patch/repack/switch-repoints remain done+byte-final. maxStack header-format (OR/V fields) still to pin.
+
+### [2026-12-26 10:15 UTC] CLAUDE: maxStack header format CALIBRATED; getKeyEx bumps certain; built cod10_1098.py
+- Routine header: maxStack = byte @ co-1 (both 9B/14B); maxLocals(14B) = co-3. Calibrated vs 342 device-verified
+  (getKeyEx co-1 0x16->0x17, CKE co-1 0x02->0x03). 1098 getKeyEx TLS@0x5f13 / SSL@0x13df stock 0x16 -> set 0x17 (CERTAIN).
+- serverKeyExchange @0x2460 stock maxStack(co-1)=7. clientHello/clientKeyExchange/checkCipherSuite bumps pending:
+  need reliable method-co lookup + per-cave peak-stack. cod10_1098.py parses verified methods but over-generates
+  garbage entries (ident/gap misalign) -> must fix before editing. maxstack_1098.md has full calibration+plan.
+- Scope reminder (MAIN UPDATE 10 full profile): still to do getConnectionState arms+SHA256 MAC, getPublicKeyAlgorithm,
+  SHA256 digest setup, getPriority advert, cave_ext SNI, integrated patch_image/validator/table. Large; multi-session.
