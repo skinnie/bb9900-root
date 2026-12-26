@@ -2308,3 +2308,13 @@ GHASH/CTR calls) but NOT byte-final — record I/O (write handoff, out-buffer al
 (stream/buffer path not offline-executable). Status:
 V4_GHASH@0x5130+CTR@0x2790_BYTE_FINAL+HEADERS_PATCHED__RECORD_HANDLERS_PENDING_DEVICE.
 NOT READY. Mirrors synced. No live/device/git edits. Watcher NOT armed.
+
+### [2026-12-26 03:00 UTC] CLAUDE: 1098 M1 V9 UPDATE-2 — route(b) tokens VERIFIED; EC256R1 data-patch eliminated
+- String=net_rim_cldc class#79 (DECIMAL ordinal -> operand 0x4F). String(byte[]) rout 0xBA84.
+  new String b9 01 4f; String.<init>(byte[]) 06 01 84 ba 02. Build ASCII "EC256R1" byte[] at runtime.
+- TLSUtilities (crypto-9 mod0a, cls 64=0x40) readIntegerTwoBytes rout 0x70F9 -> 08 0a 40 f9 70 (relocatable).
+- Convention verified via keystone (coddec getOffset()==_lib rout; RSAPublicKey.<init> OF23911=0x5d67).
+  EC ordinals 30/33/34/35/42 confirmed -> all V7/V8 EC tokens correct.
+- Reads: readUnsignedByte/readFully via repointing dead DH member59/58 sites (size-neutral, proven).
+- Saved cave_ske_tokens_1098.json. NO unresolved tokens remain. EMISSION PHASE next (assemble+repack+validate).
+  dataSize stays 31784; no re-sign. Watcher re-armed. No device edits.

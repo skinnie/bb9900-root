@@ -1,0 +1,25 @@
+{
+  "schema": "cave_ske_tokens/v9",
+  "verified": true,
+  "ordinal_convention": "coddec trailing number = DECIMAL class ordinal; _lib class operand = that value as a byte",
+  "ec_tokens": {
+    "new ECCryptoSystem": "b9 03 1e", "ECCryptoSystem.<init>(String)": "06 03 82 2b 02",
+    "new ECKeyPair": "b9 03 21", "ECKeyPair.<init>(ECCryptoSystem)": "06 03 80 2f 02",
+    "ECKeyPair.getECPrivateKey": "04 03 f9 2e 01", "ECKeyPair.getECPublicKey": "04 03 e7 2e 01",
+    "new ECPublicKey": "b9 03 23", "ECPublicKey.<init>(ECCryptoSystem,byte[])": "06 03 d6 34 03",
+    "ECPublicKey.getPublicKeyData(boolean)": "04 03 e8 31 02",
+    "ECDHKeyAgreement.generateSharedSecret": "08 07 2a a7 39"
+  },
+  "string_build": {
+    "new String": "b9 01 4f (mod1=cldc, String ordinal 79=0x4f)",
+    "String.<init>(byte[])": "06 01 84 ba 02 (rout 0xBA84, parm2)",
+    "newarray byte[]": "a5 02", "bastore": "b2", "dup": "cf",
+    "note": "build ASCII bytes E,C,2,5,6,R,1 = 69,67,50,53,54,82,49 then new String(byte[])"
+  },
+  "reads": {
+    "readIntegerTwoBytes (named_curve)": "08 0a 40 f9 70 (TLSUtilities mod0a cls64 rout 0x70F9; relocatable static, no fixup)",
+    "readUnsignedByte (curve_type,point_len)": "virtual 01 ffff 01 ; registered by repointing dead DH member59 sites",
+    "readFully (point)": "virtual 01 ffff 02 ; registered by repointing dead DH member58 sites"
+  },
+  "verification": "coddec getOffset()==_lib rout proven via keystone net_rim_crypto RSAPublicKey.<init> OF23911==0x5d67==verified crypto-10 call rout"
+}

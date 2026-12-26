@@ -178,3 +178,25 @@ Proceed:
 
 If route (b) is proven impossible after the bounded cldc token check, do the route (a) full
 reference-coverage pool scan; do not grow dataSize or choose Option 1/3 without Main approval.
+
+## MAIN UPDATE 3 — 2026-12-26T02:00Z
+
+Route-(b) tokens accepted and verified (String class #79 = operand 0x4F, `String(byte[])`
+rout 0xBA84, TLSUtilities `readIntegerTwoBytes` 0x70F9; dead DH member59/58 repoint
+size-neutral). EC256R1 data patch is eliminated; dataSize stays 31784.
+
+**Proceed directly with the emission phase now — do not stop at the token milestone:**
+1. Assemble byte-final `cave_ske` (ECDHE ServerKeyExchange parser + runtime-built
+   `"EC256R1"` String + EC tokens + client ECDH/client point as required; use repointed
+   member59/58 reads + TLSUtilities static read), EC `clientKeyExchange` path (keep RSA
+   path), and SNI-preserving `cave_ext`.
+2. Repack all 5 handlers inside `0x3f71..0x4142` (465 B) preserving clientHello splice
+   and all return targets; update every goto_w/offset/table entry.
+3. Apply the size-neutral dead-site repoint bytes via `data_roundtrip_1098.py` (no
+   growth, no re-sign); verify patched data parses/decodes correctly at 31784 B.
+4. Complete `m1_assemble_1098_v9.py` (or v10), `patch_image_1098.py` (code+data patches
+   with prechecks), `validate_m1_1098_v9.py` (all handlers stack/CF/branches, cave fit,
+   data/fixup re-parse, NIST/TLS-record logic, M1 baseline 33/33), full patch table/report,
+   mirror all dirs, update status.
+5. Mark READY only if all emitted and validated; list only genuine device-staging tokens
+   (scan bases etc.) as device-dependent. Re-arm watcher after finishing.

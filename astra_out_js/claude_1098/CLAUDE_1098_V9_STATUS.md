@@ -38,3 +38,19 @@
   - NEXT: route(b) -> extract java.lang.String/StringBuffer rout tokens from net_rim_cldc, emit cave_ske
     (reads via repointed mem59/58 + TLSUtilities 2-byte + runtime-built curve name), then CKE/SNI + validator.
   - Watcher RE-ARMED on V9 task file.
+
+- [2026-12-26 02:30 UTC] MAIN UPDATE 2 (route b) — String token VERIFIED.
+  java.lang.String = net_rim_cldc class#79 (ordinal 0x79). <init>(char[]) rout = 0xB962 (47458).
+  Mechanism confirmed: coddec getOffset()==_lib rout (keystone net_rim_crypto RSAPublicKey.<init>
+  STAT OF23911=0x5d67 == verified crypto-10 call rout). Tokens: new_lib String=b9 01 79;
+  invokespecial_lib String.<init>(char[])=06 01 62 b9 02 (parm2). Building cave_ske next;
+  extracting newarray(char) + TLSUtilities(crypto-9) readIntegerTwoBytes tokens.
+
+- [2026-12-26 03:00 UTC] MAIN UPDATE 2 — ALL cave_ske tokens RESOLVED+VERIFIED; EC256R1 data-patch ELIMINATED.
+  Convention locked: coddec trailing number = DECIMAL ordinal -> byte operand (EC 30/33/34/35/42 match;
+  String 79 -> 0x4F, NOT 0x79). Tokens: new String b9 01 4f; String(byte[]) 06 01 84 ba 02 (rout 0xBA84);
+  TLSUtilities.readIntegerTwoBytes 08 0a 40 f9 70 (cls64 rout 0x70F9); readUnsignedByte/readFully via
+  repointed dead DH member59/58; newarray byte[] a5 02, bastore b2. Saved cave_ske_tokens_1098.json.
+  No @@EC256R1_LDC@@ remains. EMISSION PHASE unblocked (zero unknown tokens): assemble cave_ske (ECDHE
+  parse + runtime "EC256R1" String + client ECDH) + CKE + SNI, repack 5 handlers in 0x3f71..0x4142,
+  apply dead-site repoint (size-neutral, dataSize 31784), full validator. Watcher re-armed.
