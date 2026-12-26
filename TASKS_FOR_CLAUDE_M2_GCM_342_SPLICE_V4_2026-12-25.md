@@ -448,3 +448,17 @@ Reviewed `astra_out_js/claude_m2/M2_V8_RELOCATION_2026-12-26.md` and `m2_overlap
   `4204cad9b006546e2d709827dddde31d39e82d78232eb8f04d6efdeae584ef2d`) for next fresh-boot device
   test. If it passes, #14-15 not culprit; then test `plus_connstate`. If it fails, #14-15 also culprit.
 - All variants remain offline in `astra_out_js/claude_m2/`; no worker action requested.
+
+## MAIN UPDATE 14 — 2026-12-26T20:34Z — bisection: plus_ctr (#14-15) PASSED; next preflight plus_connstate before device run
+
+- Device run `R20281010` on `stage_cipher_m2_plus_ctr.js` (safe + M2 #14-15 CTR) PASSED S290:
+  local SNI/PLAIN/EC-RSA/EC-ECDSA all `status=200`, public probes OK (Cloudflare transitory ERR),
+  full TLS1.2 capture. **#14-15 did NOT cause the pre-ClientHello abort** (it still corrupts live
+  `SSLCipherSuites` remove/removeAll/prioritize; relocation debt remains before final).
+- Therefore only remaining candidate group is **#5-8 connstate** (`stage_cipher_m2_plus_connstate.js`,
+  sha256 `2d9c933c81e9fa7a0441ce7b2061aaf9a4c59c9bc632e8933ed952510d81e774`).
+- Per user request, **do not device-test yet**: independent Claude audit preflight queued via
+  `TASKS_FOR_CLAUDE_AUDIT_PREFLIGHT_PLUS_CONNSTATE_2026-12-26.md` to verify variant diff/bytes,
+  stub budget, branch/fallback targets, and pre-ClientHello reachability of overwritten methods.
+- Final verify stage is S290 (page stops refreshing at S290_DONE); no further manual action needed
+  once it finishes.

@@ -188,3 +188,9 @@ validator/offline template segments. Phone paused until fixed full-GCM candidate
 - `plus_readgcmtag` device run reached S290 then first HTTPS probes errored 101 and phone rebooted:
   **#20-21 confirmed as a pre-ClientHello-breaking group**. Active template switched to
   `stage_cipher_m2_plus_ctr.js` (safe + #14-15 only) for next bisection test.
+
+## MAIN UPDATE 14 — 2026-12-26T20:34Z — plus_ctr (#14-15) passed S290; preflight plus_connstate with Claude audit first
+- `stage_cipher_m2_plus_ctr.js` device test PASSED S290 all local probes 200 + full TLS1.2 capture.
+  #14-15 cleared as pre-ClientHello culprit (live-method relocation debt still noted).
+- Only remaining bisection variant is plus_connstate (#5-8). Independent audit preflight task written
+  and queued before any device test per user request to minimize blind trials.
