@@ -2754,3 +2754,8 @@ device/git edits; watcher not armed.
 - Independent diagnosis found primary pre-ClientHello defect: keyex cave @0x7425 bad `if_icmpne` operands `94 05` -> `94 06` at 0x7430/0x743e (landed on 0xfc; broke session-resumption keyex for all suites except C02F). Fixed and regenerated V7: sha256 28383422…d5f80, validator 7/7 PASS.
 - Worker report accepted on write path safe + patch22/23 live-class13 corruption and latent class18 caller spills; corrected its claim that keyex cave was correct for non-GCM.
 - Device template active = full V7 minus patches22/23 + fixed28.
+
+### [2026-12-26 16:26 UTC] MAIN: 342 Stage-A PASS on isolation template (M2 minus connstate/CTR/readGcm groups); relocation task dispatched
+- Device `/reentry?force=1` full flow with `stage_cipher_m2_safe.js` (sha256 ceb25c03…b64420f) passed S290: local SNI/plain/EC-RSA/EC-ECDSA HTTPS probes status 200, public sites OK, full TLS1.2 handshake capture.
+- Passing subset retained M2 #0-4,#9-13,#16-19,#24-27 (fixed #28); removed #5-8,#14-15,#20-21 (plus #22-23). Live-method overwrite by removed groups confirmed as pre-ClientHello blocker.
+- Dispatched offline relocation task `TASKS_FOR_CLAUDE_M2_RELOCATE_2026-12-26.md`: relocate connstate caves/CTR/readGcmTag/readGcmOpen and audit #18/#19 etc, emit v8 candidate/manifest/validator/template segments.

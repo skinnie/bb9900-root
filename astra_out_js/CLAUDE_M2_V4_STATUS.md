@@ -150,3 +150,14 @@ Fixed `m2_handlers.py` (+`/tmp/opencode/claude_m2` mirror), regenerated candidat
 sha256 `283834221ebe0da00e17e797abd26f40f567822b1e8991bc1bb9d5bf6ced5f80` (28 patches, manifest
 updated), `m2_validate_v7.py` ALL PASS (7/7 checks). Active device template is full V7 minus
 patches22/23 + fixed28; MAIN UPDATE 9 appended to M2 task. Offline work paused pending device test.
+
+---
+**2026-12-26T16:26Z update (Stage-A PASS on isolation build / MAIN UPDATE 10):**
+Fresh-boot full reentry flow with `/tmp/opencode/web/templates/stage_cipher_m2_safe.js`
+(sha256 `ceb25c0320f5370f3d1ad32dd998fe0041cf7f3343f3357c96f8be853b64420f`) PASSED `S290`:
+all 4 local HTTPS probes (8443/8445/8464/8465) returned `status=200`, public sites OK, full TLS1.2
+handshake capture. Retained M2 #0-4,#9-13,#16-19,#24-27 (fixed #28); removed #5-8,#14-15,#20-21
+(and #22-23). Root cause was live-method overwrite by one/more removed groups. New offline relocation
+task `TASKS_FOR_CLAUDE_M2_RELOCATE_2026-12-26.md` dispatched: move connstate caves/CTR/readGcmTag/
+readGcmOpen (and audit write-handler #18/#19 etc) off live methods, emit v8 candidate/manifest/
+validator/offline template segments. Phone paused until fixed full-GCM candidate built.

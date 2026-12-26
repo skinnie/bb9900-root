@@ -379,3 +379,18 @@ Main reviewed `astra_out_js/claude_m2/STAGE_A_DIAG_2026-12-26.md` and independen
 - Stop here; no further offline edits until Main reports the device result. If Stage A still fails,
   Main will send the exact failing group for relocation/isolation; if it passes, next offline task
   is clean placement of readGcmOpen (`#22/#23`) off live class13 methods and spill cleanup.
+
+## MAIN UPDATE 10 — 2026-12-26T16:26Z — Stage-A verified passing on isolation build; relocate removed groups
+
+Device result (fresh reboot, full reentry flow, active template = `stage_cipher_m2_safe.js` SHA-256
+`ceb25c0320f5370f3d1ad32dd998fe0041cf7f3343f3357c96f8be853b64420f`):
+- `S290` verify **PASS**: SNI 8443, plain 8445, EC-RSA 8464, EC-ECDSA 8465 all `status=200`; public
+  sites (Cloudflare/GitHub/Google/Example) all OK; capture shows complete TLS handshake.
+- Passing template retained M2 #0-4, #9-13, #16-19, #24-27 (fixed #28); removed #5-8, #14-15,
+  #20-21 (and #22-23 already excluded). Thus failure came from one/more removed groups, which
+  overwrite live `SSLCipherSuites`/`TLSCipherSuites` methods.
+- **Next offline task:** `TASKS_FOR_CLAUDE_M2_RELOCATE_2026-12-26.md` — relocate all live-method
+  overwrites (#5-8 connstate caves over `addCipherSuite`, #14-15 CTR over `removeCipherSuite`/
+  `removeAll`/`prioritize`, #20-21 readGcmTag over `TLSCipherSuites` methods, #22-23 readGcmOpen,
+  #18-19/others audit), rebuild full-GCM candidate v8 + manifest + validators + offline template
+  segment list. Do not touch live staging or phone; deliver artifacts in `astra_out_js/claude_m2/`.
