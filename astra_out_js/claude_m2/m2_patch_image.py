@@ -110,7 +110,8 @@ def routing_default_patches(code, comp):
 
 if __name__ == '__main__':
     code = open(CUR_CODE, 'rb').read()
-    V8 = ('--emit-v8' in sys.argv)
+    V9 = ('--emit-v9' in sys.argv)
+    V8 = ('--emit-v8' in sys.argv) or V9
     print("== M2 staging on current M1 image ==")
     print(f"  {CUR_CODE} ({len(code)} B)")
     print("prechecks:")
@@ -178,7 +179,7 @@ if __name__ == '__main__':
         print("  Safe to stage: GCM unreachable (not in priority). Confirms M1 still works and")
         print("  that P7 cave bytes land correctly, without touching the live CBC/record path.")
 
-    if any(f in sys.argv for f in ('--emit-v3', '--emit-v4', '--emit-v5', '--emit-v6', '--emit-v7', '--emit-v8')):
+    if any(f in sys.argv for f in ('--emit-v3', '--emit-v4', '--emit-v5', '--emit-v6', '--emit-v7', '--emit-v8', '--emit-v9')):
         # V3 candidate: routing (P7) + corrected conn-state caves (P2) + trampolines +
         # verifyCert caller-skip + M1 checkCipherSuite cave relocation. GCM still DORMANT
         # (no priority). Conn-state trampolines at 0x23ef/0x22d9 are live but fall back to
@@ -226,7 +227,7 @@ if __name__ == '__main__':
         put(V3.CCS_TRAMPOLINE_AT, ccs_tramp, "ccs-trampoline",
             expect=bytes([0x0e, 0xa2, 0xaf, 0xfc]))
         ver = 'v3'
-        if any(f in sys.argv for f in ('--emit-v4', '--emit-v5', '--emit-v6', '--emit-v7', '--emit-v8')):
+        if any(f in sys.argv for f in ('--emit-v4', '--emit-v5', '--emit-v6', '--emit-v7', '--emit-v8', '--emit-v9')):
             # V4 addition: repurpose verifyCert @0x5130 as the GHASH crypto method
             # (3-arg/void, matches proto=0x5fd7). Header patch + body. Dormant: the
             # caller is already skipped and no handler/GCM-suite calls it yet.
@@ -260,7 +261,7 @@ if __name__ == '__main__':
                             "removeCipherSuite), both 3-arg/void repurposed + header-patched. "
                             "Record handlers @0x539d/0x54be still pending (device-bound I/O).")
             ver = 'v4'
-        if any(f in sys.argv for f in ('--emit-v5', '--emit-v6', '--emit-v7', '--emit-v8')):
+        if any(f in sys.argv for f in ('--emit-v5', '--emit-v6', '--emit-v7', '--emit-v8', '--emit-v9')):
             # V5: GCM WRITE handler, inline in write(@0x5d15)'s frame, 2-cave split
             # (MAIN UPDATE 3 approved). Trampoline @0x5df9; crypto half in Region C
             # (findDHKeyPair @0x54be), output half in Region B (checkForDH @0x539d),
@@ -300,7 +301,7 @@ if __name__ == '__main__':
                             f"0x539d, goto_w-chained). write header maxLocals->28/maxStack->8. "
                             f"Dormant (getIVLength!=4 for CBC). READ handler pending device.")
             ver = 'v5'
-        if any(f in sys.argv for f in ('--emit-v6', '--emit-v7', '--emit-v8')):
+        if any(f in sys.argv for f in ('--emit-v6', '--emit-v7', '--emit-v8', '--emit-v9')):
             # V6: GCM READ handler, 2-callable split (MAIN UPDATE 5 regions) + read splice.
             #   readGcmTag  @0x7243 (class27 addCipherSuite, 395B) call 07 1b 43 72 -- void
             #   readGcmOpen @0x2605 (class13 getSupported, 252B)  call 07 0d 05 26 -- int
@@ -356,7 +357,7 @@ if __name__ == '__main__':
                             f"execution-validated; read splice {len(spl)}B @0x5303 trampoline @0x596f. "
                             f"Dormant. GCM rejoin @0x5a53 + MAC-bypass are device-execution hypotheses.")
             ver = 'v6'
-        if any(f in sys.argv for f in ('--emit-v7', '--emit-v8')):
+        if any(f in sys.argv for f in ('--emit-v7', '--emit-v8', '--emit-v9')):
             # V7 (MAIN UPDATE 7): add 0xC02F/0xC02B -> map key 0x2f in
             # TLSCipherSuites.getKeyExchangeAlgorithm @0x70d5, so the GCM suites resolve to
             # keyex-id 1 (342 MAP[0x2f]=Byte(1), verified by dumping the 44 inline <clinit>
@@ -385,7 +386,26 @@ if __name__ == '__main__':
                             f"with C027/C023), getPriority/supported (Stage B, separate opt-in). No "
                             f"getPublicKeyAlgorithm patch exists in M1, so C02F(RSA)/C02B(ECDSA) inherit "
                             f"the working C027/C023 auth. Dormant: GCM still not advertised until Stage B.")
-            ver = 'v8' if V8 else 'v7'
+            if V9:
+                # V9: fix the GCM write/read pre-wrapper failures found in Stage B.
+                # - generateEncryptor: M1 explicit-IV code called engine.vslot4(ivObj)
+                #   on the raw AESEncryptorEngine installed for GCM, before the record
+                #   splice could run; return NullEncryptor wrapper when MAC length ==0
+                #   (GCM / plaintext) and keep exact CBC explicit-IV path otherwise.
+                # - generateDecryptor: return NullDecryptor wrapper when MAC length ==0
+                #   instead of constructing SSLBlockDecryptor around the raw AES engine;
+                #   the GCM read splice handles decryption/authentication itself.
+                import m2_handlers as HHV9
+                ge9 = HHV9.build_gcm_safe_generate_encryptor(0x63a7)
+                put(0x63a7, ge9, "generateEncryptor:GCM-safe(59B; MAClen==0->NullEncryptor)")
+                put(0x634f, bytes.fromhex('de24960d'), "generateDecryptor:GCM-safe(MAClen==0->NullDecryptor)",
+                    expect=bytes.fromhex('de0ca00d'))
+                man["note"] += (" V9: GCM-safe generateEncryptor (MAClen==0->NullEncryptor) + "
+                                "generateDecryptor (MAClen==0->NullDecryptor); j0 counter-carry fix in "
+                                "write-seal (copy 12 bytes then set j0[15]=1).")
+                ver = 'v9'
+            else:
+                ver = 'v8' if V8 else 'v7'
         out = OPENCODE + f'/code_candidate_{ver}.bin'
         open(out, 'wb').write(patched)
         man["sha256"] = hashlib.sha256(patched).hexdigest(); man["size"] = len(patched)

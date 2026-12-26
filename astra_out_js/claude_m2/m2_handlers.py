@@ -73,7 +73,7 @@ def build_write_part1(c_base=REGION_C, b_base=REGION_B, ghash_call=None):
     a.iconst(16); a.b += bytes([0xa5, 0x02]); a.astore(16)                    # H
     a.aload(11); a.aload(22); a.iconst(0); a.aload(16); a.iconst(0); a.b += AES_CALL
     a.iconst(16); a.b += bytes([0xa5, 0x02]); a.astore(19)                    # j0 = copy cb
-    _acopy(a, AL(13), IC(0), AL(19), IC(0), IC(16))
+    _acopy(a, AL(13), IC(0), AL(19), IC(0), IC(12))  # copy IV4||seq8 only; keep j0[12..14]=0, [15]=1
     a.aload(19); a.iconst(15); a.iconst(1); a.op('bastore')
     a.iconst(16); a.b += bytes([0xa5, 0x02]); a.astore(20)                    # ej0
     a.aload(11); a.aload(19); a.iconst(0); a.aload(20); a.iconst(0); a.b += AES_CALL
@@ -157,7 +157,7 @@ def build_gcm_write_cave(cave_base=WRITE_CAVE):
     a.aload(11); a.aload(22); a.iconst(0); a.aload(16); a.iconst(0); a.b += AES_CALL
     # j0 = copy of cb (same nonce||ctr prefix), then j0[15]=1 ; ej0=AES(j0)
     a.iconst(16); a.b += bytes([0xa5, 0x02]); a.astore(19)
-    _acopy(a, AL(13), IC(0), AL(19), IC(0), IC(16))
+    _acopy(a, AL(13), IC(0), AL(19), IC(0), IC(12))  # copy IV4||seq8 only; keep j0[12..14]=0, [15]=1
     a.aload(19); a.iconst(15); a.iconst(1); a.op('bastore')
     a.iconst(16); a.b += bytes([0xa5, 0x02]); a.astore(20)
     a.aload(11); a.aload(19); a.iconst(0); a.aload(20); a.iconst(0); a.b += AES_CALL
@@ -509,3 +509,48 @@ def build_keyex_trampoline(at=KEYEX_METHOD_GETSTATIC, cave=KEYEX_CAVE):
     a = Asm(at)
     _gotow(a, cave)
     return a.resolve()
+
+
+def build_gcm_safe_generate_encryptor(base=0x63a7):
+    """GCM-safe replacement for the 59-byte explicit-IV generateEncryptor body.
+
+    The M1 explicit-IV body assumes a CBC engine whose virtual slot 4 is
+    setIV(InitializationVector). GCM installs a raw AESEncryptorEngine in the
+    connection state, so the M1 body fails before the record handler runs.
+    For GCM (and NullMAC/plaintext) the connection state's MAC length is 0:
+    return the harmless NullEncryptor wrapper (GCM's write handler ignores l7
+    and seals the record itself). CBC keeps the exact original explicit-IV path.
+    Length is 59 bytes == the stock/current body extent 0x63a7..0x63e1.
+    """
+    a = Asm(base)
+    a.op('enter')
+    a.aload(1)                              # state (arg1)
+    a.b += bytes([0xde, 0x24])              # getMACLength slot9
+    a.ifeq('null')                          # 0 -> GCM / plaintext wrapper
+    a.aload(1)
+    a.b += bytes([0xde, 0x7c])              # getEncryptorEngine slot31
+    a.astore(2)
+    a.aload(1)
+    a.b += bytes([0xde, 0x78])              # getIV slot30
+    a.op('dup')
+    a.aload(2)
+    a.op('swap')
+    a.b += bytes([0xde, 0x11])              # engine.setIV(iv)
+    a.b += bytes([0x67, 0x1a])              # field26 output stream
+    a.op('swap')
+    a.b += bytes([0xde, 0x10])              # iv.getData()
+    a.b += bytes([0xde, 0x11])              # field26.write(IV bytes)
+    a.b += bytes([0xb9, 0x03, 0x0f, 0xcf])  # new BlockEncryptor
+    a.b += bytes([0xb9, 0x05, 0x29, 0xcf])  # new TLSBlockFormatterEngine
+    a.aload(2)
+    a.b += bytes([0x06, 0x05, 0x7b, 0x51, 0x02])
+    a.b += bytes([0x67, 0x1a])
+    a.b += bytes([0x06, 0x03, 0x09, 0x15, 0x03])
+    a.op('areturn')
+    a.label('null')
+    a.b += bytes([0xb9, 0x0e, 0x46, 0xcf, 0x67, 0x1a, 0x06, 0x0e, 0x06, 0x63, 0x02])
+    a.op('areturn')
+    out = a.resolve()
+    assert len(out) == 59, len(out)
+    return out
+

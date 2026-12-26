@@ -223,3 +223,10 @@ validator/offline template segments. Phone paused until fixed full-GCM candidate
   before any Finished record (no alert) => GCM write/seal path or pre-write setup exception.
 - Offline Claude audit + 9900 simulator harness launched in parallel; capture in
   `astra_out_js/claude_m2/GCM_STAGEB_CAPTURE_2026-12-26.md`.
+
+## MAIN UPDATE 20 — 2026-12-26T23:35Z — V9 wrapper guards + J0 carry fix, offline PASS, device test ready
+- Root cause: explicit-IV `generateEncryptor` called `setIV(IV)` on raw AES engine before GCM write
+  splice; `generateDecryptor` wrapped raw AES engine; plus J0-after-CTR counter carry at >=4064 B.
+- V9 candidate `d0c395bb…c3f58b7` (30 patches) + `stage_cipher_v9_stageB.js`; `m2_validate_v9.py`
+  ALL PASS; write-seal oracle passes sizes through 4080 incl. 4064; report `M2_V9_GCM_FIX_2026-12-26.md`.
+- Staging server/local endpoints restored; next action: reboot phone + `/reentry?force=1` Stage B run.

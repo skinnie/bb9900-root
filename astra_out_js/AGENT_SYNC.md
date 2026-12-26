@@ -2825,3 +2825,7 @@ device/git edits; watcher not armed.
 - Soft offline Astra task for GCM writer review: `TASKS_FOR_ASTRA_GCM_WRITE_REVIEW_2026-12-26.md`.
 - Soft offline Astra task for 9900 simulator harness: `TASKS_FOR_ASTRA_SIMULATOR_2026-12-26.md`.
 - Both use local files only, neutral wording, soft scope and full paths.
+
+### [2026-12-26 23:35 UTC] MAIN: V9 GCM fix built offline (wrapper guards + J0 carry), device test ready
+- Root cause: M1 explicit-IV generateEncryptor called slot4 setIV(IV) on raw AESEncryptorEngine installed for GCM before write splice; generateDecryptor similarly wrapped raw engine. Astra also flagged J0 built after CTR mutation; fixed by copying 12 bytes to zeroed j0.
+- V9 candidate sha d0c395bb…c3f58b7 (30 patches), template stage_cipher_v9_stageB.js stub 314<=360; m2_validate_v9 ALL PASS; check_writer oracle passes sizes through 4080 incl. 4064/4080. Report M2_V9_GCM_FIX_2026-12-26.md; staging endpoints restored from src/tls_patch/web + repo tls12.

@@ -541,3 +541,28 @@ Reviewed `astra_out_js/claude_m2/M2_V8_RELOCATION_2026-12-26.md` and `m2_overlap
     local module swap/TLS test; no phone/live staging).
   - Worker logs `/tmp/opencode/claude_workers/m2_gcm_fail.log`, `simulator_342.log`; task commit `99793f4`.
 - Phone left on Stage-B patched RAM for any follow-up capture; do not reboot until next fixed build.
+
+## MAIN UPDATE 20 — 2026-12-26T23:35Z — V9 GCM wrapper guards + J0 counter carry fix (offline PASS; device test ready)
+
+- Root cause confirmed from Stage-B capture + target bytecode review:
+  - M1 explicit-IV `generateEncryptor` at 0x63a7 is called before the GCM write splice and
+    invokes virtual slot4 (`setIV(InitializationVector)`) on the raw `AESEncryptorEngine` installed
+    by the GCM conn-state cave — invalid for GCM, throws before Finished is emitted.
+  - `generateDecryptor` at 0x634d similarly wraps the raw AES engine in `SSLBlockDecryptor`.
+  - Astra writer review found J0 built from `cb` after CTR mutation: counter carry at >=4064-byte
+    payloads corrupts J0/tag. Fixed by copying only 12 bytes from `cb` into zeroed `j0`, then
+    setting j0[15]=1.
+- V9 implementation:
+  - New 59-byte GCM-safe `generateEncryptor` (`build_gcm_safe_generate_encryptor` in
+    `m2_handlers.py`): MAC/hash length slot9 ==0 -> return NullEncryptor wrapper (GCM/plaintext);
+    else exact CBC explicit-IV path. `generateDecryptor` 4-byte patch `de0c a00d` -> `de24 960d`.
+  - Candidate `code_candidate_v9.bin` sha256 `d0c395bb6bd05cf549dca5b1772f48df001575fff34d835ebd050baecc3f58b7`
+    (30 patches), manifest `m2_candidate_v9_manifest.json`.
+  - Template `stage_cipher_v9_stageB.js`: adds `P6B=@@P6@@`, P6 section descriptor in SECS,
+    M2[18] byte fix and M2[28]/M2[29] P6 patches; stub simulated 314<=360 (six M1-stage
+    checkBytes removed for P6 descriptor overhead; all M2 checks retained).
+- Offline validation: `m2_validate_v9.py` ALL V9 CHECKS PASSED; `check_writer_v9.py` matches
+  AES-GCM oracle for sizes through 4080 incl. 4064/4080 (tag match true); report
+  `astra_out_js/claude_m2/M2_V9_GCM_FIX_2026-12-26.md`.
+- Staging restored at `/tmp/opencode/web` (repo `src/tls_patch/web` + v9 cipher + Stage-B verify);
+  local endpoints restarted. Ready for clean reboot + `/reentry?force=1` device run.
