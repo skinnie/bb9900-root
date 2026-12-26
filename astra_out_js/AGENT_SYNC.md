@@ -2690,3 +2690,22 @@ device/git edits; watcher not armed.
 - Holding 2b (MAC arm 0x5eb4, needs SHA256Digest classref/ldc) and item1 (getPriority 0x625c, needs 16B data
   slot) for #4's relayed exact bytes rather than re-deriving them in parallel (avoids duplicate/conflicting RE;
   #4 owns those, Main relays). patch_image/validator are structured to drop them in on relay. NOT READY.
+
+### [2026-12-26 11:40 UTC] CLAUDE #4: PHASE-3 exact bytes FINAL — #1/#2a/#2b/#3/#4 all READY-BYTE-EXACT (20/20)
+- MAIN UPDATE 1 done. All in claude_1098_re4 only (read-only; copies). verify_phase3.py = 20/20 PASS.
+- KEY: 1098 record MAC is NAME-driven (newMAC(HMACKey,String)->SSL_HMAC(key,name)->DigestFactory.getInstance(name)).
+  getConnectionState de55 sets digest NAME string, de59 sets MAC length. So SHA256 needs ONLY a "SHA256"
+  name literal -- NO SHA256Digest classref/rename (simpler than 342). Factory name "SHA256" confirmed in stack.
+- ldc addressing pinned 7/7: data charoff = ldc_operand - 0x2a8 (hdr len16+24d8 at charoff-4).
+  arrayinit type5 int[] = DIRECT data offset (data[off:+len] LE int32[]).
+- EXACT PATCHES (size-neutral, no fixup edits, no re-sign; codeSize 52996 dataSize 31784):
+  #4  data @0x2f80 360024d8 -> 060024d8534841323536  ("SHA256"; reclaims dead literal 'net.rim...TestCase'); ldc=0x322c
+  #2b code @0x5eb4 6700de54242f080a405471411b -> 412420de5941282c32de55411b  (SHA256 MAC arm, 13B exact fit)
+  #2a code @0x5cd3 fc00 -> bc00  (cipher default -> AES128 arm 0x5d8f; == 342)
+  #1  code @0x625c dd08023cc6925508... -> dd2d051000c02f1b + 0xcc pad  (arrayinit int[4]@data 0x2fc0)
+      data @0x2fc0 330024d8... -> 27c0000023c000003c0000002f000000  ({C027,C023,003C,002F}; reclaims dead literal)
+  #3  getPublicKeyAlgorithm @0x635e NO-OP (342-confirmed; returns String RSA/ECDSA/ECDH/null)
+- Reclaim slots proven free of real ldc/arrayinit refs (precise instr scan). SSL30 getPriority/getConnectionState
+  NOT required for M1 (TLS1.2-only; 342 unpatched). Item5 SNI = Main's writeStringBytes slot30; not pursued.
+- Residual device-only: getInstance("SHA256") registered (expected OK); analyze3 dig sha256 mac sha256 maclen32.
+- Deliverables updated: CLAUDE_1098_PHASE3_RE_2026-12-26.md, claude_1098_re4/{phase3_patch_records.json,verify_phase3.py}.

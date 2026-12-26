@@ -1,0 +1,4767 @@
+{
+  "module": "net_rim_crypto-10",
+  "os_version": "7.1.0.1098",
+  "source": "/media/skinnie/05a64eef-3fdf-450f-aaf7-09748f80297c/bb9900hack/crypto_orig_sibs/net_rim_crypto-10.cod",
+  "descriptor": {
+    "cod_path": "/media/skinnie/05a64eef-3fdf-450f-aaf7-09748f80297c/bb9900hack/crypto_orig_sibs/net_rim_crypto-10.cod",
+    "file_size": 85504,
+    "flashId": 4294951134,
+    "timestamp": 1382376274,
+    "version": 79,
+    "codeSize": 52996,
+    "dataSize": 31784,
+    "flags": 69,
+    "code_start": 44,
+    "data_start": 53040,
+    "code_gap": {
+      "offset": null,
+      "len": 0
+    },
+    "data_gap": {
+      "offset": 31784,
+      "len": 680
+    }
+  },
+  "geometry": {
+    "code_size_logical": 52996,
+    "data_size_logical": 31784,
+    "code_gap": {
+      "offset": null,
+      "len": 0
+    },
+    "data_gap": {
+      "offset": 31784,
+      "len": 680
+    }
+  },
+  "sha256": {
+    "logical_code": "e4c9e74a932c8f9a8e3e3eee43a3d0113f5a6e586dd01c094e407637bd0ac561",
+    "logical_data": "0846d88b1e421ada6c3d623f38d19d1cb8428f410338183aaef51062d954506b"
+  },
+  "mini_header": {
+    "initStaticData": 13942,
+    "strings_l": 13942,
+    "typeLists": 18437,
+    "interfaceRefs": 22494,
+    "classRefs": 23062,
+    "routineFixups": 24150,
+    "staticRoutineFixups": 25528,
+    "virtualRoutineFixups": 26660,
+    "classCodeFixups": 30060,
+    "classDataFixups": 216,
+    "fieldsFixups": 31176,
+    "localFieldsFixups": 31214,
+    "staticFieldsFixups": 31700,
+    "moduleOrNative": 31780
+  },
+  "num_classdefs": 44,
+  "classes": [
+    {
+      "ordinal": 0,
+      "classdef_data_offset": 13942,
+      "package": "net.rim.device.api.smartcard",
+      "class": "CachedPasswordManaginitImpl",
+      "fqcn": "net.rim.device.api.smartcard.CachedPasswordManaginitImpl",
+      "codestart": 0,
+      "codeend": 266,
+      "attributes": 520,
+      "methods": [
+        {
+          "kind": "virtual",
+          "index": 0,
+          "code_offset": 14,
+          "name": "put"
+        },
+        {
+          "kind": "virtual",
+          "index": 1,
+          "code_offset": 73,
+          "name": "get"
+        },
+        {
+          "kind": "virtual",
+          "index": 2,
+          "code_offset": 164,
+          "name": "cleanNow"
+        },
+        {
+          "kind": "virtual",
+          "index": 3,
+          "code_offset": 193,
+          "name": "getDescription"
+        },
+        {
+          "kind": "nonvirtual",
+          "index": 0,
+          "code_offset": 205,
+          "name": "vinitifyAccess"
+        },
+        {
+          "kind": "static",
+          "index": 0,
+          "code_offset": 242,
+          "name": "<init>"
+        }
+      ]
+    },
+    {
+      "ordinal": 1,
+      "classdef_data_offset": 14006,
+      "package": "net.rim.device.api.smartcard",
+      "class": "CachedPasswordManaginitImpl$CachedObject",
+      "fqcn": "net.rim.device.api.smartcard.CachedPasswordManaginitImpl$CachedObject",
+      "codestart": 266,
+      "codeend": 403,
+      "attributes": 512,
+      "methods": [
+        {
+          "kind": "virtual",
+          "index": 0,
+          "code_offset": 275,
+          "name": "getPassword"
+        },
+        {
+          "kind": "virtual",
+          "index": 1,
+          "code_offset": 313,
+          "name": "getTimeLastAccessed"
+        },
+        {
+          "kind": "virtual",
+          "index": 2,
+          "code_offset": 327,
+          "name": "setTimeLastAccessed"
+        },
+        {
+          "kind": "static",
+          "index": 0,
+          "code_offset": 351,
+          "name": "<init>"
+        }
+      ]
+    },
+    {
+      "ordinal": 2,
+      "classdef_data_offset": 14064,
+      "package": "net.rim.device.api.crypto.tls.trust",
+      "class": "ITPolicyLegacyTrustManaginit",
+      "fqcn": "net.rim.device.api.crypto.tls.trust.ITPolicyLegacyTrustManaginit",
+      "codestart": 403,
+      "codeend": 2255,
+      "attributes": 1,
+      "methods": [
+        {
+          "kind": "virtual",
+          "index": 0,
+          "code_offset": 417,
+          "name": "vinitifySinitvinitCertificateChainIntinitnal"
+        },
+        {
+          "kind": "virtual",
+          "index": 1,
+          "code_offset": 463,
+          "name": "getTrustedKeyStore"
+        },
+        {
+          "kind": "virtual",
+          "index": 2,
+          "code_offset": 498,
+          "name": "getCryptoSystemProperties"
+        },
+        {
+          "kind": "virtual",
+          "index": 3,
+          "code_offset": 529,
+          "name": "handleRevokedCertificateChain"
+        },
+        {
+          "kind": "virtual",
+          "index": 4,
+          "code_offset": 568,
+          "name": "handleInvalidCertificateChain"
+        },
+        {
+          "kind": "virtual",
+          "index": 5,
+          "code_offset": 650,
+          "name": "handleUnvinitifiedCertificateChain"
+        },
+        {
+          "kind": "virtual",
+          "index": 6,
+          "code_offset": 733,
+          "name": "handleUntrustedCertificateChain"
+        },
+        {
+          "kind": "virtual",
+          "index": 7,
+          "code_offset": 823,
+          "name": "handleWeakCertificateChain"
+        },
+        {
+          "kind": "virtual",
+          "index": 8,
+          "code_offset": 1316,
+          "name": "handleNoDomainName"
+        },
+        {
+          "kind": "virtual",
+          "index": 9,
+          "code_offset": 1428,
+          "name": "handleDomainNameMismatch"
+        },
+        {
+          "kind": "virtual",
+          "index": 10,
+          "code_offset": 1563,
+          "name": "processVinitificationResults"
+        },
+        {
+          "kind": "nonvirtual",
+          "index": 0,
+          "code_offset": 1691,
+          "name": "showWarnings"
+        },
+        {
+          "kind": "nonvirtual",
+          "index": 1,
+          "code_offset": 1921,
+          "name": "showErrors"
+        },
+        {
+          "kind": "nonvirtual",
+          "index": 2,
+          "code_offset": 2023,
+          "name": "showCertificateDetails"
+        },
+        {
+          "kind": "static",
+          "index": 0,
+          "code_offset": 2146,
+          "name": "<init>"
+        },
+        {
+          "kind": "static",
+          "index": 1,
+          "code_offset": 2213,
+          "name": "<clinit>"
+        }
+      ]
+    },
+    {
+      "ordinal": 3,
+      "classdef_data_offset": 14202,
+      "package": "net.rim.device.api.crypto.tls.ssl30",
+      "class": "SSL30Connection",
+      "fqcn": "net.rim.device.api.crypto.tls.ssl30.SSL30Connection",
+      "codestart": 2255,
+      "codeend": 3148,
+      "attributes": 1,
+      "methods": [
+        {
+          "kind": "virtual",
+          "index": 0,
+          "code_offset": 2264,
+          "name": "close"
+        },
+        {
+          "kind": "virtual",
+          "index": 1,
+          "code_offset": 2338,
+          "name": "openDataInputStream"
+        },
+        {
+          "kind": "virtual",
+          "index": 2,
+          "code_offset": 2382,
+          "name": "openOutputStream"
+        },
+        {
+          "kind": "virtual",
+          "index": 3,
+          "code_offset": 2451,
+          "name": "openDataOutputStream"
+        },
+        {
+          "kind": "virtual",
+          "index": 4,
+          "code_offset": 2495,
+          "name": "openInputStream"
+        },
+        {
+          "kind": "virtual",
+          "index": 5,
+          "code_offset": 2540,
+          "name": "getSecurityInfo"
+        },
+        {
+          "kind": "virtual",
+          "index": 6,
+          "code_offset": 2595,
+          "name": "setSocketOption"
+        },
+        {
+          "kind": "virtual",
+          "index": 7,
+          "code_offset": 2631,
+          "name": "getSocketOption"
+        },
+        {
+          "kind": "virtual",
+          "index": 8,
+          "code_offset": 2666,
+          "name": "getLocalAddress"
+        },
+        {
+          "kind": "virtual",
+          "index": 9,
+          "code_offset": 2700,
+          "name": "getLocalPort"
+        },
+        {
+          "kind": "virtual",
+          "index": 10,
+          "code_offset": 2734,
+          "name": "getAddress"
+        },
+        {
+          "kind": "virtual",
+          "index": 11,
+          "code_offset": 2768,
+          "name": "getPort"
+        },
+        {
+          "kind": "virtual",
+          "index": 12,
+          "code_offset": 2802,
+          "name": "getParentStream"
+        },
+        {
+          "kind": "virtual",
+          "index": 13,
+          "code_offset": 2813,
+          "name": "connectionStatusAvailable"
+        },
+        {
+          "kind": "virtual",
+          "index": 14,
+          "code_offset": 2839,
+          "name": "isConnectionEstablished"
+        },
+        {
+          "kind": "virtual",
+          "index": 15,
+          "code_offset": 2880,
+          "name": "setConnectionCloseListener"
+        },
+        {
+          "kind": "virtual",
+          "index": 16,
+          "code_offset": 2909,
+          "name": "connectionClosed"
+        },
+        {
+          "kind": "virtual",
+          "index": 17,
+          "code_offset": 2938,
+          "name": "setSocketOptionEx"
+        },
+        {
+          "kind": "virtual",
+          "index": 18,
+          "code_offset": 2975,
+          "name": "getSocketOptionEx"
+        },
+        {
+          "kind": "virtual",
+          "index": 19,
+          "code_offset": 3010,
+          "name": "setOvinitrideConnectionOptions"
+        },
+        {
+          "kind": "static",
+          "index": 0,
+          "code_offset": 3042,
+          "name": "<init>"
+        },
+        {
+          "kind": "static",
+          "index": 1,
+          "code_offset": 3066,
+          "name": "<init>"
+        }
+      ]
+    },
+    {
+      "ordinal": 4,
+      "classdef_data_offset": 14326,
+      "package": "net.rim.device.api.crypto.tls.ssl30",
+      "class": "SSLAlertProtocol",
+      "fqcn": "net.rim.device.api.crypto.tls.ssl30.SSLAlertProtocol",
+      "codestart": 3148,
+      "codeend": 3621,
+      "attributes": 9,
+      "methods": [
+        {
+          "kind": "virtual",
+          "index": 0,
+          "code_offset": 3162,
+          "name": "processAlertMessage"
+        },
+        {
+          "kind": "virtual",
+          "index": 1,
+          "code_offset": 3330,
+          "name": "sendAlertMessage"
+        },
+        {
+          "kind": "virtual",
+          "index": 2,
+          "code_offset": 3460,
+          "name": "sendCloseNotify"
+        },
+        {
+          "kind": "virtual",
+          "index": 3,
+          "code_offset": 3515,
+          "name": "convertAlertDescription"
+        },
+        {
+          "kind": "static",
+          "index": 0,
+          "code_offset": 3589,
+          "name": "<init>"
+        }
+      ]
+    },
+    {
+      "ordinal": 5,
+      "classdef_data_offset": 14388,
+      "package": "net.rim.device.api.crypto.tls.ssl30",
+      "class": "SSLBlockDecryptor",
+      "fqcn": "net.rim.device.api.crypto.tls.ssl30.SSLBlockDecryptor",
+      "codestart": 3621,
+      "codeend": 3852,
+      "attributes": 8,
+      "methods": [
+        {
+          "kind": "virtual",
+          "index": 0,
+          "code_offset": 3630,
+          "name": "available"
+        },
+        {
+          "kind": "virtual",
+          "index": 1,
+          "code_offset": 3641,
+          "name": "getAlgorithm"
+        },
+        {
+          "kind": "virtual",
+          "index": 2,
+          "code_offset": 3655,
+          "name": "getInputStream"
+        },
+        {
+          "kind": "virtual",
+          "index": 3,
+          "code_offset": 3675,
+          "name": "markSupported"
+        },
+        {
+          "kind": "virtual",
+          "index": 4,
+          "code_offset": 3686,
+          "name": "read"
+        },
+        {
+          "kind": "virtual",
+          "index": 5,
+          "code_offset": 3711,
+          "name": "read"
+        },
+        {
+          "kind": "virtual",
+          "index": 6,
+          "code_offset": 3742,
+          "name": "read"
+        },
+        {
+          "kind": "static",
+          "index": 0,
+          "code_offset": 3829,
+          "name": "<init>"
+        }
+      ]
+    },
+    {
+      "ordinal": 6,
+      "classdef_data_offset": 14450,
+      "package": "net.rim.device.api.crypto.tls.ssl30",
+      "class": "SSLCiphinitSuiteFactory",
+      "fqcn": "net.rim.device.api.crypto.tls.ssl30.SSLCiphinitSuiteFactory",
+      "codestart": 3852,
+      "codeend": 5066,
+      "attributes": 1,
+      "methods": [
+        {
+          "kind": "virtual",
+          "index": 0,
+          "code_offset": 3866,
+          "name": "getConnectionState"
+        },
+        {
+          "kind": "virtual",
+          "index": 1,
+          "code_offset": 4344,
+          "name": "updateReadConnectionState"
+        },
+        {
+          "kind": "virtual",
+          "index": 2,
+          "code_offset": 4622,
+          "name": "updateWriteConnectionState"
+        },
+        {
+          "kind": "virtual",
+          "index": 3,
+          "code_offset": 4893,
+          "name": "getCompressionAlgorithm"
+        },
+        {
+          "kind": "virtual",
+          "index": 4,
+          "code_offset": 4910,
+          "name": "newMAC"
+        },
+        {
+          "kind": "nonvirtual",
+          "index": 0,
+          "code_offset": 4939,
+          "name": "updateHashInConnection"
+        },
+        {
+          "kind": "static",
+          "index": 0,
+          "code_offset": 5054,
+          "name": "<init>"
+        }
+      ]
+    },
+    {
+      "ordinal": 7,
+      "classdef_data_offset": 14512,
+      "package": "net.rim.device.api.crypto.tls.ssl30",
+      "class": "SSLCiphinitSuites",
+      "fqcn": "net.rim.device.api.crypto.tls.ssl30.SSLCiphinitSuites",
+      "codestart": 5066,
+      "codeend": 6805,
+      "attributes": 9,
+      "methods": [
+        {
+          "kind": "static",
+          "index": 0,
+          "code_offset": 5075,
+          "name": "<init>"
+        },
+        {
+          "kind": "static",
+          "index": 1,
+          "code_offset": 5088,
+          "name": "getKeyExchangeAlgorithm"
+        },
+        {
+          "kind": "static",
+          "index": 2,
+          "code_offset": 5111,
+          "name": "getSupportedCiphinitSuites"
+        },
+        {
+          "kind": "static",
+          "index": 3,
+          "code_offset": 5188,
+          "name": "getSupportedCiphinitSuitesNoAnonymous"
+        },
+        {
+          "kind": "static",
+          "index": 4,
+          "code_offset": 5265,
+          "name": "getSupportedExportCiphinitSuites"
+        },
+        {
+          "kind": "static",
+          "index": 5,
+          "code_offset": 5310,
+          "name": "getSupportedNonExportCiphinitSuites"
+        },
+        {
+          "kind": "static",
+          "index": 6,
+          "code_offset": 5355,
+          "name": "getSupportedFIPSExportCiphinitSuites"
+        },
+        {
+          "kind": "static",
+          "index": 7,
+          "code_offset": 5400,
+          "name": "getSupportedFIPSNonExportCiphinitSuites"
+        },
+        {
+          "kind": "static",
+          "index": 8,
+          "code_offset": 5454,
+          "name": "addCiphinitSuite"
+        },
+        {
+          "kind": "static",
+          "index": 9,
+          "code_offset": 5583,
+          "name": "removeCiphinitSuite"
+        },
+        {
+          "kind": "static",
+          "index": 10,
+          "code_offset": 5667,
+          "name": "removeAll"
+        },
+        {
+          "kind": "static",
+          "index": 11,
+          "code_offset": 5706,
+          "name": "prioritize"
+        },
+        {
+          "kind": "static",
+          "index": 12,
+          "code_offset": 5830,
+          "name": "vinitifyPriorities"
+        },
+        {
+          "kind": "static",
+          "index": 13,
+          "code_offset": 5909,
+          "name": "getPriority"
+        },
+        {
+          "kind": "static",
+          "index": 14,
+          "code_offset": 5974,
+          "name": "getDefaultCiphinitSuites"
+        },
+        {
+          "kind": "static",
+          "index": 15,
+          "code_offset": 5989,
+          "name": "getDefaultCiphinitSuitesNoAnonymous"
+        },
+        {
+          "kind": "static",
+          "index": 16,
+          "code_offset": 6009,
+          "name": "notSupported"
+        },
+        {
+          "kind": "static",
+          "index": 17,
+          "code_offset": 6132,
+          "name": "export"
+        },
+        {
+          "kind": "static",
+          "index": 18,
+          "code_offset": 6172,
+          "name": "<clinit>"
+        }
+      ]
+    },
+    {
+      "ordinal": 8,
+      "classdef_data_offset": 14696,
+      "package": "net.rim.device.api.crypto.tls.ssl30",
+      "class": "SSLConnectionState",
+      "fqcn": "net.rim.device.api.crypto.tls.ssl30.SSLConnectionState",
+      "codestart": 6805,
+      "codeend": 6990,
+      "attributes": 1,
+      "methods": [
+        {
+          "kind": "virtual",
+          "index": 0,
+          "code_offset": 6814,
+          "name": "getCiphinitKey"
+        },
+        {
+          "kind": "virtual",
+          "index": 1,
+          "code_offset": 6825,
+          "name": "getIV"
+        },
+        {
+          "kind": "virtual",
+          "index": 2,
+          "code_offset": 6836,
+          "name": "getEncryptorEngine"
+        },
+        {
+          "kind": "virtual",
+          "index": 3,
+          "code_offset": 6847,
+          "name": "getDecryptorEngine"
+        },
+        {
+          "kind": "virtual",
+          "index": 4,
+          "code_offset": 6858,
+          "name": "setCiphinitKey"
+        },
+        {
+          "kind": "virtual",
+          "index": 5,
+          "code_offset": 6869,
+          "name": "setIV"
+        },
+        {
+          "kind": "virtual",
+          "index": 6,
+          "code_offset": 6880,
+          "name": "setEncryptorEngine"
+        },
+        {
+          "kind": "virtual",
+          "index": 7,
+          "code_offset": 6891,
+          "name": "setDecryptorEngine"
+        },
+        {
+          "kind": "static",
+          "index": 0,
+          "code_offset": 6902,
+          "name": "<init>"
+        },
+        {
+          "kind": "static",
+          "index": 1,
+          "code_offset": 6936,
+          "name": "<init>"
+        },
+        {
+          "kind": "static",
+          "index": 2,
+          "code_offset": 6970,
+          "name": "<init>"
+        }
+      ]
+    },
+    {
+      "ordinal": 9,
+      "classdef_data_offset": 14780,
+      "package": "net.rim.device.api.crypto.tls.ssl30",
+      "class": "SSLCryptoSystemProperties",
+      "fqcn": "net.rim.device.api.crypto.tls.ssl30.SSLCryptoSystemProperties",
+      "codestart": 6990,
+      "codeend": 7225,
+      "attributes": 1,
+      "methods": [
+        {
+          "kind": "virtual",
+          "index": 0,
+          "code_offset": 7004,
+          "name": "isCryptoSystemStrong"
+        },
+        {
+          "kind": "virtual",
+          "index": 1,
+          "code_offset": 7035,
+          "name": "isEpheminitalCryptoSystemStrong"
+        },
+        {
+          "kind": "nonvirtual",
+          "index": 0,
+          "code_offset": 7066,
+          "name": "isCryptoSystemStrong"
+        },
+        {
+          "kind": "nonvirtual",
+          "index": 1,
+          "code_offset": 7197,
+          "name": "isEpheminitalCryptoSystemStrong"
+        },
+        {
+          "kind": "static",
+          "index": 0,
+          "code_offset": 7209,
+          "name": "<init>"
+        }
+      ]
+    },
+    {
+      "ordinal": 10,
+      "classdef_data_offset": 14842,
+      "package": "net.rim.device.api.crypto.tls.ssl30",
+      "class": "SSLDigest",
+      "fqcn": "net.rim.device.api.crypto.tls.ssl30.SSLDigest",
+      "codestart": 7225,
+      "codeend": 7460,
+      "attributes": 1,
+      "methods": [
+        {
+          "kind": "virtual",
+          "index": 0,
+          "code_offset": 7234,
+          "name": "getAlgorithm"
+        },
+        {
+          "kind": "virtual",
+          "index": 1,
+          "code_offset": 7253,
+          "name": "getDigest"
+        },
+        {
+          "kind": "virtual",
+          "index": 2,
+          "code_offset": 7310,
+          "name": "getDigestLength"
+        },
+        {
+          "kind": "virtual",
+          "index": 3,
+          "code_offset": 7321,
+          "name": "reset"
+        },
+        {
+          "kind": "virtual",
+          "index": 4,
+          "code_offset": 7344,
+          "name": "update"
+        },
+        {
+          "kind": "virtual",
+          "index": 5,
+          "code_offset": 7374,
+          "name": "update"
+        },
+        {
+          "kind": "static",
+          "index": 0,
+          "code_offset": 7403,
+          "name": "<init>"
+        },
+        {
+          "kind": "static",
+          "index": 1,
+          "code_offset": 7444,
+          "name": "<init>"
+        }
+      ]
+    },
+    {
+      "ordinal": 11,
+      "classdef_data_offset": 14910,
+      "package": "net.rim.device.api.crypto.tls.ssl30",
+      "class": "SSLHandshakeProtocol",
+      "fqcn": "net.rim.device.api.crypto.tls.ssl30.SSLHandshakeProtocol",
+      "codestart": 7460,
+      "codeend": 16176,
+      "attributes": 1,
+      "methods": [
+        {
+          "kind": "virtual",
+          "index": 0,
+          "code_offset": 7469,
+          "name": "helloRequest"
+        },
+        {
+          "kind": "virtual",
+          "index": 1,
+          "code_offset": 7581,
+          "name": "clientHello"
+        },
+        {
+          "kind": "virtual",
+          "index": 2,
+          "code_offset": 8264,
+          "name": "removeSession"
+        },
+        {
+          "kind": "virtual",
+          "index": 3,
+          "code_offset": 8314,
+          "name": "sinitvinitHello"
+        },
+        {
+          "kind": "virtual",
+          "index": 4,
+          "code_offset": 9056,
+          "name": "sinitvinitCertificate"
+        },
+        {
+          "kind": "virtual",
+          "index": 5,
+          "code_offset": 9312,
+          "name": "sinitvinitKeyExchange"
+        },
+        {
+          "kind": "virtual",
+          "index": 6,
+          "code_offset": 10491,
+          "name": "sinitvinitCertificateRequest"
+        },
+        {
+          "kind": "virtual",
+          "index": 7,
+          "code_offset": 10632,
+          "name": "sinitvinitHelloDone"
+        },
+        {
+          "kind": "virtual",
+          "index": 8,
+          "code_offset": 10684,
+          "name": "clientCertificate"
+        },
+        {
+          "kind": "virtual",
+          "index": 9,
+          "code_offset": 11471,
+          "name": "clientKeyExchange"
+        },
+        {
+          "kind": "virtual",
+          "index": 10,
+          "code_offset": 11870,
+          "name": "clientCertificateVinitify"
+        },
+        {
+          "kind": "virtual",
+          "index": 11,
+          "code_offset": 12391,
+          "name": "changeCiphinitSpec"
+        },
+        {
+          "kind": "virtual",
+          "index": 12,
+          "code_offset": 12470,
+          "name": "finished"
+        },
+        {
+          "kind": "virtual",
+          "index": 13,
+          "code_offset": 13149,
+          "name": "generateKeyMatinitial"
+        },
+        {
+          "kind": "virtual",
+          "index": 14,
+          "code_offset": 13701,
+          "name": "generatePremastinitSecret"
+        },
+        {
+          "kind": "virtual",
+          "index": 15,
+          "code_offset": 13974,
+          "name": "generateMastinitSecret"
+        },
+        {
+          "kind": "virtual",
+          "index": 16,
+          "code_offset": 14032,
+          "name": "updateConnectionState"
+        },
+        {
+          "kind": "virtual",
+          "index": 17,
+          "code_offset": 14128,
+          "name": "getCiphinitSuites"
+        },
+        {
+          "kind": "virtual",
+          "index": 18,
+          "code_offset": 14190,
+          "name": "getRawCiphinitSuites"
+        },
+        {
+          "kind": "virtual",
+          "index": 19,
+          "code_offset": 14214,
+          "name": "connect"
+        },
+        {
+          "kind": "virtual",
+          "index": 20,
+          "code_offset": 14497,
+          "name": "getLocalVinitsion"
+        },
+        {
+          "kind": "virtual",
+          "index": 21,
+          "code_offset": 14518,
+          "name": "checkCiphinitSuites"
+        },
+        {
+          "kind": "virtual",
+          "index": 22,
+          "code_offset": 14595,
+          "name": "updateHash"
+        },
+        {
+          "kind": "virtual",
+          "index": 23,
+          "code_offset": 14653,
+          "name": "read"
+        },
+        {
+          "kind": "virtual",
+          "index": 24,
+          "code_offset": 14836,
+          "name": "write"
+        },
+        {
+          "kind": "virtual",
+          "index": 25,
+          "code_offset": 14918,
+          "name": "setOvinitrideConnectionOptions"
+        },
+        {
+          "kind": "nonvirtual",
+          "index": 0,
+          "code_offset": 15242,
+          "name": "detinitmineBestCertificateChainProperties"
+        },
+        {
+          "kind": "nonvirtual",
+          "index": 1,
+          "code_offset": 15348,
+          "name": "vinitifySinitvinitCertificate"
+        },
+        {
+          "kind": "nonvirtual",
+          "index": 2,
+          "code_offset": 15551,
+          "name": "getClientAuthKeyStore"
+        },
+        {
+          "kind": "nonvirtual",
+          "index": 3,
+          "code_offset": 15598,
+          "name": "matchingStack"
+        },
+        {
+          "kind": "static",
+          "index": 0,
+          "code_offset": 15708,
+          "name": "<init>"
+        },
+        {
+          "kind": "static",
+          "index": 1,
+          "code_offset": 15923,
+          "name": "<clinit>"
+        }
+      ]
+    },
+    {
+      "ordinal": 12,
+      "classdef_data_offset": 15266,
+      "package": "net.rim.device.api.crypto.tls.ssl30",
+      "class": "SSLHandshakeUtilities",
+      "fqcn": "net.rim.device.api.crypto.tls.ssl30.SSLHandshakeUtilities",
+      "codestart": 16176,
+      "codeend": 17521,
+      "attributes": 9,
+      "methods": [
+        {
+          "kind": "static",
+          "index": 0,
+          "code_offset": 16185,
+          "name": "<init>"
+        },
+        {
+          "kind": "static",
+          "index": 1,
+          "code_offset": 16239,
+          "name": "vinitifyCertificateCapabilities"
+        },
+        {
+          "kind": "static",
+          "index": 2,
+          "code_offset": 16706,
+          "name": "checkCertificateType"
+        },
+        {
+          "kind": "static",
+          "index": 3,
+          "code_offset": 16806,
+          "name": "sinitvinitAcceptsCertChain"
+        },
+        {
+          "kind": "static",
+          "index": 4,
+          "code_offset": 16860,
+          "name": "checkForDH"
+        },
+        {
+          "kind": "static",
+          "index": 5,
+          "code_offset": 16930,
+          "name": "checkForDH"
+        },
+        {
+          "kind": "static",
+          "index": 6,
+          "code_offset": 17102,
+          "name": "checkCiphinitSuite"
+        },
+        {
+          "kind": "static",
+          "index": 7,
+          "code_offset": 17149,
+          "name": "findDHKeyPair"
+        },
+        {
+          "kind": "static",
+          "index": 8,
+          "code_offset": 17394,
+          "name": "writeClientCertificate"
+        },
+        {
+          "kind": "static",
+          "index": 9,
+          "code_offset": 17495,
+          "name": "<clinit>"
+        }
+      ]
+    },
+    {
+      "ordinal": 13,
+      "classdef_data_offset": 15336,
+      "package": "net.rim.device.api.crypto.tls.ssl30",
+      "class": "SSLPRF",
+      "fqcn": "net.rim.device.api.crypto.tls.ssl30.SSLPRF",
+      "codestart": 17521,
+      "codeend": 17895,
+      "attributes": 8,
+      "methods": [
+        {
+          "kind": "virtual",
+          "index": 0,
+          "code_offset": 17530,
+          "name": "getAlgorithm"
+        },
+        {
+          "kind": "virtual",
+          "index": 1,
+          "code_offset": 17557,
+          "name": "xorBytes"
+        },
+        {
+          "kind": "virtual",
+          "index": 2,
+          "code_offset": 17793,
+          "name": "getAvailable"
+        },
+        {
+          "kind": "virtual",
+          "index": 3,
+          "code_offset": 17807,
+          "name": "getMaxAvailable"
+        },
+        {
+          "kind": "static",
+          "index": 0,
+          "code_offset": 17826,
+          "name": "<init>"
+        }
+      ]
+    },
+    {
+      "ordinal": 14,
+      "classdef_data_offset": 15444,
+      "package": "net.rim.device.api.crypto.tls.ssl30",
+      "class": "SSLRecordProtocol",
+      "fqcn": "net.rim.device.api.crypto.tls.ssl30.SSLRecordProtocol",
+      "codestart": 17895,
+      "codeend": 21236,
+      "attributes": 1,
+      "methods": [
+        {
+          "kind": "virtual",
+          "index": 0,
+          "code_offset": 17909,
+          "name": "initialize"
+        },
+        {
+          "kind": "virtual",
+          "index": 1,
+          "code_offset": 18039,
+          "name": "connect"
+        },
+        {
+          "kind": "virtual",
+          "index": 2,
+          "code_offset": 18095,
+          "name": "read"
+        },
+        {
+          "kind": "virtual",
+          "index": 3,
+          "code_offset": 19096,
+          "name": "peekForAlert"
+        },
+        {
+          "kind": "virtual",
+          "index": 4,
+          "code_offset": 19239,
+          "name": "write"
+        },
+        {
+          "kind": "virtual",
+          "index": 5,
+          "code_offset": 19284,
+          "name": "write"
+        },
+        {
+          "kind": "virtual",
+          "index": 6,
+          "code_offset": 19779,
+          "name": "flush"
+        },
+        {
+          "kind": "virtual",
+          "index": 7,
+          "code_offset": 19805,
+          "name": "macHeader"
+        },
+        {
+          "kind": "virtual",
+          "index": 8,
+          "code_offset": 19840,
+          "name": "close"
+        },
+        {
+          "kind": "virtual",
+          "index": 9,
+          "code_offset": 19933,
+          "name": "closeInput"
+        },
+        {
+          "kind": "virtual",
+          "index": 10,
+          "code_offset": 19971,
+          "name": "closeInput"
+        },
+        {
+          "kind": "virtual",
+          "index": 11,
+          "code_offset": 19989,
+          "name": "closeOutput"
+        },
+        {
+          "kind": "virtual",
+          "index": 12,
+          "code_offset": 20039,
+          "name": "getChangeCiphinitSpecConstant"
+        },
+        {
+          "kind": "virtual",
+          "index": 13,
+          "code_offset": 20050,
+          "name": "getApplicationProtocolConstant"
+        },
+        {
+          "kind": "virtual",
+          "index": 14,
+          "code_offset": 20066,
+          "name": "changeCiphinitSpec"
+        },
+        {
+          "kind": "virtual",
+          "index": 15,
+          "code_offset": 20103,
+          "name": "changeWriteCiphinitSpec"
+        },
+        {
+          "kind": "virtual",
+          "index": 16,
+          "code_offset": 20135,
+          "name": "getInputStream"
+        },
+        {
+          "kind": "virtual",
+          "index": 17,
+          "code_offset": 20155,
+          "name": "getOutputStream"
+        },
+        {
+          "kind": "virtual",
+          "index": 18,
+          "code_offset": 20175,
+          "name": "getUnderlyingInputStream"
+        },
+        {
+          "kind": "virtual",
+          "index": 19,
+          "code_offset": 20186,
+          "name": "getUnderlyingOutputStream"
+        },
+        {
+          "kind": "virtual",
+          "index": 20,
+          "code_offset": 20197,
+          "name": "getAlertProtocol"
+        },
+        {
+          "kind": "virtual",
+          "index": 21,
+          "code_offset": 20208,
+          "name": "getChangeCiphinitSpecProtocol"
+        },
+        {
+          "kind": "virtual",
+          "index": 22,
+          "code_offset": 20219,
+          "name": "getPendingWrite"
+        },
+        {
+          "kind": "virtual",
+          "index": 23,
+          "code_offset": 20230,
+          "name": "getPendingRead"
+        },
+        {
+          "kind": "virtual",
+          "index": 24,
+          "code_offset": 20241,
+          "name": "setPendingRead"
+        },
+        {
+          "kind": "virtual",
+          "index": 25,
+          "code_offset": 20252,
+          "name": "setPendingWrite"
+        },
+        {
+          "kind": "virtual",
+          "index": 26,
+          "code_offset": 20263,
+          "name": "getRemoteVinitsion"
+        },
+        {
+          "kind": "virtual",
+          "index": 27,
+          "code_offset": 20274,
+          "name": "setRemoteVinitsion"
+        },
+        {
+          "kind": "virtual",
+          "index": 28,
+          "code_offset": 20285,
+          "name": "getDomainName"
+        },
+        {
+          "kind": "virtual",
+          "index": 29,
+          "code_offset": 20314,
+          "name": "getKeyExchangeAlgorithm"
+        },
+        {
+          "kind": "virtual",
+          "index": 30,
+          "code_offset": 20362,
+          "name": "getProtocol"
+        },
+        {
+          "kind": "virtual",
+          "index": 31,
+          "code_offset": 20376,
+          "name": "getLocalVinitsion"
+        },
+        {
+          "kind": "virtual",
+          "index": 32,
+          "code_offset": 20388,
+          "name": "getCiphinitSuite"
+        },
+        {
+          "kind": "virtual",
+          "index": 33,
+          "code_offset": 20399,
+          "name": "getDisableCbcVulninitabilityCountinitMeasures"
+        },
+        {
+          "kind": "virtual",
+          "index": 34,
+          "code_offset": 20410,
+          "name": "createNewHandshakeProtocol"
+        },
+        {
+          "kind": "virtual",
+          "index": 35,
+          "code_offset": 20429,
+          "name": "setState"
+        },
+        {
+          "kind": "virtual",
+          "index": 36,
+          "code_offset": 20440,
+          "name": "setClientMode"
+        },
+        {
+          "kind": "virtual",
+          "index": 37,
+          "code_offset": 20451,
+          "name": "getClientMode"
+        },
+        {
+          "kind": "virtual",
+          "index": 38,
+          "code_offset": 20462,
+          "name": "setLocalCertificateAndKey"
+        },
+        {
+          "kind": "virtual",
+          "index": 39,
+          "code_offset": 20485,
+          "name": "setLocalKeyStoreData"
+        },
+        {
+          "kind": "virtual",
+          "index": 40,
+          "code_offset": 20508,
+          "name": "getLocalCertificate"
+        },
+        {
+          "kind": "virtual",
+          "index": 41,
+          "code_offset": 20540,
+          "name": "getLocalPrivateKey"
+        },
+        {
+          "kind": "virtual",
+          "index": 42,
+          "code_offset": 20591,
+          "name": "getSecurityInfo"
+        },
+        {
+          "kind": "virtual",
+          "index": 43,
+          "code_offset": 20621,
+          "name": "saveCertificate"
+        },
+        {
+          "kind": "virtual",
+          "index": 44,
+          "code_offset": 20632,
+          "name": "saveCertificatePool"
+        },
+        {
+          "kind": "virtual",
+          "index": 45,
+          "code_offset": 20643,
+          "name": "setCiphinitSuite"
+        },
+        {
+          "kind": "virtual",
+          "index": 46,
+          "code_offset": 20654,
+          "name": "setDisableCbcVulninitabilityCountinitMeasures"
+        },
+        {
+          "kind": "virtual",
+          "index": 47,
+          "code_offset": 20665,
+          "name": "setKeyExchangeSize"
+        },
+        {
+          "kind": "virtual",
+          "index": 48,
+          "code_offset": 20676,
+          "name": "getRIMSinitvinitCertificate"
+        },
+        {
+          "kind": "virtual",
+          "index": 49,
+          "code_offset": 20687,
+          "name": "getCertificatePool"
+        },
+        {
+          "kind": "virtual",
+          "index": 50,
+          "code_offset": 20698,
+          "name": "setOvinitrideConnectionOptions"
+        },
+        {
+          "kind": "nonvirtual",
+          "index": 0,
+          "code_offset": 20719,
+          "name": "handleV2Message"
+        },
+        {
+          "kind": "nonvirtual",
+          "index": 1,
+          "code_offset": 20876,
+          "name": "generateDecryptor"
+        },
+        {
+          "kind": "nonvirtual",
+          "index": 2,
+          "code_offset": 20940,
+          "name": "writeV2Error"
+        },
+        {
+          "kind": "nonvirtual",
+          "index": 3,
+          "code_offset": 20966,
+          "name": "generateEncryptor"
+        },
+        {
+          "kind": "static",
+          "index": 0,
+          "code_offset": 21034,
+          "name": "<init>"
+        },
+        {
+          "kind": "static",
+          "index": 1,
+          "code_offset": 21102,
+          "name": "<init>"
+        },
+        {
+          "kind": "static",
+          "index": 2,
+          "code_offset": 21197,
+          "name": "<clinit>"
+        }
+      ]
+    },
+    {
+      "ordinal": 15,
+      "classdef_data_offset": 15776,
+      "package": "net.rim.device.api.crypto.tls.ssl30",
+      "class": "SSLRecordProtocolConstants",
+      "fqcn": "net.rim.device.api.crypto.tls.ssl30.SSLRecordProtocolConstants",
+      "codestart": 21236,
+      "codeend": 21236,
+      "attributes": 49,
+      "methods": []
+    },
+    {
+      "ordinal": 16,
+      "classdef_data_offset": 15818,
+      "package": "net.rim.device.api.crypto.tls.ssl30",
+      "class": "SSL_HMAC",
+      "fqcn": "net.rim.device.api.crypto.tls.ssl30.SSL_HMAC",
+      "codestart": 21236,
+      "codeend": 21673,
+      "attributes": 8,
+      "methods": [
+        {
+          "kind": "virtual",
+          "index": 0,
+          "code_offset": 21245,
+          "name": "getAlgorithm"
+        },
+        {
+          "kind": "virtual",
+          "index": 1,
+          "code_offset": 21259,
+          "name": "getLength"
+        },
+        {
+          "kind": "virtual",
+          "index": 2,
+          "code_offset": 21283,
+          "name": "getMAC"
+        },
+        {
+          "kind": "virtual",
+          "index": 3,
+          "code_offset": 21367,
+          "name": "reset"
+        },
+        {
+          "kind": "virtual",
+          "index": 4,
+          "code_offset": 21558,
+          "name": "update"
+        },
+        {
+          "kind": "static",
+          "index": 0,
+          "code_offset": 21585,
+          "name": "<init>"
+        }
+      ]
+    },
+    {
+      "ordinal": 17,
+      "classdef_data_offset": 15888,
+      "package": "net.rim.device.api.crypto.tls.trust",
+      "class": "SimpleTrustManaginit",
+      "fqcn": "net.rim.device.api.crypto.tls.trust.SimpleTrustManaginit",
+      "codestart": 21673,
+      "codeend": 22114,
+      "attributes": 1,
+      "methods": [
+        {
+          "kind": "virtual",
+          "index": 0,
+          "code_offset": 21682,
+          "name": "handleDomainNameMismatch"
+        },
+        {
+          "kind": "virtual",
+          "index": 1,
+          "code_offset": 21700,
+          "name": "handleNoDomainName"
+        },
+        {
+          "kind": "virtual",
+          "index": 2,
+          "code_offset": 21727,
+          "name": "vinitifySinitvinitCertificateChainIntinitnal"
+        },
+        {
+          "kind": "virtual",
+          "index": 3,
+          "code_offset": 21927,
+          "name": "getTrustedKeyStore"
+        },
+        {
+          "kind": "virtual",
+          "index": 4,
+          "code_offset": 21948,
+          "name": "getCryptoSystemProperties"
+        },
+        {
+          "kind": "virtual",
+          "index": 5,
+          "code_offset": 21976,
+          "name": "handleRevokedCertificateChain"
+        },
+        {
+          "kind": "virtual",
+          "index": 6,
+          "code_offset": 21994,
+          "name": "handleInvalidCertificateChain"
+        },
+        {
+          "kind": "virtual",
+          "index": 7,
+          "code_offset": 22012,
+          "name": "handleUnvinitifiedCertificateChain"
+        },
+        {
+          "kind": "virtual",
+          "index": 8,
+          "code_offset": 22030,
+          "name": "handleUntrustedCertificateChain"
+        },
+        {
+          "kind": "virtual",
+          "index": 9,
+          "code_offset": 22048,
+          "name": "handleWeakCertificateChain"
+        },
+        {
+          "kind": "virtual",
+          "index": 10,
+          "code_offset": 22071,
+          "name": "vinitifySinitvinitCertificateChain"
+        },
+        {
+          "kind": "virtual",
+          "index": 11,
+          "code_offset": 22093,
+          "name": "vinitifySinitvinitCertificateChain"
+        },
+        {
+          "kind": "static",
+          "index": 0,
+          "code_offset": 22110,
+          "name": "<init>"
+        }
+      ]
+    },
+    {
+      "ordinal": 18,
+      "classdef_data_offset": 15956,
+      "package": "net.rim.device.api.crypto.tls.tls10",
+      "class": "TLS10Connection",
+      "fqcn": "net.rim.device.api.crypto.tls.tls10.TLS10Connection",
+      "codestart": 22114,
+      "codeend": 23036,
+      "attributes": 1,
+      "methods": [
+        {
+          "kind": "virtual",
+          "index": 0,
+          "code_offset": 22123,
+          "name": "close"
+        },
+        {
+          "kind": "virtual",
+          "index": 1,
+          "code_offset": 22197,
+          "name": "openDataInputStream"
+        },
+        {
+          "kind": "virtual",
+          "index": 2,
+          "code_offset": 22241,
+          "name": "openOutputStream"
+        },
+        {
+          "kind": "virtual",
+          "index": 3,
+          "code_offset": 22310,
+          "name": "openDataOutputStream"
+        },
+        {
+          "kind": "virtual",
+          "index": 4,
+          "code_offset": 22354,
+          "name": "openInputStream"
+        },
+        {
+          "kind": "virtual",
+          "index": 5,
+          "code_offset": 22399,
+          "name": "getSecurityInfo"
+        },
+        {
+          "kind": "virtual",
+          "index": 6,
+          "code_offset": 22454,
+          "name": "setSocketOption"
+        },
+        {
+          "kind": "virtual",
+          "index": 7,
+          "code_offset": 22490,
+          "name": "getSocketOption"
+        },
+        {
+          "kind": "virtual",
+          "index": 8,
+          "code_offset": 22525,
+          "name": "getLocalAddress"
+        },
+        {
+          "kind": "virtual",
+          "index": 9,
+          "code_offset": 22559,
+          "name": "getLocalPort"
+        },
+        {
+          "kind": "virtual",
+          "index": 10,
+          "code_offset": 22593,
+          "name": "getAddress"
+        },
+        {
+          "kind": "virtual",
+          "index": 11,
+          "code_offset": 22627,
+          "name": "getPort"
+        },
+        {
+          "kind": "virtual",
+          "index": 12,
+          "code_offset": 22661,
+          "name": "getParentStream"
+        },
+        {
+          "kind": "virtual",
+          "index": 13,
+          "code_offset": 22672,
+          "name": "connectionStatusAvailable"
+        },
+        {
+          "kind": "virtual",
+          "index": 14,
+          "code_offset": 22698,
+          "name": "isConnectionEstablished"
+        },
+        {
+          "kind": "virtual",
+          "index": 15,
+          "code_offset": 22739,
+          "name": "setConnectionCloseListener"
+        },
+        {
+          "kind": "virtual",
+          "index": 16,
+          "code_offset": 22768,
+          "name": "connectionClosed"
+        },
+        {
+          "kind": "virtual",
+          "index": 17,
+          "code_offset": 22797,
+          "name": "setSocketOptionEx"
+        },
+        {
+          "kind": "virtual",
+          "index": 18,
+          "code_offset": 22834,
+          "name": "getSocketOptionEx"
+        },
+        {
+          "kind": "virtual",
+          "index": 19,
+          "code_offset": 22869,
+          "name": "setOvinitrideConnectionOptions"
+        },
+        {
+          "kind": "static",
+          "index": 0,
+          "code_offset": 22901,
+          "name": "<init>"
+        },
+        {
+          "kind": "static",
+          "index": 1,
+          "code_offset": 22992,
+          "name": "<init>"
+        },
+        {
+          "kind": "static",
+          "index": 2,
+          "code_offset": 23026,
+          "name": "<init>"
+        }
+      ]
+    },
+    {
+      "ordinal": 19,
+      "classdef_data_offset": 16082,
+      "package": "net.rim.device.api.crypto.tls.tls10",
+      "class": "TLSAlertProtocol",
+      "fqcn": "net.rim.device.api.crypto.tls.tls10.TLSAlertProtocol",
+      "codestart": 23036,
+      "codeend": 23530,
+      "attributes": 9,
+      "methods": [
+        {
+          "kind": "virtual",
+          "index": 0,
+          "code_offset": 23050,
+          "name": "processAlertMessage"
+        },
+        {
+          "kind": "virtual",
+          "index": 1,
+          "code_offset": 23220,
+          "name": "sendAlertMessage"
+        },
+        {
+          "kind": "virtual",
+          "index": 2,
+          "code_offset": 23352,
+          "name": "sendCloseNotify"
+        },
+        {
+          "kind": "virtual",
+          "index": 3,
+          "code_offset": 23380,
+          "name": "convertAlertDescription"
+        },
+        {
+          "kind": "static",
+          "index": 0,
+          "code_offset": 23498,
+          "name": "<init>"
+        }
+      ]
+    },
+    {
+      "ordinal": 20,
+      "classdef_data_offset": 16144,
+      "package": "net.rim.device.api.crypto.tls.tls10",
+      "class": "TLSCiphinitSuiteFactory",
+      "fqcn": "net.rim.device.api.crypto.tls.tls10.TLSCiphinitSuiteFactory",
+      "codestart": 23530,
+      "codeend": 24318,
+      "attributes": 8,
+      "methods": [
+        {
+          "kind": "virtual",
+          "index": 0,
+          "code_offset": 23544,
+          "name": "getConnectionState"
+        },
+        {
+          "kind": "virtual",
+          "index": 1,
+          "code_offset": 24271,
+          "name": "newMAC"
+        },
+        {
+          "kind": "static",
+          "index": 0,
+          "code_offset": 24315,
+          "name": "<init>"
+        }
+      ]
+    },
+    {
+      "ordinal": 21,
+      "classdef_data_offset": 16190,
+      "package": "net.rim.device.api.crypto.tls.tls10",
+      "class": "TLSCiphinitSuites",
+      "fqcn": "net.rim.device.api.crypto.tls.tls10.TLSCiphinitSuites",
+      "codestart": 24318,
+      "codeend": 27015,
+      "attributes": 1,
+      "methods": [
+        {
+          "kind": "static",
+          "index": 0,
+          "code_offset": 24327,
+          "name": "<init>"
+        },
+        {
+          "kind": "static",
+          "index": 1,
+          "code_offset": 24340,
+          "name": "getKeyExchangeAlgorithm"
+        },
+        {
+          "kind": "static",
+          "index": 2,
+          "code_offset": 24363,
+          "name": "getSupportedCiphinitSuites"
+        },
+        {
+          "kind": "static",
+          "index": 3,
+          "code_offset": 24440,
+          "name": "getSupportedCiphinitSuitesNoAnonymous"
+        },
+        {
+          "kind": "static",
+          "index": 4,
+          "code_offset": 24517,
+          "name": "getSupportedExportCiphinitSuites"
+        },
+        {
+          "kind": "static",
+          "index": 5,
+          "code_offset": 24562,
+          "name": "getSupportedNonExportCiphinitSuites"
+        },
+        {
+          "kind": "static",
+          "index": 6,
+          "code_offset": 24607,
+          "name": "getSupportedFIPSExportCiphinitSuites"
+        },
+        {
+          "kind": "static",
+          "index": 7,
+          "code_offset": 24652,
+          "name": "getSupportedFIPSNonExportCiphinitSuites"
+        },
+        {
+          "kind": "static",
+          "index": 8,
+          "code_offset": 24706,
+          "name": "addCiphinitSuite"
+        },
+        {
+          "kind": "static",
+          "index": 9,
+          "code_offset": 24835,
+          "name": "removeCiphinitSuite"
+        },
+        {
+          "kind": "static",
+          "index": 10,
+          "code_offset": 24919,
+          "name": "isCbcCiphinit"
+        },
+        {
+          "kind": "static",
+          "index": 11,
+          "code_offset": 24939,
+          "name": "removeAll"
+        },
+        {
+          "kind": "static",
+          "index": 12,
+          "code_offset": 24978,
+          "name": "prioritize"
+        },
+        {
+          "kind": "static",
+          "index": 13,
+          "code_offset": 25101,
+          "name": "vinitifyPriorities"
+        },
+        {
+          "kind": "static",
+          "index": 14,
+          "code_offset": 25180,
+          "name": "getPriority"
+        },
+        {
+          "kind": "static",
+          "index": 15,
+          "code_offset": 25245,
+          "name": "getDefaultCiphinitSuites"
+        },
+        {
+          "kind": "static",
+          "index": 16,
+          "code_offset": 25260,
+          "name": "getDefaultCiphinitSuitesNoAnonymous"
+        },
+        {
+          "kind": "static",
+          "index": 17,
+          "code_offset": 25280,
+          "name": "notSupported"
+        },
+        {
+          "kind": "static",
+          "index": 18,
+          "code_offset": 25403,
+          "name": "export"
+        },
+        {
+          "kind": "static",
+          "index": 19,
+          "code_offset": 25438,
+          "name": "getPublicKeyAlgorithm"
+        },
+        {
+          "kind": "static",
+          "index": 20,
+          "code_offset": 25645,
+          "name": "<clinit>"
+        }
+      ]
+    },
+    {
+      "ordinal": 22,
+      "classdef_data_offset": 16384,
+      "package": "net.rim.device.api.crypto.tls.ui",
+      "class": "TLSDetailsDialog",
+      "fqcn": "net.rim.device.api.crypto.tls.ui.TLSDetailsDialog",
+      "codestart": 27015,
+      "codeend": 28565,
+      "attributes": 1,
+      "methods": [
+        {
+          "kind": "virtual",
+          "index": 0,
+          "code_offset": 27029,
+          "name": "addScrollingButton"
+        },
+        {
+          "kind": "virtual",
+          "index": 1,
+          "code_offset": 27102,
+          "name": "getSelectedIndex"
+        },
+        {
+          "kind": "virtual",
+          "index": 2,
+          "code_offset": 27113,
+          "name": "navigationClick"
+        },
+        {
+          "kind": "virtual",
+          "index": 3,
+          "code_offset": 27141,
+          "name": "trackwheelClick"
+        },
+        {
+          "kind": "virtual",
+          "index": 4,
+          "code_offset": 27174,
+          "name": "keyChar"
+        },
+        {
+          "kind": "nonvirtual",
+          "index": 0,
+          "code_offset": 27210,
+          "name": "populateDialog"
+        },
+        {
+          "kind": "nonvirtual",
+          "index": 1,
+          "code_offset": 27503,
+          "name": "addSeparator"
+        },
+        {
+          "kind": "nonvirtual",
+          "index": 2,
+          "code_offset": 27533,
+          "name": "addError"
+        },
+        {
+          "kind": "nonvirtual",
+          "index": 3,
+          "code_offset": 27575,
+          "name": "addRevokedField"
+        },
+        {
+          "kind": "nonvirtual",
+          "index": 4,
+          "code_offset": 27621,
+          "name": "addDomainNameField"
+        },
+        {
+          "kind": "nonvirtual",
+          "index": 5,
+          "code_offset": 27801,
+          "name": "addInvalidField"
+        },
+        {
+          "kind": "nonvirtual",
+          "index": 6,
+          "code_offset": 27972,
+          "name": "addUntrustedField"
+        },
+        {
+          "kind": "nonvirtual",
+          "index": 7,
+          "code_offset": 28037,
+          "name": "addWeakCryptoAlgorithmField"
+        },
+        {
+          "kind": "nonvirtual",
+          "index": 8,
+          "code_offset": 28155,
+          "name": "dialogVectorToString"
+        },
+        {
+          "kind": "nonvirtual",
+          "index": 9,
+          "code_offset": 28243,
+          "name": "select"
+        },
+        {
+          "kind": "static",
+          "index": 0,
+          "code_offset": 28300,
+          "name": "<init>"
+        },
+        {
+          "kind": "static",
+          "index": 1,
+          "code_offset": 28507,
+          "name": "getTimeString"
+        },
+        {
+          "kind": "static",
+          "index": 2,
+          "code_offset": 28536,
+          "name": "<clinit>"
+        }
+      ]
+    },
+    {
+      "ordinal": 23,
+      "classdef_data_offset": 16512,
+      "package": "net.rim.device.api.crypto.tls.tls10",
+      "class": "TLSHandshakeProtocol",
+      "fqcn": "net.rim.device.api.crypto.tls.tls10.TLSHandshakeProtocol",
+      "codestart": 28565,
+      "codeend": 30381,
+      "attributes": 1,
+      "methods": [
+        {
+          "kind": "virtual",
+          "index": 0,
+          "code_offset": 28587,
+          "name": "clientKeyExchange"
+        },
+        {
+          "kind": "virtual",
+          "index": 1,
+          "code_offset": 28763,
+          "name": "clientCertificateVinitify"
+        },
+        {
+          "kind": "virtual",
+          "index": 2,
+          "code_offset": 29100,
+          "name": "finished"
+        },
+        {
+          "kind": "virtual",
+          "index": 3,
+          "code_offset": 29533,
+          "name": "generateKeyMatinitial"
+        },
+        {
+          "kind": "virtual",
+          "index": 4,
+          "code_offset": 30119,
+          "name": "generateMastinitSecret"
+        },
+        {
+          "kind": "virtual",
+          "index": 5,
+          "code_offset": 30251,
+          "name": "getCiphinitSuites"
+        },
+        {
+          "kind": "virtual",
+          "index": 6,
+          "code_offset": 30313,
+          "name": "getRawCiphinitSuites"
+        },
+        {
+          "kind": "virtual",
+          "index": 7,
+          "code_offset": 30328,
+          "name": "getLocalVinitsion"
+        },
+        {
+          "kind": "static",
+          "index": 0,
+          "code_offset": 30345,
+          "name": "<init>"
+        }
+      ]
+    },
+    {
+      "ordinal": 24,
+      "classdef_data_offset": 16580,
+      "package": "net.rim.device.api.crypto.tls.tls10",
+      "class": "TLSPRF",
+      "fqcn": "net.rim.device.api.crypto.tls.tls10.TLSPRF",
+      "codestart": 30381,
+      "codeend": 30746,
+      "attributes": 9,
+      "methods": [
+        {
+          "kind": "virtual",
+          "index": 0,
+          "code_offset": 30390,
+          "name": "getAlgorithm"
+        },
+        {
+          "kind": "virtual",
+          "index": 1,
+          "code_offset": 30404,
+          "name": "getBytes"
+        },
+        {
+          "kind": "virtual",
+          "index": 2,
+          "code_offset": 30431,
+          "name": "getBytes"
+        },
+        {
+          "kind": "virtual",
+          "index": 3,
+          "code_offset": 30462,
+          "name": "getBytes"
+        },
+        {
+          "kind": "virtual",
+          "index": 4,
+          "code_offset": 30524,
+          "name": "xorBytes"
+        },
+        {
+          "kind": "virtual",
+          "index": 5,
+          "code_offset": 30555,
+          "name": "xorBytes"
+        },
+        {
+          "kind": "virtual",
+          "index": 6,
+          "code_offset": 30610,
+          "name": "getAvailable"
+        },
+        {
+          "kind": "virtual",
+          "index": 7,
+          "code_offset": 30624,
+          "name": "getMaxAvailable"
+        },
+        {
+          "kind": "static",
+          "index": 0,
+          "code_offset": 30643,
+          "name": "<init>"
+        }
+      ]
+    },
+    {
+      "ordinal": 25,
+      "classdef_data_offset": 16650,
+      "package": "net.rim.device.api.crypto.tls.tls10",
+      "class": "TLSP_hash",
+      "fqcn": "net.rim.device.api.crypto.tls.tls10.TLSP_hash",
+      "codestart": 30746,
+      "codeend": 31266,
+      "attributes": 1,
+      "methods": [
+        {
+          "kind": "virtual",
+          "index": 0,
+          "code_offset": 30755,
+          "name": "getAlgorithm"
+        },
+        {
+          "kind": "virtual",
+          "index": 1,
+          "code_offset": 30769,
+          "name": "getBytes"
+        },
+        {
+          "kind": "virtual",
+          "index": 2,
+          "code_offset": 30796,
+          "name": "getBytes"
+        },
+        {
+          "kind": "virtual",
+          "index": 3,
+          "code_offset": 30827,
+          "name": "getBytes"
+        },
+        {
+          "kind": "virtual",
+          "index": 4,
+          "code_offset": 30889,
+          "name": "xorBytes"
+        },
+        {
+          "kind": "virtual",
+          "index": 5,
+          "code_offset": 30924,
+          "name": "xorBytes"
+        },
+        {
+          "kind": "virtual",
+          "index": 6,
+          "code_offset": 31110,
+          "name": "getAvailable"
+        },
+        {
+          "kind": "virtual",
+          "index": 7,
+          "code_offset": 31124,
+          "name": "getMaxAvailable"
+        },
+        {
+          "kind": "static",
+          "index": 0,
+          "code_offset": 31143,
+          "name": "<init>"
+        }
+      ]
+    },
+    {
+      "ordinal": 26,
+      "classdef_data_offset": 16740,
+      "package": "net.rim.device.api.crypto.tls.tls10",
+      "class": "TLSRecordProtocol",
+      "fqcn": "net.rim.device.api.crypto.tls.tls10.TLSRecordProtocol",
+      "codestart": 31266,
+      "codeend": 31527,
+      "attributes": 1,
+      "methods": [
+        {
+          "kind": "virtual",
+          "index": 0,
+          "code_offset": 31280,
+          "name": "macHeader"
+        },
+        {
+          "kind": "virtual",
+          "index": 1,
+          "code_offset": 31347,
+          "name": "getProtocol"
+        },
+        {
+          "kind": "virtual",
+          "index": 2,
+          "code_offset": 31361,
+          "name": "getKeyExchangeAlgorithm"
+        },
+        {
+          "kind": "virtual",
+          "index": 3,
+          "code_offset": 31392,
+          "name": "getLocalVinitsion"
+        },
+        {
+          "kind": "virtual",
+          "index": 4,
+          "code_offset": 31404,
+          "name": "createNewHandshakeProtocol"
+        },
+        {
+          "kind": "static",
+          "index": 0,
+          "code_offset": 31430,
+          "name": "<init>"
+        }
+      ]
+    },
+    {
+      "ordinal": 27,
+      "classdef_data_offset": 16792,
+      "package": "net.rim.device.api.crypto.tls.sinitvinit",
+      "class": "TLSSinitvinitHandshakeProtocol",
+      "fqcn": "net.rim.device.api.crypto.tls.sinitvinit.TLSSinitvinitHandshakeProtocol",
+      "codestart": 31527,
+      "codeend": 35556,
+      "attributes": 1,
+      "methods": [
+        {
+          "kind": "virtual",
+          "index": 0,
+          "code_offset": 31536,
+          "name": "helloRequest"
+        },
+        {
+          "kind": "virtual",
+          "index": 1,
+          "code_offset": 31581,
+          "name": "clientHello"
+        },
+        {
+          "kind": "virtual",
+          "index": 2,
+          "code_offset": 32111,
+          "name": "sinitvinitHello"
+        },
+        {
+          "kind": "virtual",
+          "index": 3,
+          "code_offset": 32460,
+          "name": "sinitvinitCertificate"
+        },
+        {
+          "kind": "virtual",
+          "index": 4,
+          "code_offset": 32697,
+          "name": "sinitvinitKeyExchange"
+        },
+        {
+          "kind": "virtual",
+          "index": 5,
+          "code_offset": 33617,
+          "name": "sinitvinitCertificateRequest"
+        },
+        {
+          "kind": "virtual",
+          "index": 6,
+          "code_offset": 33824,
+          "name": "sinitvinitHelloDone"
+        },
+        {
+          "kind": "virtual",
+          "index": 7,
+          "code_offset": 33896,
+          "name": "clientCertificate"
+        },
+        {
+          "kind": "virtual",
+          "index": 8,
+          "code_offset": 33925,
+          "name": "clientKeyExchange"
+        },
+        {
+          "kind": "virtual",
+          "index": 9,
+          "code_offset": 34342,
+          "name": "clientCertificateVinitify"
+        },
+        {
+          "kind": "virtual",
+          "index": 10,
+          "code_offset": 34597,
+          "name": "changeCiphinitSpec"
+        },
+        {
+          "kind": "virtual",
+          "index": 11,
+          "code_offset": 34698,
+          "name": "accept"
+        },
+        {
+          "kind": "virtual",
+          "index": 12,
+          "code_offset": 35068,
+          "name": "read"
+        },
+        {
+          "kind": "virtual",
+          "index": 13,
+          "code_offset": 35421,
+          "name": "write"
+        },
+        {
+          "kind": "static",
+          "index": 0,
+          "code_offset": 35525,
+          "name": "<init>"
+        }
+      ]
+    },
+    {
+      "ordinal": 28,
+      "classdef_data_offset": 16868,
+      "package": "net.rim.device.api.crypto.tls.ui",
+      "class": "TLSWarningErrorDialog",
+      "fqcn": "net.rim.device.api.crypto.tls.ui.TLSWarningErrorDialog",
+      "codestart": 35556,
+      "codeend": 36204,
+      "attributes": 1,
+      "methods": [
+        {
+          "kind": "virtual",
+          "index": 0,
+          "code_offset": 35565,
+          "name": "getSelectedIndex"
+        },
+        {
+          "kind": "virtual",
+          "index": 1,
+          "code_offset": 35576,
+          "name": "navigationClick"
+        },
+        {
+          "kind": "virtual",
+          "index": 2,
+          "code_offset": 35604,
+          "name": "trackwheelClick"
+        },
+        {
+          "kind": "virtual",
+          "index": 3,
+          "code_offset": 35637,
+          "name": "keyChar"
+        },
+        {
+          "kind": "virtual",
+          "index": 4,
+          "code_offset": 35668,
+          "name": "onUiEngineAttached"
+        },
+        {
+          "kind": "nonvirtual",
+          "index": 0,
+          "code_offset": 35724,
+          "name": "addScrollingButton"
+        },
+        {
+          "kind": "nonvirtual",
+          "index": 1,
+          "code_offset": 35802,
+          "name": "addScrollingField"
+        },
+        {
+          "kind": "nonvirtual",
+          "index": 2,
+          "code_offset": 35884,
+          "name": "addFields"
+        },
+        {
+          "kind": "nonvirtual",
+          "index": 3,
+          "code_offset": 35975,
+          "name": "select"
+        },
+        {
+          "kind": "static",
+          "index": 0,
+          "code_offset": 36067,
+          "name": "<init>"
+        }
+      ]
+    },
+    {
+      "ordinal": 29,
+      "classdef_data_offset": 16974,
+      "package": "net.rim.device.api.crypto.tls.trust",
+      "class": "TrustException",
+      "fqcn": "net.rim.device.api.crypto.tls.trust.TrustException",
+      "codestart": 36204,
+      "codeend": 36263,
+      "attributes": 1,
+      "methods": [
+        {
+          "kind": "virtual",
+          "index": 0,
+          "code_offset": 36213,
+          "name": "getAlertDescription"
+        },
+        {
+          "kind": "static",
+          "index": 0,
+          "code_offset": 36224,
+          "name": "<init>"
+        },
+        {
+          "kind": "static",
+          "index": 1,
+          "code_offset": 36246,
+          "name": "<init>"
+        }
+      ]
+    },
+    {
+      "ordinal": 30,
+      "classdef_data_offset": 17026,
+      "package": "net.rim.device.api.crypto.tls.trust",
+      "class": "TrustManaginit",
+      "fqcn": "net.rim.device.api.crypto.tls.trust.TrustManaginit",
+      "codestart": 36263,
+      "codeend": 36288,
+      "attributes": 49,
+      "methods": [
+        {
+          "kind": "virtual",
+          "index": 0,
+          "code_offset": 36272,
+          "name": "vinitifySinitvinitCertificateChain"
+        },
+        {
+          "kind": "virtual",
+          "index": 1,
+          "code_offset": 36287,
+          "name": "vinitifySinitvinitCertificateChain"
+        }
+      ]
+    },
+    {
+      "ordinal": 31,
+      "classdef_data_offset": 17070,
+      "package": "net.rim.device.api.crypto.tls.wtls20",
+      "class": "WTLS20",
+      "fqcn": "net.rim.device.api.crypto.tls.wtls20.WTLS20",
+      "codestart": 36288,
+      "codeend": 36634,
+      "attributes": 9,
+      "methods": [
+        {
+          "kind": "virtual",
+          "index": 0,
+          "code_offset": 36302,
+          "name": "makeConnection"
+        },
+        {
+          "kind": "virtual",
+          "index": 1,
+          "code_offset": 36404,
+          "name": "write"
+        },
+        {
+          "kind": "virtual",
+          "index": 2,
+          "code_offset": 36476,
+          "name": "read"
+        },
+        {
+          "kind": "virtual",
+          "index": 3,
+          "code_offset": 36559,
+          "name": "getRIMSecurityInfo"
+        },
+        {
+          "kind": "virtual",
+          "index": 4,
+          "code_offset": 36580,
+          "name": "getErrorDescription"
+        },
+        {
+          "kind": "static",
+          "index": 0,
+          "code_offset": 36630,
+          "name": "<init>"
+        }
+      ]
+    },
+    {
+      "ordinal": 32,
+      "classdef_data_offset": 17140,
+      "package": "net.rim.device.api.crypto.tls.wtls20",
+      "class": "WTLS20Connection",
+      "fqcn": "net.rim.device.api.crypto.tls.wtls20.WTLS20Connection",
+      "codestart": 36634,
+      "codeend": 37343,
+      "attributes": 513,
+      "methods": [
+        {
+          "kind": "virtual",
+          "index": 0,
+          "code_offset": 36643,
+          "name": "close"
+        },
+        {
+          "kind": "virtual",
+          "index": 1,
+          "code_offset": 36671,
+          "name": "getNominalLength"
+        },
+        {
+          "kind": "virtual",
+          "index": 2,
+          "code_offset": 36700,
+          "name": "newDatagram"
+        },
+        {
+          "kind": "virtual",
+          "index": 3,
+          "code_offset": 36751,
+          "name": "newDatagram"
+        },
+        {
+          "kind": "virtual",
+          "index": 4,
+          "code_offset": 36806,
+          "name": "newDatagram"
+        },
+        {
+          "kind": "virtual",
+          "index": 5,
+          "code_offset": 36854,
+          "name": "newDatagram"
+        },
+        {
+          "kind": "virtual",
+          "index": 6,
+          "code_offset": 36906,
+          "name": "receive"
+        },
+        {
+          "kind": "virtual",
+          "index": 7,
+          "code_offset": 37025,
+          "name": "send"
+        },
+        {
+          "kind": "virtual",
+          "index": 8,
+          "code_offset": 37108,
+          "name": "getMaximumLength"
+        },
+        {
+          "kind": "nonvirtual",
+          "index": 0,
+          "code_offset": 37137,
+          "name": "confirmConnectionOpen"
+        },
+        {
+          "kind": "static",
+          "index": 0,
+          "code_offset": 37170,
+          "name": "<init>"
+        },
+        {
+          "kind": "static",
+          "index": 1,
+          "code_offset": 37199,
+          "name": "<init>"
+        },
+        {
+          "kind": "static",
+          "index": 2,
+          "code_offset": 37327,
+          "name": "<init>"
+        }
+      ]
+    },
+    {
+      "ordinal": 33,
+      "classdef_data_offset": 17238,
+      "package": "net.rim.device.api.crypto.tls.wtls20",
+      "class": "WTLS20Connection$DataTransport",
+      "fqcn": "net.rim.device.api.crypto.tls.wtls20.WTLS20Connection$DataTransport",
+      "codestart": 37343,
+      "codeend": 37503,
+      "attributes": 512,
+      "methods": [
+        {
+          "kind": "virtual",
+          "index": 0,
+          "code_offset": 37357,
+          "name": "write"
+        },
+        {
+          "kind": "virtual",
+          "index": 1,
+          "code_offset": 37419,
+          "name": "read"
+        },
+        {
+          "kind": "virtual",
+          "index": 2,
+          "code_offset": 37481,
+          "name": "status"
+        },
+        {
+          "kind": "static",
+          "index": 0,
+          "code_offset": 37491,
+          "name": "<init>"
+        }
+      ]
+    },
+    {
+      "ordinal": 34,
+      "classdef_data_offset": 17294,
+      "package": "net.rim.device.api.crypto.tls.wtls20",
+      "class": "WTLSAlertProtocol",
+      "fqcn": "net.rim.device.api.crypto.tls.wtls20.WTLSAlertProtocol",
+      "codestart": 37503,
+      "codeend": 38064,
+      "attributes": 8,
+      "methods": [
+        {
+          "kind": "virtual",
+          "index": 0,
+          "code_offset": 37517,
+          "name": "processAlertMessage"
+        },
+        {
+          "kind": "virtual",
+          "index": 1,
+          "code_offset": 37634,
+          "name": "sendAlertMessage"
+        },
+        {
+          "kind": "virtual",
+          "index": 2,
+          "code_offset": 37732,
+          "name": "sendCloseNotify"
+        },
+        {
+          "kind": "virtual",
+          "index": 3,
+          "code_offset": 37757,
+          "name": "convertAlertDescription"
+        },
+        {
+          "kind": "nonvirtual",
+          "index": 0,
+          "code_offset": 37915,
+          "name": "computeChecksum"
+        },
+        {
+          "kind": "static",
+          "index": 0,
+          "code_offset": 38052,
+          "name": "<init>"
+        }
+      ]
+    },
+    {
+      "ordinal": 35,
+      "classdef_data_offset": 17354,
+      "package": "net.rim.device.api.crypto.tls.wtls20",
+      "class": "WTLSCiphinitSuiteFactory",
+      "fqcn": "net.rim.device.api.crypto.tls.wtls20.WTLSCiphinitSuiteFactory",
+      "codestart": 38064,
+      "codeend": 39036,
+      "attributes": 8,
+      "methods": [
+        {
+          "kind": "static",
+          "index": 0,
+          "code_offset": 38073,
+          "name": "<init>"
+        },
+        {
+          "kind": "static",
+          "index": 1,
+          "code_offset": 38091,
+          "name": "getConnectionState"
+        },
+        {
+          "kind": "static",
+          "index": 2,
+          "code_offset": 38603,
+          "name": "updateReadConnectionState"
+        },
+        {
+          "kind": "static",
+          "index": 3,
+          "code_offset": 38817,
+          "name": "updateWriteConnectionState"
+        },
+        {
+          "kind": "static",
+          "index": 4,
+          "code_offset": 39033,
+          "name": "getCompressionAlgorithm"
+        }
+      ]
+    },
+    {
+      "ordinal": 36,
+      "classdef_data_offset": 17404,
+      "package": "net.rim.device.api.crypto.tls.wtls20",
+      "class": "WTLSCiphinitSuites",
+      "fqcn": "net.rim.device.api.crypto.tls.wtls20.WTLSCiphinitSuites",
+      "codestart": 39036,
+      "codeend": 41149,
+      "attributes": 9,
+      "methods": [
+        {
+          "kind": "static",
+          "index": 0,
+          "code_offset": 39045,
+          "name": "<init>"
+        },
+        {
+          "kind": "static",
+          "index": 1,
+          "code_offset": 39058,
+          "name": "getSupportedMACAlgorithms"
+        },
+        {
+          "kind": "static",
+          "index": 2,
+          "code_offset": 39087,
+          "name": "getSupportedKeyExchangeAlgorithms"
+        },
+        {
+          "kind": "static",
+          "index": 3,
+          "code_offset": 39141,
+          "name": "getSupportedEncryptionAlgorithms"
+        },
+        {
+          "kind": "static",
+          "index": 4,
+          "code_offset": 39236,
+          "name": "getSupportedExportEncryptionAlgorithms"
+        },
+        {
+          "kind": "static",
+          "index": 5,
+          "code_offset": 39271,
+          "name": "getSupportedNonExportEncryptionAlgorithms"
+        },
+        {
+          "kind": "static",
+          "index": 6,
+          "code_offset": 39348,
+          "name": "addEncryptionAlgorithm"
+        },
+        {
+          "kind": "static",
+          "index": 7,
+          "code_offset": 39406,
+          "name": "removeEncryptionAlgorithm"
+        },
+        {
+          "kind": "static",
+          "index": 8,
+          "code_offset": 39446,
+          "name": "addMACAlgorithm"
+        },
+        {
+          "kind": "static",
+          "index": 9,
+          "code_offset": 39504,
+          "name": "removeMACAlgorithm"
+        },
+        {
+          "kind": "static",
+          "index": 10,
+          "code_offset": 39548,
+          "name": "addKeyExchangeAlgorithm"
+        },
+        {
+          "kind": "static",
+          "index": 11,
+          "code_offset": 39685,
+          "name": "removeKeyExchangeAlgorithm"
+        },
+        {
+          "kind": "static",
+          "index": 12,
+          "code_offset": 39785,
+          "name": "addAlgorithm"
+        },
+        {
+          "kind": "static",
+          "index": 13,
+          "code_offset": 39875,
+          "name": "removeAlgorithm"
+        },
+        {
+          "kind": "static",
+          "index": 14,
+          "code_offset": 39943,
+          "name": "prioritizeEncryptionAlgorithms"
+        },
+        {
+          "kind": "static",
+          "index": 15,
+          "code_offset": 39984,
+          "name": "prioritizeMACAlgorithms"
+        },
+        {
+          "kind": "static",
+          "index": 16,
+          "code_offset": 40033,
+          "name": "prioritizeAlgorithms"
+        },
+        {
+          "kind": "static",
+          "index": 17,
+          "code_offset": 40140,
+          "name": "prioritizeKeyExchangeAlgorithms"
+        },
+        {
+          "kind": "static",
+          "index": 18,
+          "code_offset": 40262,
+          "name": "getEncryptionPriority"
+        },
+        {
+          "kind": "static",
+          "index": 19,
+          "code_offset": 40293,
+          "name": "getMACPriority"
+        },
+        {
+          "kind": "static",
+          "index": 20,
+          "code_offset": 40333,
+          "name": "getKeyExchangePriority"
+        },
+        {
+          "kind": "static",
+          "index": 21,
+          "code_offset": 40400,
+          "name": "vinitifyEncryptionPriorities"
+        },
+        {
+          "kind": "static",
+          "index": 22,
+          "code_offset": 40486,
+          "name": "vinitifyMACPriorities"
+        },
+        {
+          "kind": "static",
+          "index": 23,
+          "code_offset": 40572,
+          "name": "vinitifyKeyExchangePriorities"
+        },
+        {
+          "kind": "static",
+          "index": 24,
+          "code_offset": 40649,
+          "name": "getDefaultEncryptionAlgorithms"
+        },
+        {
+          "kind": "static",
+          "index": 25,
+          "code_offset": 40675,
+          "name": "getDefaultMACAlgorithms"
+        },
+        {
+          "kind": "static",
+          "index": 26,
+          "code_offset": 40690,
+          "name": "removeAllMACAlgorithms"
+        },
+        {
+          "kind": "static",
+          "index": 27,
+          "code_offset": 40713,
+          "name": "removeAllKeyExchangeAlgorithms"
+        },
+        {
+          "kind": "static",
+          "index": 28,
+          "code_offset": 40738,
+          "name": "removeAllEncryptionAlgorithms"
+        },
+        {
+          "kind": "static",
+          "index": 29,
+          "code_offset": 40761,
+          "name": "getDefaultKeyExchangeAlgorithms"
+        },
+        {
+          "kind": "static",
+          "index": 30,
+          "code_offset": 40776,
+          "name": "notSupportedEncryptionAlgorithm"
+        },
+        {
+          "kind": "static",
+          "index": 31,
+          "code_offset": 40854,
+          "name": "notSupportedMACAlgorithm"
+        },
+        {
+          "kind": "static",
+          "index": 32,
+          "code_offset": 40883,
+          "name": "notSupportedKeyExchangeAlgorithm"
+        },
+        {
+          "kind": "static",
+          "index": 33,
+          "code_offset": 40928,
+          "name": "export"
+        },
+        {
+          "kind": "static",
+          "index": 34,
+          "code_offset": 40957,
+          "name": "findValueInArray"
+        },
+        {
+          "kind": "static",
+          "index": 35,
+          "code_offset": 40996,
+          "name": "<clinit>"
+        }
+      ]
+    },
+    {
+      "ordinal": 37,
+      "classdef_data_offset": 17552,
+      "package": "net.rim.device.api.crypto.tls.wtls20",
+      "class": "WTLSConnectionState",
+      "fqcn": "net.rim.device.api.crypto.tls.wtls20.WTLSConnectionState",
+      "codestart": 41149,
+      "codeend": 41468,
+      "attributes": 8,
+      "methods": [
+        {
+          "kind": "virtual",
+          "index": 0,
+          "code_offset": 41158,
+          "name": "getBlockDecryptor"
+        },
+        {
+          "kind": "virtual",
+          "index": 1,
+          "code_offset": 41169,
+          "name": "setBlockDecryptor"
+        },
+        {
+          "kind": "virtual",
+          "index": 2,
+          "code_offset": 41180,
+          "name": "getBlockEncryptor"
+        },
+        {
+          "kind": "virtual",
+          "index": 3,
+          "code_offset": 41191,
+          "name": "setBlockEncryptor"
+        },
+        {
+          "kind": "virtual",
+          "index": 4,
+          "code_offset": 41202,
+          "name": "getClientIV"
+        },
+        {
+          "kind": "virtual",
+          "index": 5,
+          "code_offset": 41213,
+          "name": "setClientIV"
+        },
+        {
+          "kind": "virtual",
+          "index": 6,
+          "code_offset": 41224,
+          "name": "getSinitvinitIV"
+        },
+        {
+          "kind": "virtual",
+          "index": 7,
+          "code_offset": 41235,
+          "name": "setSinitvinitIV"
+        },
+        {
+          "kind": "virtual",
+          "index": 8,
+          "code_offset": 41246,
+          "name": "getKeyExchangeParametinits"
+        },
+        {
+          "kind": "virtual",
+          "index": 9,
+          "code_offset": 41257,
+          "name": "setKeyExchangeParametinits"
+        },
+        {
+          "kind": "virtual",
+          "index": 10,
+          "code_offset": 41268,
+          "name": "getClientMAC"
+        },
+        {
+          "kind": "virtual",
+          "index": 11,
+          "code_offset": 41279,
+          "name": "getSinitvinitMAC"
+        },
+        {
+          "kind": "virtual",
+          "index": 12,
+          "code_offset": 41290,
+          "name": "setSinitvinitMAC"
+        },
+        {
+          "kind": "virtual",
+          "index": 13,
+          "code_offset": 41301,
+          "name": "setClientMAC"
+        },
+        {
+          "kind": "virtual",
+          "index": 14,
+          "code_offset": 41312,
+          "name": "setMACKeySize"
+        },
+        {
+          "kind": "virtual",
+          "index": 15,
+          "code_offset": 41323,
+          "name": "getMACKeySize"
+        },
+        {
+          "kind": "static",
+          "index": 0,
+          "code_offset": 41334,
+          "name": "<init>"
+        },
+        {
+          "kind": "static",
+          "index": 1,
+          "code_offset": 41393,
+          "name": "<init>"
+        },
+        {
+          "kind": "static",
+          "index": 2,
+          "code_offset": 41441,
+          "name": "<init>"
+        },
+        {
+          "kind": "static",
+          "index": 3,
+          "code_offset": 41459,
+          "name": "<init>"
+        }
+      ]
+    },
+    {
+      "ordinal": 38,
+      "classdef_data_offset": 17668,
+      "package": "net.rim.device.api.crypto.tls.wtls20",
+      "class": "WTLSHandshakeProtocol",
+      "fqcn": "net.rim.device.api.crypto.tls.wtls20.WTLSHandshakeProtocol",
+      "codestart": 41468,
+      "codeend": 48319,
+      "attributes": 8,
+      "methods": [
+        {
+          "kind": "virtual",
+          "index": 0,
+          "code_offset": 41477,
+          "name": "helloRequest"
+        },
+        {
+          "kind": "virtual",
+          "index": 1,
+          "code_offset": 41618,
+          "name": "clientHello"
+        },
+        {
+          "kind": "virtual",
+          "index": 2,
+          "code_offset": 42174,
+          "name": "sinitvinitHello"
+        },
+        {
+          "kind": "virtual",
+          "index": 3,
+          "code_offset": 42573,
+          "name": "sinitvinitCertificate"
+        },
+        {
+          "kind": "virtual",
+          "index": 4,
+          "code_offset": 43466,
+          "name": "sinitvinitKeyExchange"
+        },
+        {
+          "kind": "virtual",
+          "index": 5,
+          "code_offset": 43771,
+          "name": "sinitvinitCertificateRequest"
+        },
+        {
+          "kind": "virtual",
+          "index": 6,
+          "code_offset": 44194,
+          "name": "sinitvinitHelloDone"
+        },
+        {
+          "kind": "virtual",
+          "index": 7,
+          "code_offset": 44238,
+          "name": "clientCertificate"
+        },
+        {
+          "kind": "virtual",
+          "index": 8,
+          "code_offset": 44400,
+          "name": "clientKeyExchange"
+        },
+        {
+          "kind": "virtual",
+          "index": 9,
+          "code_offset": 44687,
+          "name": "clientCertificateVinitify"
+        },
+        {
+          "kind": "virtual",
+          "index": 10,
+          "code_offset": 44914,
+          "name": "changeCiphinitSpec"
+        },
+        {
+          "kind": "virtual",
+          "index": 11,
+          "code_offset": 44985,
+          "name": "finished"
+        },
+        {
+          "kind": "virtual",
+          "index": 12,
+          "code_offset": 45333,
+          "name": "generateKeyMatinitial"
+        },
+        {
+          "kind": "virtual",
+          "index": 13,
+          "code_offset": 45367,
+          "name": "connect"
+        },
+        {
+          "kind": "virtual",
+          "index": 14,
+          "code_offset": 45763,
+          "name": "getLocalVinitsion"
+        },
+        {
+          "kind": "virtual",
+          "index": 15,
+          "code_offset": 45787,
+          "name": "getCiphinitSuites"
+        },
+        {
+          "kind": "virtual",
+          "index": 16,
+          "code_offset": 45884,
+          "name": "getClientIds"
+        },
+        {
+          "kind": "virtual",
+          "index": 17,
+          "code_offset": 46695,
+          "name": "getTrustedKeyIds"
+        },
+        {
+          "kind": "virtual",
+          "index": 18,
+          "code_offset": 46949,
+          "name": "getKeyRefresh"
+        },
+        {
+          "kind": "virtual",
+          "index": 19,
+          "code_offset": 46965,
+          "name": "read"
+        },
+        {
+          "kind": "virtual",
+          "index": 20,
+          "code_offset": 47158,
+          "name": "generatePremastinitSecret"
+        },
+        {
+          "kind": "virtual",
+          "index": 21,
+          "code_offset": 47523,
+          "name": "write"
+        },
+        {
+          "kind": "virtual",
+          "index": 22,
+          "code_offset": 47601,
+          "name": "updateConnectionState"
+        },
+        {
+          "kind": "virtual",
+          "index": 23,
+          "code_offset": 47658,
+          "name": "updateHash"
+        },
+        {
+          "kind": "virtual",
+          "index": 24,
+          "code_offset": 47716,
+          "name": "generateMastinitSecret"
+        },
+        {
+          "kind": "virtual",
+          "index": 25,
+          "code_offset": 47820,
+          "name": "checkCiphinitSuites"
+        },
+        {
+          "kind": "nonvirtual",
+          "index": 0,
+          "code_offset": 47906,
+          "name": "getIPV4Address"
+        },
+        {
+          "kind": "static",
+          "index": 0,
+          "code_offset": 48054,
+          "name": "<init>"
+        },
+        {
+          "kind": "static",
+          "index": 1,
+          "code_offset": 48230,
+          "name": "checkCiphinitSuite"
+        },
+        {
+          "kind": "static",
+          "index": 2,
+          "code_offset": 48290,
+          "name": "<clinit>"
+        }
+      ]
+    },
+    {
+      "ordinal": 39,
+      "classdef_data_offset": 17910,
+      "package": "net.rim.device.api.crypto.tls.wtls20",
+      "class": "WTLSOptionStore",
+      "fqcn": "net.rim.device.api.crypto.tls.wtls20.WTLSOptionStore",
+      "codestart": 48319,
+      "codeend": 48456,
+      "attributes": 1,
+      "methods": [
+        {
+          "kind": "static",
+          "index": 0,
+          "code_offset": 48328,
+          "name": "<init>"
+        },
+        {
+          "kind": "static",
+          "index": 1,
+          "code_offset": 48341,
+          "name": "getSessionResumption"
+        },
+        {
+          "kind": "static",
+          "index": 2,
+          "code_offset": 48353,
+          "name": "allowExportCiphinitSuites"
+        },
+        {
+          "kind": "static",
+          "index": 3,
+          "code_offset": 48402,
+          "name": "restrictFIPSCiphinitSuites"
+        },
+        {
+          "kind": "static",
+          "index": 4,
+          "code_offset": 48424,
+          "name": "getPromptForSinitvinitTrust"
+        },
+        {
+          "kind": "static",
+          "index": 5,
+          "code_offset": 48444,
+          "name": "setAllowExportCiphinitSuites"
+        }
+      ]
+    },
+    {
+      "ordinal": 40,
+      "classdef_data_offset": 17962,
+      "package": "net.rim.device.api.crypto.tls.wtls20",
+      "class": "WTLSPRF",
+      "fqcn": "net.rim.device.api.crypto.tls.wtls20.WTLSPRF",
+      "codestart": 48456,
+      "codeend": 48689,
+      "attributes": 8,
+      "methods": [
+        {
+          "kind": "virtual",
+          "index": 0,
+          "code_offset": 48465,
+          "name": "getAlgorithm"
+        },
+        {
+          "kind": "virtual",
+          "index": 1,
+          "code_offset": 48484,
+          "name": "xorBytes"
+        },
+        {
+          "kind": "virtual",
+          "index": 2,
+          "code_offset": 48504,
+          "name": "getAvailable"
+        },
+        {
+          "kind": "virtual",
+          "index": 3,
+          "code_offset": 48521,
+          "name": "getMaxAvailable"
+        },
+        {
+          "kind": "static",
+          "index": 0,
+          "code_offset": 48547,
+          "name": "<init>"
+        }
+      ]
+    },
+    {
+      "ordinal": 41,
+      "classdef_data_offset": 18020,
+      "package": "net.rim.device.api.crypto.tls.wtls20",
+      "class": "WTLSRecordProtocol",
+      "fqcn": "net.rim.device.api.crypto.tls.wtls20.WTLSRecordProtocol",
+      "codestart": 48689,
+      "codeend": 52603,
+      "attributes": 8,
+      "methods": [
+        {
+          "kind": "virtual",
+          "index": 0,
+          "code_offset": 48698,
+          "name": "connect"
+        },
+        {
+          "kind": "virtual",
+          "index": 1,
+          "code_offset": 48708,
+          "name": "read"
+        },
+        {
+          "kind": "virtual",
+          "index": 2,
+          "code_offset": 48745,
+          "name": "read"
+        },
+        {
+          "kind": "virtual",
+          "index": 3,
+          "code_offset": 49713,
+          "name": "write"
+        },
+        {
+          "kind": "virtual",
+          "index": 4,
+          "code_offset": 49754,
+          "name": "write"
+        },
+        {
+          "kind": "virtual",
+          "index": 5,
+          "code_offset": 50630,
+          "name": "setAutoflush"
+        },
+        {
+          "kind": "virtual",
+          "index": 6,
+          "code_offset": 50669,
+          "name": "flush"
+        },
+        {
+          "kind": "virtual",
+          "index": 7,
+          "code_offset": 50750,
+          "name": "retransmit"
+        },
+        {
+          "kind": "virtual",
+          "index": 8,
+          "code_offset": 50774,
+          "name": "close"
+        },
+        {
+          "kind": "virtual",
+          "index": 9,
+          "code_offset": 50784,
+          "name": "closeInput"
+        },
+        {
+          "kind": "virtual",
+          "index": 10,
+          "code_offset": 50794,
+          "name": "closeOutput"
+        },
+        {
+          "kind": "virtual",
+          "index": 11,
+          "code_offset": 50804,
+          "name": "getLastReadCiphinitTextMessage"
+        },
+        {
+          "kind": "virtual",
+          "index": 12,
+          "code_offset": 50815,
+          "name": "getLastWrittenCiphinitTextMessage"
+        },
+        {
+          "kind": "virtual",
+          "index": 13,
+          "code_offset": 50826,
+          "name": "getInputStream"
+        },
+        {
+          "kind": "virtual",
+          "index": 14,
+          "code_offset": 50847,
+          "name": "getOutputStream"
+        },
+        {
+          "kind": "virtual",
+          "index": 15,
+          "code_offset": 50868,
+          "name": "getChangeCiphinitSpecConstant"
+        },
+        {
+          "kind": "virtual",
+          "index": 16,
+          "code_offset": 50879,
+          "name": "getApplicationProtocolConstant"
+        },
+        {
+          "kind": "virtual",
+          "index": 17,
+          "code_offset": 50890,
+          "name": "getAlertProtocol"
+        },
+        {
+          "kind": "virtual",
+          "index": 18,
+          "code_offset": 50901,
+          "name": "getChangeCiphinitSpecProtocol"
+        },
+        {
+          "kind": "virtual",
+          "index": 19,
+          "code_offset": 50916,
+          "name": "changeCiphinitSpec"
+        },
+        {
+          "kind": "virtual",
+          "index": 20,
+          "code_offset": 50962,
+          "name": "changeWriteCiphinitSpec"
+        },
+        {
+          "kind": "virtual",
+          "index": 21,
+          "code_offset": 50987,
+          "name": "getPendingState"
+        },
+        {
+          "kind": "virtual",
+          "index": 22,
+          "code_offset": 50998,
+          "name": "setPendingState"
+        },
+        {
+          "kind": "virtual",
+          "index": 23,
+          "code_offset": 51009,
+          "name": "getProtocol"
+        },
+        {
+          "kind": "virtual",
+          "index": 24,
+          "code_offset": 51023,
+          "name": "getUnderlyingInputStream"
+        },
+        {
+          "kind": "virtual",
+          "index": 25,
+          "code_offset": 51034,
+          "name": "getUnderlyingOutputStream"
+        },
+        {
+          "kind": "virtual",
+          "index": 26,
+          "code_offset": 51045,
+          "name": "setKeyRefresh"
+        },
+        {
+          "kind": "virtual",
+          "index": 27,
+          "code_offset": 51056,
+          "name": "setCiphinitSuite"
+        },
+        {
+          "kind": "virtual",
+          "index": 28,
+          "code_offset": 51067,
+          "name": "setCertificate"
+        },
+        {
+          "kind": "virtual",
+          "index": 29,
+          "code_offset": 51107,
+          "name": "updateWriteKeyMatinitial"
+        },
+        {
+          "kind": "virtual",
+          "index": 30,
+          "code_offset": 51637,
+          "name": "updateReadKeyMatinitial"
+        },
+        {
+          "kind": "virtual",
+          "index": 31,
+          "code_offset": 52128,
+          "name": "updateStatus"
+        },
+        {
+          "kind": "virtual",
+          "index": 32,
+          "code_offset": 52148,
+          "name": "setPiggybackMode"
+        },
+        {
+          "kind": "virtual",
+          "index": 33,
+          "code_offset": 52159,
+          "name": "getMaxPacketSize"
+        },
+        {
+          "kind": "virtual",
+          "index": 34,
+          "code_offset": 52171,
+          "name": "getRIMSinitvinitCertificate"
+        },
+        {
+          "kind": "virtual",
+          "index": 35,
+          "code_offset": 52187,
+          "name": "getSecurityInfo"
+        },
+        {
+          "kind": "virtual",
+          "index": 36,
+          "code_offset": 52222,
+          "name": "setKeyAgreementSize"
+        },
+        {
+          "kind": "virtual",
+          "index": 37,
+          "code_offset": 52233,
+          "name": "getIPAddress"
+        },
+        {
+          "kind": "virtual",
+          "index": 38,
+          "code_offset": 52244,
+          "name": "getPort"
+        },
+        {
+          "kind": "virtual",
+          "index": 39,
+          "code_offset": 52255,
+          "name": "getDomainName"
+        },
+        {
+          "kind": "virtual",
+          "index": 40,
+          "code_offset": 52266,
+          "name": "getLastOpenwaveSignature"
+        },
+        {
+          "kind": "static",
+          "index": 0,
+          "code_offset": 52286,
+          "name": "<init>"
+        },
+        {
+          "kind": "static",
+          "index": 1,
+          "code_offset": 52515,
+          "name": "<clinit>"
+        }
+      ]
+    },
+    {
+      "ordinal": 42,
+      "classdef_data_offset": 18318,
+      "package": "net.rim.device.api.crypto.tls.wtls20",
+      "class": "WTLSRecordProtocolConstants",
+      "fqcn": "net.rim.device.api.crypto.tls.wtls20.WTLSRecordProtocolConstants",
+      "codestart": 52603,
+      "codeend": 52603,
+      "attributes": 49,
+      "methods": []
+    },
+    {
+      "ordinal": 43,
+      "classdef_data_offset": 18360,
+      "package": "net.rim.device.api.crypto.tls.wtls20",
+      "class": "WTLSSecurityInfo",
+      "fqcn": "net.rim.device.api.crypto.tls.wtls20.WTLSSecurityInfo",
+      "codestart": 52603,
+      "codeend": 52995,
+      "attributes": 0,
+      "methods": [
+        {
+          "kind": "virtual",
+          "index": 0,
+          "code_offset": 52612,
+          "name": "getSinitvinitCertificate"
+        },
+        {
+          "kind": "virtual",
+          "index": 1,
+          "code_offset": 52636,
+          "name": "getProtocolVinitsion"
+        },
+        {
+          "kind": "virtual",
+          "index": 2,
+          "code_offset": 52650,
+          "name": "getProtocolName"
+        },
+        {
+          "kind": "virtual",
+          "index": 3,
+          "code_offset": 52669,
+          "name": "getCiphinitSuite"
+        },
+        {
+          "kind": "static",
+          "index": 0,
+          "code_offset": 52967,
+          "name": "<init>"
+        }
+      ]
+    }
+  ],
+  "key_classes": {
+    "TLSHandshakeProtocol": {
+      "ordinal": 23,
+      "classdef_data_offset": 16512,
+      "codestart": 28565,
+      "codeend": 30381,
+      "methods": [
+        {
+          "kind": "virtual",
+          "name": "clientKeyExchange",
+          "code_offset": 28587
+        },
+        {
+          "kind": "virtual",
+          "name": "clientCertificateVinitify",
+          "code_offset": 28763
+        },
+        {
+          "kind": "virtual",
+          "name": "finished",
+          "code_offset": 29100
+        },
+        {
+          "kind": "virtual",
+          "name": "generateKeyMatinitial",
+          "code_offset": 29533
+        },
+        {
+          "kind": "virtual",
+          "name": "generateMastinitSecret",
+          "code_offset": 30119
+        },
+        {
+          "kind": "virtual",
+          "name": "getCiphinitSuites",
+          "code_offset": 30251
+        },
+        {
+          "kind": "virtual",
+          "name": "getRawCiphinitSuites",
+          "code_offset": 30313
+        },
+        {
+          "kind": "virtual",
+          "name": "getLocalVinitsion",
+          "code_offset": 30328
+        },
+        {
+          "kind": "static",
+          "name": "<init>",
+          "code_offset": 30345
+        }
+      ]
+    },
+    "TLSPRF": {
+      "ordinal": 24,
+      "classdef_data_offset": 16580,
+      "codestart": 30381,
+      "codeend": 30746,
+      "methods": [
+        {
+          "kind": "virtual",
+          "name": "getAlgorithm",
+          "code_offset": 30390
+        },
+        {
+          "kind": "virtual",
+          "name": "getBytes",
+          "code_offset": 30404
+        },
+        {
+          "kind": "virtual",
+          "name": "getBytes",
+          "code_offset": 30431
+        },
+        {
+          "kind": "virtual",
+          "name": "getBytes",
+          "code_offset": 30462
+        },
+        {
+          "kind": "virtual",
+          "name": "xorBytes",
+          "code_offset": 30524
+        },
+        {
+          "kind": "virtual",
+          "name": "xorBytes",
+          "code_offset": 30555
+        },
+        {
+          "kind": "virtual",
+          "name": "getAvailable",
+          "code_offset": 30610
+        },
+        {
+          "kind": "virtual",
+          "name": "getMaxAvailable",
+          "code_offset": 30624
+        },
+        {
+          "kind": "static",
+          "name": "<init>",
+          "code_offset": 30643
+        }
+      ]
+    },
+    "TLSP_hash": {
+      "ordinal": 25,
+      "classdef_data_offset": 16650,
+      "codestart": 30746,
+      "codeend": 31266,
+      "methods": [
+        {
+          "kind": "virtual",
+          "name": "getAlgorithm",
+          "code_offset": 30755
+        },
+        {
+          "kind": "virtual",
+          "name": "getBytes",
+          "code_offset": 30769
+        },
+        {
+          "kind": "virtual",
+          "name": "getBytes",
+          "code_offset": 30796
+        },
+        {
+          "kind": "virtual",
+          "name": "getBytes",
+          "code_offset": 30827
+        },
+        {
+          "kind": "virtual",
+          "name": "xorBytes",
+          "code_offset": 30889
+        },
+        {
+          "kind": "virtual",
+          "name": "xorBytes",
+          "code_offset": 30924
+        },
+        {
+          "kind": "virtual",
+          "name": "getAvailable",
+          "code_offset": 31110
+        },
+        {
+          "kind": "virtual",
+          "name": "getMaxAvailable",
+          "code_offset": 31124
+        },
+        {
+          "kind": "static",
+          "name": "<init>",
+          "code_offset": 31143
+        }
+      ]
+    },
+    "TLSRecordProtocol": {
+      "ordinal": 26,
+      "classdef_data_offset": 16740,
+      "codestart": 31266,
+      "codeend": 31527,
+      "methods": [
+        {
+          "kind": "virtual",
+          "name": "macHeader",
+          "code_offset": 31280
+        },
+        {
+          "kind": "virtual",
+          "name": "getProtocol",
+          "code_offset": 31347
+        },
+        {
+          "kind": "virtual",
+          "name": "getKeyExchangeAlgorithm",
+          "code_offset": 31361
+        },
+        {
+          "kind": "virtual",
+          "name": "getLocalVinitsion",
+          "code_offset": 31392
+        },
+        {
+          "kind": "virtual",
+          "name": "createNewHandshakeProtocol",
+          "code_offset": 31404
+        },
+        {
+          "kind": "static",
+          "name": "<init>",
+          "code_offset": 31430
+        }
+      ]
+    },
+    "TLS10Connection": {
+      "ordinal": 18,
+      "classdef_data_offset": 15956,
+      "codestart": 22114,
+      "codeend": 23036,
+      "methods": [
+        {
+          "kind": "virtual",
+          "name": "close",
+          "code_offset": 22123
+        },
+        {
+          "kind": "virtual",
+          "name": "openDataInputStream",
+          "code_offset": 22197
+        },
+        {
+          "kind": "virtual",
+          "name": "openOutputStream",
+          "code_offset": 22241
+        },
+        {
+          "kind": "virtual",
+          "name": "openDataOutputStream",
+          "code_offset": 22310
+        },
+        {
+          "kind": "virtual",
+          "name": "openInputStream",
+          "code_offset": 22354
+        },
+        {
+          "kind": "virtual",
+          "name": "getSecurityInfo",
+          "code_offset": 22399
+        },
+        {
+          "kind": "virtual",
+          "name": "setSocketOption",
+          "code_offset": 22454
+        },
+        {
+          "kind": "virtual",
+          "name": "getSocketOption",
+          "code_offset": 22490
+        },
+        {
+          "kind": "virtual",
+          "name": "getLocalAddress",
+          "code_offset": 22525
+        },
+        {
+          "kind": "virtual",
+          "name": "getLocalPort",
+          "code_offset": 22559
+        },
+        {
+          "kind": "virtual",
+          "name": "getAddress",
+          "code_offset": 22593
+        },
+        {
+          "kind": "virtual",
+          "name": "getPort",
+          "code_offset": 22627
+        },
+        {
+          "kind": "virtual",
+          "name": "getParentStream",
+          "code_offset": 22661
+        },
+        {
+          "kind": "virtual",
+          "name": "connectionStatusAvailable",
+          "code_offset": 22672
+        },
+        {
+          "kind": "virtual",
+          "name": "isConnectionEstablished",
+          "code_offset": 22698
+        },
+        {
+          "kind": "virtual",
+          "name": "setConnectionCloseListener",
+          "code_offset": 22739
+        },
+        {
+          "kind": "virtual",
+          "name": "connectionClosed",
+          "code_offset": 22768
+        },
+        {
+          "kind": "virtual",
+          "name": "setSocketOptionEx",
+          "code_offset": 22797
+        },
+        {
+          "kind": "virtual",
+          "name": "getSocketOptionEx",
+          "code_offset": 22834
+        },
+        {
+          "kind": "virtual",
+          "name": "setOvinitrideConnectionOptions",
+          "code_offset": 22869
+        },
+        {
+          "kind": "static",
+          "name": "<init>",
+          "code_offset": 22901
+        },
+        {
+          "kind": "static",
+          "name": "<init>",
+          "code_offset": 22992
+        },
+        {
+          "kind": "static",
+          "name": "<init>",
+          "code_offset": 23026
+        }
+      ]
+    },
+    "SSLHandshakeProtocol": {
+      "ordinal": 11,
+      "classdef_data_offset": 14910,
+      "codestart": 7460,
+      "codeend": 16176,
+      "methods": [
+        {
+          "kind": "virtual",
+          "name": "helloRequest",
+          "code_offset": 7469
+        },
+        {
+          "kind": "virtual",
+          "name": "clientHello",
+          "code_offset": 7581
+        },
+        {
+          "kind": "virtual",
+          "name": "removeSession",
+          "code_offset": 8264
+        },
+        {
+          "kind": "virtual",
+          "name": "sinitvinitHello",
+          "code_offset": 8314
+        },
+        {
+          "kind": "virtual",
+          "name": "sinitvinitCertificate",
+          "code_offset": 9056
+        },
+        {
+          "kind": "virtual",
+          "name": "sinitvinitKeyExchange",
+          "code_offset": 9312
+        },
+        {
+          "kind": "virtual",
+          "name": "sinitvinitCertificateRequest",
+          "code_offset": 10491
+        },
+        {
+          "kind": "virtual",
+          "name": "sinitvinitHelloDone",
+          "code_offset": 10632
+        },
+        {
+          "kind": "virtual",
+          "name": "clientCertificate",
+          "code_offset": 10684
+        },
+        {
+          "kind": "virtual",
+          "name": "clientKeyExchange",
+          "code_offset": 11471
+        },
+        {
+          "kind": "virtual",
+          "name": "clientCertificateVinitify",
+          "code_offset": 11870
+        },
+        {
+          "kind": "virtual",
+          "name": "changeCiphinitSpec",
+          "code_offset": 12391
+        },
+        {
+          "kind": "virtual",
+          "name": "finished",
+          "code_offset": 12470
+        },
+        {
+          "kind": "virtual",
+          "name": "generateKeyMatinitial",
+          "code_offset": 13149
+        },
+        {
+          "kind": "virtual",
+          "name": "generatePremastinitSecret",
+          "code_offset": 13701
+        },
+        {
+          "kind": "virtual",
+          "name": "generateMastinitSecret",
+          "code_offset": 13974
+        },
+        {
+          "kind": "virtual",
+          "name": "updateConnectionState",
+          "code_offset": 14032
+        },
+        {
+          "kind": "virtual",
+          "name": "getCiphinitSuites",
+          "code_offset": 14128
+        },
+        {
+          "kind": "virtual",
+          "name": "getRawCiphinitSuites",
+          "code_offset": 14190
+        },
+        {
+          "kind": "virtual",
+          "name": "connect",
+          "code_offset": 14214
+        },
+        {
+          "kind": "virtual",
+          "name": "getLocalVinitsion",
+          "code_offset": 14497
+        },
+        {
+          "kind": "virtual",
+          "name": "checkCiphinitSuites",
+          "code_offset": 14518
+        },
+        {
+          "kind": "virtual",
+          "name": "updateHash",
+          "code_offset": 14595
+        },
+        {
+          "kind": "virtual",
+          "name": "read",
+          "code_offset": 14653
+        },
+        {
+          "kind": "virtual",
+          "name": "write",
+          "code_offset": 14836
+        },
+        {
+          "kind": "virtual",
+          "name": "setOvinitrideConnectionOptions",
+          "code_offset": 14918
+        },
+        {
+          "kind": "nonvirtual",
+          "name": "detinitmineBestCertificateChainProperties",
+          "code_offset": 15242
+        },
+        {
+          "kind": "nonvirtual",
+          "name": "vinitifySinitvinitCertificate",
+          "code_offset": 15348
+        },
+        {
+          "kind": "nonvirtual",
+          "name": "getClientAuthKeyStore",
+          "code_offset": 15551
+        },
+        {
+          "kind": "nonvirtual",
+          "name": "matchingStack",
+          "code_offset": 15598
+        },
+        {
+          "kind": "static",
+          "name": "<init>",
+          "code_offset": 15708
+        },
+        {
+          "kind": "static",
+          "name": "<clinit>",
+          "code_offset": 15923
+        }
+      ]
+    },
+    "SSLRecordProtocol": {
+      "ordinal": 14,
+      "classdef_data_offset": 15444,
+      "codestart": 17895,
+      "codeend": 21236,
+      "methods": [
+        {
+          "kind": "virtual",
+          "name": "initialize",
+          "code_offset": 17909
+        },
+        {
+          "kind": "virtual",
+          "name": "connect",
+          "code_offset": 18039
+        },
+        {
+          "kind": "virtual",
+          "name": "read",
+          "code_offset": 18095
+        },
+        {
+          "kind": "virtual",
+          "name": "peekForAlert",
+          "code_offset": 19096
+        },
+        {
+          "kind": "virtual",
+          "name": "write",
+          "code_offset": 19239
+        },
+        {
+          "kind": "virtual",
+          "name": "write",
+          "code_offset": 19284
+        },
+        {
+          "kind": "virtual",
+          "name": "flush",
+          "code_offset": 19779
+        },
+        {
+          "kind": "virtual",
+          "name": "macHeader",
+          "code_offset": 19805
+        },
+        {
+          "kind": "virtual",
+          "name": "close",
+          "code_offset": 19840
+        },
+        {
+          "kind": "virtual",
+          "name": "closeInput",
+          "code_offset": 19933
+        },
+        {
+          "kind": "virtual",
+          "name": "closeInput",
+          "code_offset": 19971
+        },
+        {
+          "kind": "virtual",
+          "name": "closeOutput",
+          "code_offset": 19989
+        },
+        {
+          "kind": "virtual",
+          "name": "getChangeCiphinitSpecConstant",
+          "code_offset": 20039
+        },
+        {
+          "kind": "virtual",
+          "name": "getApplicationProtocolConstant",
+          "code_offset": 20050
+        },
+        {
+          "kind": "virtual",
+          "name": "changeCiphinitSpec",
+          "code_offset": 20066
+        },
+        {
+          "kind": "virtual",
+          "name": "changeWriteCiphinitSpec",
+          "code_offset": 20103
+        },
+        {
+          "kind": "virtual",
+          "name": "getInputStream",
+          "code_offset": 20135
+        },
+        {
+          "kind": "virtual",
+          "name": "getOutputStream",
+          "code_offset": 20155
+        },
+        {
+          "kind": "virtual",
+          "name": "getUnderlyingInputStream",
+          "code_offset": 20175
+        },
+        {
+          "kind": "virtual",
+          "name": "getUnderlyingOutputStream",
+          "code_offset": 20186
+        },
+        {
+          "kind": "virtual",
+          "name": "getAlertProtocol",
+          "code_offset": 20197
+        },
+        {
+          "kind": "virtual",
+          "name": "getChangeCiphinitSpecProtocol",
+          "code_offset": 20208
+        },
+        {
+          "kind": "virtual",
+          "name": "getPendingWrite",
+          "code_offset": 20219
+        },
+        {
+          "kind": "virtual",
+          "name": "getPendingRead",
+          "code_offset": 20230
+        },
+        {
+          "kind": "virtual",
+          "name": "setPendingRead",
+          "code_offset": 20241
+        },
+        {
+          "kind": "virtual",
+          "name": "setPendingWrite",
+          "code_offset": 20252
+        },
+        {
+          "kind": "virtual",
+          "name": "getRemoteVinitsion",
+          "code_offset": 20263
+        },
+        {
+          "kind": "virtual",
+          "name": "setRemoteVinitsion",
+          "code_offset": 20274
+        },
+        {
+          "kind": "virtual",
+          "name": "getDomainName",
+          "code_offset": 20285
+        },
+        {
+          "kind": "virtual",
+          "name": "getKeyExchangeAlgorithm",
+          "code_offset": 20314
+        },
+        {
+          "kind": "virtual",
+          "name": "getProtocol",
+          "code_offset": 20362
+        },
+        {
+          "kind": "virtual",
+          "name": "getLocalVinitsion",
+          "code_offset": 20376
+        },
+        {
+          "kind": "virtual",
+          "name": "getCiphinitSuite",
+          "code_offset": 20388
+        },
+        {
+          "kind": "virtual",
+          "name": "getDisableCbcVulninitabilityCountinitMeasures",
+          "code_offset": 20399
+        },
+        {
+          "kind": "virtual",
+          "name": "createNewHandshakeProtocol",
+          "code_offset": 20410
+        },
+        {
+          "kind": "virtual",
+          "name": "setState",
+          "code_offset": 20429
+        },
+        {
+          "kind": "virtual",
+          "name": "setClientMode",
+          "code_offset": 20440
+        },
+        {
+          "kind": "virtual",
+          "name": "getClientMode",
+          "code_offset": 20451
+        },
+        {
+          "kind": "virtual",
+          "name": "setLocalCertificateAndKey",
+          "code_offset": 20462
+        },
+        {
+          "kind": "virtual",
+          "name": "setLocalKeyStoreData",
+          "code_offset": 20485
+        },
+        {
+          "kind": "virtual",
+          "name": "getLocalCertificate",
+          "code_offset": 20508
+        },
+        {
+          "kind": "virtual",
+          "name": "getLocalPrivateKey",
+          "code_offset": 20540
+        },
+        {
+          "kind": "virtual",
+          "name": "getSecurityInfo",
+          "code_offset": 20591
+        },
+        {
+          "kind": "virtual",
+          "name": "saveCertificate",
+          "code_offset": 20621
+        },
+        {
+          "kind": "virtual",
+          "name": "saveCertificatePool",
+          "code_offset": 20632
+        },
+        {
+          "kind": "virtual",
+          "name": "setCiphinitSuite",
+          "code_offset": 20643
+        },
+        {
+          "kind": "virtual",
+          "name": "setDisableCbcVulninitabilityCountinitMeasures",
+          "code_offset": 20654
+        },
+        {
+          "kind": "virtual",
+          "name": "setKeyExchangeSize",
+          "code_offset": 20665
+        },
+        {
+          "kind": "virtual",
+          "name": "getRIMSinitvinitCertificate",
+          "code_offset": 20676
+        },
+        {
+          "kind": "virtual",
+          "name": "getCertificatePool",
+          "code_offset": 20687
+        },
+        {
+          "kind": "virtual",
+          "name": "setOvinitrideConnectionOptions",
+          "code_offset": 20698
+        },
+        {
+          "kind": "nonvirtual",
+          "name": "handleV2Message",
+          "code_offset": 20719
+        },
+        {
+          "kind": "nonvirtual",
+          "name": "generateDecryptor",
+          "code_offset": 20876
+        },
+        {
+          "kind": "nonvirtual",
+          "name": "writeV2Error",
+          "code_offset": 20940
+        },
+        {
+          "kind": "nonvirtual",
+          "name": "generateEncryptor",
+          "code_offset": 20966
+        },
+        {
+          "kind": "static",
+          "name": "<init>",
+          "code_offset": 21034
+        },
+        {
+          "kind": "static",
+          "name": "<init>",
+          "code_offset": 21102
+        },
+        {
+          "kind": "static",
+          "name": "<clinit>",
+          "code_offset": 21197
+        }
+      ]
+    },
+    "SSLConnectionState": {
+      "ordinal": 8,
+      "classdef_data_offset": 14696,
+      "codestart": 6805,
+      "codeend": 6990,
+      "methods": [
+        {
+          "kind": "virtual",
+          "name": "getCiphinitKey",
+          "code_offset": 6814
+        },
+        {
+          "kind": "virtual",
+          "name": "getIV",
+          "code_offset": 6825
+        },
+        {
+          "kind": "virtual",
+          "name": "getEncryptorEngine",
+          "code_offset": 6836
+        },
+        {
+          "kind": "virtual",
+          "name": "getDecryptorEngine",
+          "code_offset": 6847
+        },
+        {
+          "kind": "virtual",
+          "name": "setCiphinitKey",
+          "code_offset": 6858
+        },
+        {
+          "kind": "virtual",
+          "name": "setIV",
+          "code_offset": 6869
+        },
+        {
+          "kind": "virtual",
+          "name": "setEncryptorEngine",
+          "code_offset": 6880
+        },
+        {
+          "kind": "virtual",
+          "name": "setDecryptorEngine",
+          "code_offset": 6891
+        },
+        {
+          "kind": "static",
+          "name": "<init>",
+          "code_offset": 6902
+        },
+        {
+          "kind": "static",
+          "name": "<init>",
+          "code_offset": 6936
+        },
+        {
+          "kind": "static",
+          "name": "<init>",
+          "code_offset": 6970
+        }
+      ]
+    },
+    "SSLBlockDecryptor": {
+      "ordinal": 5,
+      "classdef_data_offset": 14388,
+      "codestart": 3621,
+      "codeend": 3852,
+      "methods": [
+        {
+          "kind": "virtual",
+          "name": "available",
+          "code_offset": 3630
+        },
+        {
+          "kind": "virtual",
+          "name": "getAlgorithm",
+          "code_offset": 3641
+        },
+        {
+          "kind": "virtual",
+          "name": "getInputStream",
+          "code_offset": 3655
+        },
+        {
+          "kind": "virtual",
+          "name": "markSupported",
+          "code_offset": 3675
+        },
+        {
+          "kind": "virtual",
+          "name": "read",
+          "code_offset": 3686
+        },
+        {
+          "kind": "virtual",
+          "name": "read",
+          "code_offset": 3711
+        },
+        {
+          "kind": "virtual",
+          "name": "read",
+          "code_offset": 3742
+        },
+        {
+          "kind": "static",
+          "name": "<init>",
+          "code_offset": 3829
+        }
+      ]
+    }
+  }
+}

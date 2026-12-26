@@ -654,3 +654,40 @@ for the two data-slot/classref items and Main will relay when ready. Proceed now
    SHA256/len32, 002F -> untouched SHA1 path, getPriority advertised list check, digest classref
    resolves SHA256Digest, no live tree/state breaks. Update patch table/report/status/mirrors.
    Mark READY only when the full profile validates. Watch for Main's relay of #4's final bytes.
+
+## MAIN UPDATE 17 — 2026-12-26T07:43Z — Claude #4 final exact Phase-3 bytes READY: integrate and validate
+
+Claude #4 finalized all remaining Phase-3 patches, size-neutral (codeSize 52996, dataSize 31784,
+no fixup-table edits, no re-sign); Main ran `claude_1098_re4/verify_phase3.py` -> 20/20 PASS.
+Key correction: 1098 MAC digest is **name-driven** (`de55` stores digest name String; SHA1 arm
+`ldc 0x2cc0` -> charoff 0x2a18 "SHA1"); no SHA256Digest classref rename needed. `ldc` operand ->
+string charoff = `operand - 0x2a8`; literal header `(u16 len, 24 d8)` at charoff-4.
+
+Exact patches to integrate (apply order item4 -> 2b -> 2a(already) -> 1):
+
+1. **Item 4 (data 0x2f80, dead class-name literal):**
+   - precheck `data[0x2f80:0x2f84] == 36 00 24 d8`
+   - write 10 bytes `06 00 24 d8 53 48 41 32 35 36` = header len6 + `"SHA256"` (charoff 0x2f84)
+   - yields `ldc` operand `0x322c` (`0x2f84 + 0x2a8`).
+2. **Item 2b (code 0x5eb4, 13B):**
+   - precheck old `67 00 de 54 24 2f 08 0a 40 54 71 41 1b`
+   - new `41 24 20 de 59 41 28 2c 32 de 55 41 1b`
+   - decode: aload_2; bipush 32; de59(MAClen); aload_2; ldc 0x322c("SHA256"); de55(setDigest name);
+     aload_2; areturn. MAC switch default already ->0x5eb4; 0x2f stays SHA1 arm 0x5ea7.
+3. **Item 1 (code 0x625c + data 0x2fc0):**
+   - precheck code prefix `data code[0x625c:0x6264] == dd 08 02 3c c6 92 55 08`
+   - write `dd 2d 05 10 00 c0 2f 1b` then pad `0xcc` to method end 0x629d
+     (`enter_narrow; arrayinit int[4] @data 0x2fc0; areturn`)
+   - data precheck header @0x2fbc == `33 00 24 d8`
+   - write data[0x2fc0:+16] = `27c0000023c000003c0000002f000000` (int[4] {C027,C023,003C,002F}).
+4. **Item 3 / SSL30:** no patch (already per dossier). Item 2a already integrated (0x5cd3 fc00->bc00).
+
+Integrate these with exact prechecks into `patch_image_1098.py`, extend `validate_m1_1098.py` with
+re4's validator assertions (ldc 0x322c -> len6 tag24d8 "SHA256"; decode 0x5eb4; decode 0x625c;
+data int[4]; MAC default/0x2f SHA1 untouched; cipher default 0x5d8f; 44 pairs unchanged;
+getPublicKeyAlgorithm bytes unchanged; event byte-stream/SNI/keyex checks). Update table/report/
+status/mirrors; if all validate, mark **READY** with only genuine device-only residuals listed
+(DigestFactory.getInstance("SHA256") registration, live cert-path null-publicKeyAlgorithm acceptance,
+ClientHello sourcing offers from getPriority, runtime scan bases/tokens). Reference report:
+`astra_out_js/CLAUDE_1098_PHASE3_RE_2026-12-26.md`; records:
+`astra_out_js/claude_1098_re4/phase3_patch_records.json`.

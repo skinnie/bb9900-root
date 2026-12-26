@@ -104,3 +104,10 @@ update `astra_out_js/CLAUDE_1098_PHASE3_RE_2026-12-26.md` + `phase3_patch_record
    integrate. Stay read-only/offline and do not touch active session dirs.
 
 Watcher/relay: report back when done.
+
+## MAIN UPDATE 2 — 2026-12-26T07:43Z — all Phase-3 items accepted; task complete
+
+Final records verified by Main (verify_phase3.py 20/20 PASS). Exact item1/item2b/item4 bytes and the
+name-driven SHA256 finding relayed to 1098 as MAIN UPDATE 17 for integration/READY validation.
+No further Phase-3 RE work requested; stop here unless Main requests verification of the integrated
+1098 image.

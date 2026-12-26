@@ -1,54 +1,82 @@
 {
-  "module": "net_rim_crypto-10 (1098)",
-  "offsets": "code-section-relative",
+  "module": "net_rim_crypto-10 (7.1.0.1098)",
+  "offsets": {"code": "relative to _code.bin (52996B)", "data": "relative to _data.bin (31784B loaded)"},
   "size_neutral": true,
+  "codeSize": 52996,
+  "dataSize": 31784,
+  "no_resign": true,
+  "verifier": "astra_out_js/claude_1098_re4/verify_phase3.py (20/20 PASS)",
+  "addressing": {
+    "ldc_literal": "data charoff = ldc_operand - 0x2a8 ; literal header (u16 len + tag 24 d8) at charoff-4 ; pinned 7/7 vs RSA/AES/SHA1/MD5/DES/3DES/ARC4",
+    "arrayinit_type5_int": "DIRECT data offset ; data[off:off+len] = little-endian int32[] ; verified vs @0x1820/@0x1834/@0x185c"
+  },
+
+  "item1_getpriority_tls": {
+    "status": "READY-BYTE-EXACT",
+    "method": "TLSCipherSuites.getPriority static @0x625c..0x629d (65B)",
+    "code": {"off": "0x625c", "precheck": "dd08023cc6925508 (stock prefix)",
+             "new": "dd2d051000c02f1b", "pad": "0xcc to 0x629d",
+             "decode": "enter_narrow; arrayinit int[4] @data 0x2fc0; areturn"},
+    "data": {"off": "0x2fc0", "precheck_hdr_at_0x2fbc": "330024d8 (dead literal 'net.rim...')",
+             "new_16B": "27c0000023c000003c0000002f000000",
+             "ints": ["0xC027", "0xC023", "0x003C", "0x002F"]},
+    "reclaim_note": "16B carved from dead class-name debug literal @0x2fbc; charoff 0x2fc0 not targeted by any real ldc/arrayinit",
+    "validator": ["precheck 8B prefix + data header", "decode = enter_narrow/arrayinit(type5,len16,off0x2fc0)/areturn",
+                  "data[0x2fc0:+16] unpack <iiii> == {C027,C023,003C,002F}", "codeSize==52996 dataSize==31784"]
+  },
+  "item1_getpriority_ssl": {
+    "status": "NOT REQUIRED (M1 is TLS1.2-only; 342 did not patch SSL30 getPriority)",
+    "method": "SSLCipherSuites.getPriority @0x1715",
+    "note": "same shape available (precheck dd08022df86e...) if SSL30 offers ever wanted; left unpatched"
+  },
+
   "item2a_cipher_default_redirect": {
     "status": "READY-BYTE-EXACT",
+    "method": "TLSCipherSuiteFactory.getConnectionState @0x5bf8 ; cipher lookupswitch @0x5c20",
     "off": "0x5cd3", "old": "fc00", "new": "bc00",
-    "method": "TLSCipherSuiteFactory.getConnectionState @0x5bf8",
-    "note": "cipher-switch(@0x5c20) default 0x5dcf -> AES128 arm 0x5d8f; disp +0xbc; matches 342 code[0x6e94]=bc00"
+    "effect": "default 0x5dcf -> AES128-CBC arm 0x5d8f (key16/IV16, encClass ldc 0x2a68)",
+    "cross_check": "342 patch_image code[0x6e94]=[0xbc,0x00] identical displacement",
+    "validator": ["precheck fc00", "decode switch default==0x5d8f", "44 pairs unchanged"]
   },
   "item2b_sha256_mac_arm": {
-    "status": "PARTIAL (code+offset byte-exact; ldc operand BLOCKED by item4)",
+    "status": "READY-BYTE-EXACT",
+    "method": "TLSCipherSuiteFactory.getConnectionState @0x5bf8 ; MAC lookupswitch @0x5ddb default handler @0x5eb4",
     "off": "0x5eb4",
     "old": "6700de54242f080a405471411b",
-    "new_template": "412420de594128{S256lo}{S256hi}de55411b",
-    "fit_bytes": 13,
-    "note": "overwrite MAC-switch(@0x5ddb) default/unsupported handler; default@0x5e8e already->0x5eb4; slot22=setMACLength(32), slot21=setDigest; 0x2f unaffected (SHA1 arm 0x5ea7)"
+    "new": "412420de594128 2c32 de55411b  (-> 412420de5941282c32de55411b)",
+    "decode": "aload_2; bipush 32(MAClen via de59); aload_2; ldc 0x322c('SHA256' via de55); aload_2; areturn",
+    "fit": "13B exact fit; MAC-switch default @0x5e8e already -> 0x5eb4 (no switch-header edit)",
+    "unaffected": "suite 0x2f stays on SHA1 arm 0x5ea7 (maclen20)",
+    "depends_on": "item4 (ldc 0x322c = 'SHA256' literal)",
+    "validator": ["precheck old 13B", "decode seq aload_2/bipush/de59/aload_2/ldc/de55/aload_2/areturn",
+                  "bipush==32", "ldc operand==0x322c", "slots de59/de55 preserved", "MAC default still 0x5eb4"]
   },
-  "item1_getpriority_tls": {
-    "status": "PARTIAL (code byte-exact; 16B data slot pending)",
-    "off": "0x625c", "precheck_prefix": "dd08023cc69255 08",
-    "new_template": "dd2d051000{OFFlo}{OFFhi}1b",
-    "pad": "0xcc to method end 0x629d",
-    "data": {"off": "{OFF}", "len": 16, "bytes_py": "struct.pack('<iiii',0xC027,0xC023,0x003C,0x002F)"},
-    "note": "arrayinit int[4]; port of 342 GP@0x741d + raw[0x378]"
-  },
-  "item1_getpriority_ssl_optional": {
-    "status": "optional (SSL30 offers; not required for M1)",
-    "off": "0x1715", "same_shape_as": "item1_getpriority_tls"
-  },
+
   "item3_getpublickeyalgorithm": {
     "status": "READY - NO PATCH NEEDED (342-confirmed)",
-    "off": "0x635e",
-    "note": "85-arm switch RSA 0x2c54 / ECDSA 0x2b10 / ECDH 0x2b18 / null; identical consts to 342; 342 M1 did not patch it"
+    "method": "TLSCipherSuites.getPublicKeyAlgorithm @0x635e (returns java.lang.String)",
+    "note": "85-arm switch RSA(ldc0x2c54)/ECDSA(0x2b10)/ECDH(0x2b18)/null; identical to 342; 342 M1 left unpatched; device-verified",
+    "validator": ["assert bytes @0x635e unchanged"]
   },
-  "item2_ssl_getconnectionstate": {
-    "status": "NOT REQUIRED for M1 (TLS1.2-only; 342 never patched SSL30)",
-    "off": "0x0f1a",
-    "mirror": {"encClass_aes": "0x2a68", "md5_ldc": "0x2b74@0x10b7", "sha1_ldc": "0x2cc0@0x10c4", "default_handler": "0x10ce"}
+
+  "item4_sha256_digest_name": {
+    "status": "READY-BYTE-EXACT (resolves item2b)",
+    "mechanism": "1098 record MAC = newMAC(HMACKey, String) -> SSL_HMAC(key, name) -> DigestFactory.getInstance(name); setDigest stores the NAME string (de55). So a 'SHA256' name literal fully drives HMAC-SHA256. NO classref rename needed (differs from 342, which also renamed classrefs).",
+    "data": {"off": "0x2f80", "precheck": "360024d8 (dead literal 'net.rim...TLSRenegotiationTestCase', len54)",
+             "new_10B": "060024d8534841323536", "meaning": "header len6 tag24d8 + 'SHA256'",
+             "charoff": "0x2f84", "ldc_operand": "0x322c"},
+    "reclaim_note": "overwritten in place in the dead class-name block; positions/lengths preserved so any index table still resolves; charoff 0x2f84 not loaded by any real ldc; ldc 0x322c unused",
+    "evidence": ["crypto-10 import table: MD5Digest 0x14c1, SHA1Digest 0x15e5, NO SHA256Digest",
+                 "SHA256Digest class exists in sibling net_rim_crypto-3; digest NAME 'SHA256' present in stack (crypto-9 OIDs ldc 'SHA256')",
+                 "RIMMACFactory/SSL_HMAC(key,String) + newMAC(...,String) confirm name-driven MAC",
+                 "342 device-verified used name 'SHA256'"],
+    "residual_device_check": "confirm DigestFactory.getInstance('SHA256') is registered on 1098 (factory chain); SHA256Digest class present -> expected OK; 342 analyze3 signal: dig sha256 mac sha256 maclen 32 macok True vdmatch True",
+    "validator": ["precheck old header 360024d8", "ldc 0x322c -> len6 tag24d8 'SHA256'", "dataSize==31784"]
   },
-  "item4_sha256_classref": {
-    "status": "BLOCKED",
-    "root_cause": "crypto-10 import table has MD5Digest(0x14c1)+SHA1Digest(0x15e5) but NO SHA256Digest; no SHA256 string in data",
-    "ref_342": {"name_string": "raw[0x15ad]='SHA256Digest\\0'", "name_ptr_repoints": ["0x6ab6->0x15ad","0x6abe->0x15ad"]},
-    "needs": "parse 1098 classref name-ptr table; rename spare classref -> SHA256Digest; emit its ldc as item2b {S256}; coupled to active classCodeFixups toolchain"
-  },
-  "item5_sni_hostbytes": {
-    "status": "PARTIAL (getter READY; write path = proven cave_cke member path)",
-    "getter": "this.field20.getDomainName() = 6714 de9c (slot39 argc1); String.length=member 0xd9",
-    "write_path": "host.getBytes() -> buffer.write(byte[]) via member53 (same as validated cave_cke); OR buffer.write(String) member if it exists",
-    "open_token": "String.getBytes() routine token (or DataBuffer.write(String) member)",
-    "geometry": "growing cave_ext shifts cave_ske/keyex/ccs; recompute goto_w + cave_ske base/read-sites + data member58/59 adds"
-  }
+
+  "item5_sni": {"status": "SOLVED by Main MAIN UPDATE 14 (DataBuffer.writeStringBytes slot30 = de 7b); not pursued"},
+
+  "integration_order": ["item4 (data: SHA256 literal)", "item2b (code @0x5eb4 uses ldc 0x322c)",
+                         "item2a (code @0x5cd3)", "item1 (code @0x625c + data @0x2fc0)", "item3 (no-op)"],
+  "all_size_neutral": "codeSize 52996 + dataSize 31784 unchanged; no fixup-table edits; no re-sign"
 }
