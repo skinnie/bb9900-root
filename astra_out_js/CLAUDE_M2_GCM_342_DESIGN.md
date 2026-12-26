@@ -930,3 +930,241 @@ dead/unused by the live TLS 1.2 path; neither is proven dead offline. Confirm no
 live method body is overwritten (cross-check the module method table / layout
 report) before relying on the image. `m2_candidate_manifest.json` lists every byte
 range changed (also: trampoline @0x2448, switch defaults @0x6e94/@0x704f).
+
+---
+
+## RECORD SPLICE V2 — page-aware re-layout + Main audit fixes (2026-12-25)
+
+Main's audit of the V1 candidate was correct on all three points. **V1
+`code_candidate.bin` is withdrawn (do not deploy).** Fixes below.
+
+### Corrected placement model (critical)
+
+Code loads as **0x1000-byte logical pages at independent runtime bases**; the
+staging scanner locates each via a per-page marker token. Consequences:
+- A cave must be in a **mapped page** (scan-token origins: P2B 0x1e70, CHB 0x2e70,
+  VSC 0x3e70, P5B 0x4e70, P6B 0x5e70, P7B 0x6e70, P8B 0x7e70). Logical 0xa400 is
+  page origin 0x9e70 — **no token, unpatchable** → rejected.
+- `goto_w` is relative; across pages the runtime base differs, so **every goto_w
+  cave must be in the SAME page as its source**. (M1 obeys this: clientHello
+  splice 0x315b→0x36a0 both CH; checkCipherSuite cave 0x5140 in P5.)
+- **0x5400 is LIVE** (checkForDH 0x53e3..0x548f, byte-confirmed) → rejected.
+
+### Proven dead space per page (budget)
+
+| page | origin | dead region | bytes | use |
+|---|---|---|---|---|
+| P5 | 0x4e70 | verifyCertificateCapabilities body 0x5159..0x5302 (M1 stubbed 0x5130=`0e 1f`) | 426 | crypto method (C2) |
+| P7 | 0x6e70 | switch1 NULL/RC4/DES case-bodies 0x6e96..0x6f50 (suites never offered) | 186 | **routing caves (73B) ✓** |
+| CH | 0x2e70 | post-clientHello-splice 0x315e..0x31a4 (verify no branch/exc target enters) | ~71 | TBD |
+| P2 | 0x1e70 | **none located yet** | 0 | connstate caves need ~110B |
+
+Footprint needed: routing 73 (P7 ✓) + connstate write+read caves ~110 (P2, **unmet**)
++ crypto gfmul/ghash/ctr 347 (P5 verifyCert body, fits as one method) + record
+handlers write+read ~300 (P5/overflow). **P5 (426B) cannot hold both the 347B
+crypto method AND ~300B of handlers.** So either (a) a second proven dead region in
+P5/P6, or (b) a new scan page. See "asks".
+
+### Routing caves — RELOCATED to P7 (emittable, dormant, byte-safe)
+
+gcm_params@0x6e96 (33B) + cave1@0x6eb7 (20B) + cave2@0x6ecb (20B), all page 0x6e70,
+in-page with the switch defaults. 2-byte default edits: `@0x6e94 bc00->2300`,
+`@0x704f 0c00->7cfe`. The overwritten case-bodies serve only NULL/RC4/DES/export
+suites (keys 0-5,0x17,0x18,0x56,0x5a …) which this client never offers, so the
+caves are unreachable unless a GCM suite is selected — and GCM is not in priority.
+`m2_patch_image.py --emit-candidate` → `code_candidate_v2.bin` (dormant; behaves
+exactly like M1) with a page-token manifest.
+
+### Read side resolved (updateReadConnectionState @0x22b9)
+
+Mirrors write: getCipherKey slot3 null-check; getCipherType slot4==2 block test;
+key derivation `invokestatic crypto-2 0x26ed` → local5; setCipherKey slot35; the
+**decryptor** engine is built @0x2345 (`invokespecial 0x20b6 p4`, version-gated on
+fld10 vs 0x0300) and stored via **setDecryptorEngine = slot28** (`de71`). GCM read
+branch: if getIVLength==4 build raw AESEncryptorEngine(local5) → setDecryptorEngine
+(slot28); same block cipher drives CTR decrypt. Trampoline from ~0x2345, cave in P2.
+
+### B2 corrected — implicit IV storage
+
+The CBC path passes the IV (write aload_3 / read aload_4) **straight to the engine
+ctor**; SSLConnectionState has **no getIV/setIV accessor** (V1's slot 13/14
+assumption was wrong). Use a **direct `putfield`/`getfield`** on a free
+SSLConnectionState reference field to stash the 4-byte implicit IV in the connstate
+cave, and read it in gcm_write/gcm_read via the record protocol's write/read-state
+field (fld28 / its read analogue). **Confirm a free field index in the
+SSLConnectionState field table before emitting** (`m2_splice.IV_FIELD`).
+
+### C2 — crypto routine callability (recommended mechanism)
+
+ghash calls gfmul per block → gfmul must stay a sub (inline gfmul *into ghash's
+loop body* so ghash is self-contained, ~193B; ctr self-contained + existing AES
+@0x06e6). Recommended: **repurpose the dead verifyCertificateCapabilities method**
+(M1 already stubbed it to `0e 1f`; it retains a live method-table entry) as the
+shared GCM crypto method, body at 0x5159..0x5302, invoked by both record handlers
+via its existing slot. **Confirm before emitting:** (1) verifyCertificateCapabilities'
+method slot/selector and arg signature; (2) its header maxStack/maxLocals ≥ ctr's
+(5/12) — patch the method header if lower. checkForDH/findDHKeyPair are NOT free
+(checkForDH is live). Alternative (a), adding new crypto-10 method-table +
+exception-table entries, needs the module method-table layout (Main's .cod tooling).
+
+### Asks for Main (to unblock full M2)
+
+1. A byte-proven dead region in **P2** (0x1e70..0x2e70) ≥110B for the connstate
+   write+read caves (or confirm a dead method there).
+2. Either a 2nd proven dead P5/P6 region for the ~300B record handlers, **or** add a
+   scan token for a page that has proven dead bytes (if 0x9e70, confirm what dead
+   space exists there first — being unmapped ≠ dead).
+3. Confirm verifyCertificateCapabilities method slot + header (C2) and a free
+   SSLConnectionState field index (B2).
+
+### Main staging plan (V2 dormant candidate)
+
+- Patches (all **P7 token P7B**, origin 0x6e70): gcm_params@0x6e96, cave1@0x6eb7,
+  cave2@0x6ecb, default1@0x6e94, default2@0x704f. Logical→token in manifest.
+- Expected: **identical to M1** — GCM not advertised, caves unreachable. Stage,
+  then probe M1 CBC servers (:8464/:8465) → must pass exactly as before. This
+  verifies P7 cave bytes land at the right runtime address without risking the live
+  path. Then proceed to connstate/handlers once asks 1-3 are met.
+
+
+---
+
+## RECORD SPLICE V3 — corrected conn-state (per Main's resolutions) (2026-12-25)
+
+Main supplied exact dead regions, module slots and a corrected conn-state design;
+the V2 conn-state placement is withdrawn. V3 implements Main's design byte-exact.
+P7 routing caves from V2 are kept.
+
+### Two corrections reported back to Main (verified against the M1 image)
+
+1. **Write trampoline site is 0x23ef, not 0x23f0.** The triple `40 de 10`
+   (aload_1; getCipherType) is at 0x23ef..0x23f1 (next instr 0x23f2); 0x23f0 is
+   `de 10 24`. Read site 0x22d9 matches exactly. V3 uses 0x23ef / back-target 0x23f2.
+2. The classdef static-table bytes (0x4b32/0x4b38/0x4b3e) are in the **data**
+   section, not the code blob, so they are not patched. The repurposed methods are
+   invoked via their EXISTING static entries with `07 12 <lo><hi>` (the live
+   `07 12 30 51` at 0x3573 confirms the encoding), so no data-section patch is needed.
+
+### Conn-state GCM engine caves — BYTE-EXACT, static-verified
+
+Placed in the dead `SSLCipherSuites` region (P2, 0x2701..0x2879, 376B; 122B used).
+3-byte `goto_w` trampolines replace `40 de 10` at the write/read sites. Each cave:
+`if getIVSize(slot12)!=4` -> reproduce `aload_1;getCipherType(slot4)` + `goto_w`
+back (exact CBC/stream fallback); else build `new AESEncryptorEngine(key)` (crypto-1
+cls3 ctor @0x088f) with the key from KeyMaterial by clientMode
+(getClientCipher s3/getServerCipher s4), store via setEncryptorEngine s35 (write) /
+setDecryptorEngine s36 (read), store the IV object (getClientIV s7/getServerIV s8)
+via setIV s34, then `goto_w` to the method return (0x24c2 write / 0x23ae read). Read
+swaps client/server per Main. No `"/CBC"`, no CBC wrapper, no stream setter.
+
+- write cave @0x2701 (61B): `40de302404943140b90303cf3f6300dec0910641de0ca10441de1006038f0802de8d403f6300dec0910641de1ca10441de20de89a28cfd40de10a2b6fc`
+- read  cave @0x273e (61B): `40de302404943140b90303cf3f6300dec0910641de10a10441de0c06038f0802de91403f6300dec0910641de20a10441de1cde89a23bfc40de10a263fb`
+- write tramp @0x23ef: `a21103` ; read tramp @0x22d9: `a26404`
+- Both caves decode clean; all four `goto_w` land exactly (0x24c2/0x23f2/0x23ae/0x22dc);
+  client/server key+IV selection correct (read swapped).
+
+### B2 corrected (from Main): SSLConnectionState DOES have getIV/setIV
+
+Fields: 13 _cipherKey, 14 _iv, 15 _encryptor, 16 _decryptor. Virtual slots
+(absolute across inheritance): getIV=30, getEncryptorEngine=31, getDecryptorEngine=32,
+setIV=34, setEncryptorEngine=35, setDecryptorEngine=36; inherited getIVSize=12,
+setEncryptor(stream)=27, setDecryptor(stream)=28. IV comes from KeyMaterial
+(getClient/ServerIV s7/s8), an InitializationVector (getData=slot4 -> byte[4]).
+`aload_3` in the conn-state methods is the stream arg, NOT an IV (V2 was wrong).
+B1: the real key is KeyMaterial.getClient/ServerCipher (runtime AESKey), passed
+straight to AESEncryptorEngine ctor @0x088f (fallback: AESKey.getData slot9 + ctor
+@0x0397). `local5` at 0x2444/0x2448 is a BlockEncryptorEngine, not a key.
+
+### Static patches — BYTE-EXACT
+
+- verifyCert caller skip @0x3573: `07 12 30 51` -> `cd cd cd cc` (3 pop + nop),
+  freeing the class18 static-index1 entry (code 0x5130) for the shared GCM crypto method.
+- M1 checkCipherSuite cave relocated 0x5140..0x5158 (25B) -> 0x52c0..0x52d8, inside the
+  freed verifyCert exception trailer; trampoline @0x548f offset `af fc` -> `2f fe`
+  (goto 0x52c0). Frees 0x5130..0x52bf (≤400B) for the crypto method.
+
+### Candidate `code_candidate_v3.bin` (--emit-v3)
+
+12 patches (prechecks pass at every site): P7 routing + P2 conn-state caves/trampolines
++ caller-skip + CCS relocation. GCM still DORMANT (no priority); conn-state falls back
+to CBC for non-GCM. Device test: **M1 CBC (:8464/:8465) must still pass** (the
+conn-state trampoline is live). Manifest `m2_candidate_v3_manifest.json` carries
+per-patch original bytes + page tokens (P2B/P5B/P7B/CHB).
+
+### PENDING (device loop) — crypto method + record handlers
+
+Not emitted byte-final this pass because their bodies drive the method-header values
+(codesize/maxLocals/maxStack) and interact with the record stream/buffer path, which
+cannot be execution-validated offline:
+- shared GCM crypto method @0x5130 (repurpose verifyCert; header patch: proto=0x5fd7,
+  ret=0x571f, attrs=0x0019, nsm=0, parm=3, codesize/maxLocals/maxStack per body) built
+  from the validated gfmul/ghash/ctr (inline gfmul into ghash's loop; ctr uses AES @0x06e6);
+- read handler @0x539d (class18 idx4, call `07 12 9d 53`) and write handler @0x54be
+  (idx7, `07 12 be 54`), headers patched likewise, bodies = AES-GCM framing/AAD/tag/seq/
+  decrypt-verify (transform validated in test_tls_record), record-method trampolines in P5.
+
+These are the final device-loop items; the transform math and all control-flow/engine
+plumbing around them are now byte-exact.
+
+---
+
+## RECORD SPLICE V4 — AES-call resolved + byte-final GCM primitives (2026-12-25)
+
+### AES block call RESOLVED (was the keystone blocker)
+
+AESEncryptorEngine is crypto-1 (mod 3) class 3; its `encrypt` is virtual method k=5
+at code offset **0x06e6**, header **parm=5** (this, inBuf, inOff, outBuf, outOff),
+void (net_rim_crypto-1_342_aes_classes.json + disasm). It is called **directly by
+(mod,rout)** with `invokenonvirtual_lib 04 03 e6 06 05`, so **no vtable slot is
+needed** (the earlier "need the engine's absolute vtable slot" concern is moot).
+This unblocks CTR and the whole GCM crypto path.
+
+### Byte-final, validated GCM primitives
+
+- **GHASH inlined** (`build_ghash_inlined`): gfmul folded into the per-block loop so
+  it is one self-contained callable — **227 B**, no marker/placeholder calls. 300
+  random vectors == reference; stack/CF maxStack=6 maxLocals=12 cf_errors=0. (Long
+  body needed wide `goto_w` for the loop exit/back-edge.)
+- **CTR** (`build_ctr`): **154 B**, AES via the confirmed `04 03 e6 06 05`. NIST
+  TC2/3/4 + TLS-record oracle still green.
+
+### Crypto-method packaging plan (0x5130, 400 B budget)
+
+verifyCert's existing header is 3-arg/void (proto=0x5fd7, ret=0x571f). Fit GHASH as
+`ghash(H, data, out)` writing Y into out[] (dlen via `arraylength`), matching that
+proto — ~227 B, fits. CTR (154 B) needs a second callable: GHASH+CTR = 381 B both
+fit in 0x5130..0x52bf, but CTR needs its own method entry (pointer to 0x5130+227) —
+**ask Main for one more proven-unused class18/class13 static entry + token**, or
+inline CTR into the handlers (read region 0x539d..0x5480 = 228 B is ~6 B too tight
+for CTR+framing; write region 0x54be..0x5609 = 332 B is fine).
+
+### Still PENDING for full byte-final M2 (module-table + device)
+
+- The CTR-entry decision above (1 dead entry or inline + read-region relief).
+- Record handlers @0x539d/@0x54be: AAD/tag/seq/decrypt-verify framing + exact
+  SSLRecordProtocol read-side buffer/stream/seq field offsets (write side largely
+  known: seq=fld4, out=fld24.write slot5, 13B AAD @0x5d76) + P5 record-method
+  trampolines. The integrated stream/buffer path is **not execution-validatable
+  offline** — device loop required.
+- Method-header patches for the repurposed methods (codesize/maxLocals/maxStack)
+  finalize once bodies are fixed.
+
+Everything emitted so far (V3 conn-state + routing + static patches, V4 primitives)
+is byte-exact/validated; the remainder is the genuinely device/module-table-bound tail.
+
+### V4 addendum — GHASH crypto method emitted (byte-final, dormant)
+
+GHASH packaged as `build_ghash_method` (238 B): `ghash(H, data, out)` writing Y into
+out[], dlen via `arraylength`, matching verifyCert's proto=0x5fd7 (3 ref args, void).
+Placed at 0x5130 (fits 0x5130..0x521d, < M1 cave 0x52c0). verifyCert header patched to
+`3f2ad75f1f57ee001900000c0306` (codesize=238, attrs=0x0019 clearing 0x40, nsm=0,
+maxLocals=12, parm=3, maxStack=6). Handlers call it via `07 12 30 51`. Validated (150
+vectors == reference; stack/CF 6/12/0); decodes clean in-place in code_candidate_v4.bin
+(dormant — caller skipped, no GCM negotiated). `m2_patch_image.py --emit-v4`.
+
+CTR placement (recommended): a shared method in a **0-ref class13 `getSupported*`
+method** in P2 (0x2649..0x2701, per Main's dead-space note), called from the handlers
+cross-page via `07 0d <lo><hi>` (P2 is a scanned page, so static invoke resolves — unlike
+goto_w, module static calls relocate across pages). This keeps both handlers framing-only
+and sidesteps the read-region tightness. Pending Main confirming the exact dead entry
+(code offset + 0-ref) — or an explicit OK to inline CTR (write handler fits; read ~16 B tight).

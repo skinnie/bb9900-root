@@ -1,0 +1,129 @@
+{
+  "base": "code_patched_cur.bin",
+  "note": "V3 DEVICE-TEST CANDIDATE: P7 routing + P2 conn-state GCM engine caves + trampolines + verifyCert caller-skip + M1 checkCipherSuite cave relocation. GCM NOT advertised (dormant); conn-state falls back to CBC for non-GCM. Record handlers + crypto method NOT included yet (pending). Corrections: write site 0x23ef (not 0x23f0). V4: + GHASH crypto method @0x5130 (238B, verifyCert repurposed, header patched 3-arg/void). CTR + record handlers still pending (need a 2nd dead callable entry for CTR + read-side record fields).",
+  "page_tokens": {
+    "7792": "P2B",
+    "11888": "CHB",
+    "15984": "VSC",
+    "20080": "P5B",
+    "24176": "P6B",
+    "28272": "P7B",
+    "32368": "P8B"
+  },
+  "patches": [
+    {
+      "off": 28310,
+      "tag": "routing:gcm_params",
+      "page_token": "P7B",
+      "orig": "4122de414123de654123de45412cde514123de494123de4da2ec004128d430de41",
+      "new": "4128cc30de41412410de65412402de454123de51412410de49412404de4da2e600",
+      "len": 33
+    },
+    {
+      "off": 28343,
+      "tag": "routing:cave1",
+      "page_token": "P7B",
+      "orig": "4123de65412cde45412cde51412405de49412410",
+      "new": "4072252fc0910b4072252bc09104a28a00a2cdff",
+      "len": 20
+    },
+    {
+      "off": 28363,
+      "tag": "routing:cave2",
+      "page_token": "P7B",
+      "orig": "de4da2cd004128d430de414123de65412cde4541",
+      "new": "4072252fc0910b4072252bc09104a28101a27401",
+      "len": 20
+    },
+    {
+      "off": 28308,
+      "tag": "switch-default",
+      "page_token": "P7B",
+      "orig": "bc00",
+      "new": "2300",
+      "len": 2
+    },
+    {
+      "off": 28751,
+      "tag": "switch-default",
+      "page_token": "P7B",
+      "orig": "0c00",
+      "new": "7cfe",
+      "len": 2
+    },
+    {
+      "off": 9985,
+      "tag": "connstate:write-cave",
+      "page_token": "P2B",
+      "orig": "9b2d21591f576b001900010502050e37db0d3a29930bb91a28cf061aff6101bc37db0d9027dc032df86e574104038f6e0158389c063842a79d144242a7",
+      "new": "40de302404943140b90303cf3f6300dec0910641de0ca10441de1006038f0802de8d403f6300dec0910641de1ca10441de20de89a28cfd40de10a2b6fc",
+      "len": 61
+    },
+    {
+      "off": 10046,
+      "tag": "connstate:read-cave",
+      "page_token": "P2B",
+      "orig": "2c7adc270123004242a72c7c37b5a1254242a72c7adc2701230042a72c7c513b389d0e423b423b2c7cafb57804ffa1f0423837b5414204039a6e021fa3",
+      "new": "40de302404943140b90303cf3f6300dec0910641de10a10441de0c06038f0802de91403f6300dec0910641de20a10441de1cde89a23bfc40de10a263fb",
+      "len": 61
+    },
+    {
+      "off": 9199,
+      "tag": "connstate:write-tramp",
+      "page_token": "P2B",
+      "orig": "40de10",
+      "new": "a21103",
+      "len": 3
+    },
+    {
+      "off": 8921,
+      "tag": "connstate:read-tramp",
+      "page_token": "P2B",
+      "orig": "40de10",
+      "new": "a26404",
+      "len": 3
+    },
+    {
+      "off": 13683,
+      "tag": "verifyCert-caller-skip",
+      "page_token": "CHB",
+      "orig": "07123051",
+      "new": "cdcdcdcc",
+      "len": 4
+    },
+    {
+      "off": 21184,
+      "tag": "ccs-cave-reloc",
+      "page_token": "P5B",
+      "orig": "51de51e0510e38e451eb51ed510e3807520e5210520e382752",
+      "new": "3fa74f23503a39990f3f3aaf723894032c18780301a1ef2318",
+      "len": 25
+    },
+    {
+      "off": 21647,
+      "tag": "ccs-trampoline",
+      "page_token": "P5B",
+      "orig": "0ea2affc",
+      "new": "0ea22ffe",
+      "len": 4
+    },
+    {
+      "off": 20770,
+      "tag": "verifyCert-header(GHASH:3arg/void,ml12,ms6)",
+      "page_token": "P5B",
+      "orig": "3f2ad75f1f577f01590009070303",
+      "new": "3f2ad75f1f57ee001900000c0306",
+      "len": 14
+    },
+    {
+      "off": 20784,
+      "tag": "crypto-method:GHASH@0x5130",
+      "page_token": "P5B",
+      "orig": "0e1fde885842de2c51225a3b2f1200003fa74f23503a39990f3f3aaf723894032c18780301a1ef23183f01f200ca00fd00370117011f013f040350a9015a44025a680126000262680127002500049d0e41de54243c0805419271a1025b44a00b3f040350a9015aa1025b44c00437930f3f2404740403f5ab039304a2020141de54242e0805419271a2f5003f040350a9015a44025a680126000262680127002500049d0e41de54243c0805419271a1025b44a00b3f040350a9015aa1025b44c0041c9304a2b90041de54242e0805419271a2ac0044a00b3f040350a9015aa1025b44c004169304a2960041de5424",
+      "new": "0e40a7502352413c23b27805013c24109bf523513b3a9b04a2d4002352413c413cac403b3c7aac88b27805013c24109bed2410a502490623470933063109413109acb2780901310924109bef2410a50249072347083f310824038cac25ff0084240731082407847c8c2c84931d2347093307310933073109ac33063109ac88b2780901310924109be823470a23470933063109ac25ff0084470b33063109310b2c8c310a24078a86b2310b2c84470a780901310924109bd8310a930d330623330623ac25e10088b278080131082580009b8423470941310933073109acb2780901310924109bef780410a229ff1f",
+      "len": 238
+    }
+  ],
+  "sha256": "d6a951bd43c8a3188222ad812c83e555ce4f51944ef85fdcf25a304b0098d699",
+  "size": 53512
+}

@@ -12,20 +12,21 @@ Routines (each a standalone cave routine operating on byte[] locals):
           cpad,clen,aadbits,cbits)->T GCM tag over already-padded AAD/C
 
 Each is executed by the m2_bbvm interpreter against NIST SP 800-38D vectors.
-The only external call is AES block encrypt (module 3, routine ordinal TBD on
-342 -- emitted as a parameterised invokenonvirtual_lib parm=5, mocked here).
-
-AES_ENC_* constants below are the *unverified* 1098 guesses, kept only so the
-emitted bytes are shaped correctly; see m2_assemble.py m2_blockers.
+The only external call is AES block encrypt, emitted as a real
+invokenonvirtual_lib (04 03 e6 06 05). CONFIRMED on 342 from
+net_rim_crypto-1_342_aes_classes.json + disassembly: AESEncryptorEngine (crypto-1
+class3) virtual method 'encrypt' @ code offset 0x06e6, header parm=5
+(this,inBuf,inOff,outBuf,outOff), void. invokenonvirtual_lib calls it directly by
+(mod,rout) so no vtable slot is needed. The BBVM mocks (3,0x06e6) with real AES.
 """
 import struct, sys, os
 sys.path.insert(0, os.path.dirname(__file__))
 from m2_bbvm import Asm, BBVM
 
-# ---- module-3 AES call shape (ordinal UNVERIFIED on 342) ----
-AES_MOD      = 0x03
-AES_ENC_ROUT = 0x06e6   # PLACEHOLDER: 1098 guess, not confirmed on 342
-AES_ENC_PARM = 5        # this + (in,inOff,out,outOff), returns void
+# ---- module-3 AES call shape (CONFIRMED on 342) ----
+AES_MOD      = 0x03     # net_rim_crypto-1
+AES_ENC_ROUT = 0x06e6   # AESEncryptorEngine.encrypt (virtual k=5), direct call
+AES_ENC_PARM = 5        # this + (inBuf,inOff,outBuf,outOff), returns void
 
 def emit_aes_block(a, eng_local, in_local, inoff_local, out_local, outoff_local):
     """engine.encrypt(in, inOff, out, outOff) -- all locals hold the args."""
@@ -111,7 +112,8 @@ def build_ghash():
     a.iconst(16); a.newarray_byte(); a.astore(3)   # Y=zeros
     a.iconst(0); a.istore(4)                        # off=0
     a.label('blk')
-    a.iload(4); a.iload(2); a.if_icmpge('done')
+    a.iload(4); a.iload(2); a.if_icmplt('body'); a.goto_w('done')  # wide exit (long body)
+    a.label('body')
     # Y ^= data[off..off+16]
     a.iconst(0); a.istore(5)
     a.label('x')
@@ -123,7 +125,7 @@ def build_ghash():
     # gfmul(Y,H)  -- marker invoke: invokenonvirtual_lib parm=2 to a GFMUL slot
     a.aload(3); a.aload(0)
     a.invokenonvirtual_lib(AES_MOD, 0xFFFE, 2)      # 0xFFFE = internal gfmul marker
-    a.iinc(4, 16); a.goto('blk')
+    a.iinc(4, 16); a.goto_w('blk')
     a.label('done')
     a.aload(3); a.op('areturn')
     return a.resolve()
@@ -173,6 +175,149 @@ def build_ctr():
     a.iinc(10, 1); a.goto('x')
     a.label('endblk')
     a.iinc(9, 1); a.iinc(8, 16); a.goto('blk')
+    a.label('done')
+    a.op('return')
+    return a.resolve()
+
+
+def build_ghash_inlined():
+    """Self-contained GHASH with gfmul INLINED into the loop (no marker invoke),
+    so it is a single callable method. Math identical to build_ghash+build_gfmul
+    (validated against NIST). locals:
+      0=H 1=data 2=dlen 3=Y 4=off 5=blkj | gfmul temps: 6=V 7=Z 8=i 9=j 10=carry 11=cur
+    Returns Y (areturn). AES unaffected; GF(2^128) reduction 0xE1, right-shift."""
+    a = Asm(0)
+    a.op('enter')
+    a.iconst(16); a.newarray_byte(); a.astore(3)       # Y=zeros
+    a.iconst(0); a.istore(4)                            # off=0
+    a.label('blk')
+    a.iload(4); a.iload(2); a.if_icmplt('body'); a.goto_w('done')  # wide exit (long body)
+    a.label('body')
+    # Y ^= data[off..off+16]
+    a.iconst(0); a.istore(5)
+    a.label('x')
+    a.aload(3); a.iload(5)
+    a.aload(3); a.iload(5); a.op('baload')
+    a.aload(1); a.iload(4); a.iload(5); a.op('iadd'); a.op('baload')
+    a.op('ixor'); a.op('bastore')
+    a.iinc(5, 1); a.iload(5); a.iconst(16); a.if_icmplt('x')
+    # --- inlined gfmul(A=Y(l3), H(l0)) -> Y ---
+    a.iconst(16); a.newarray_byte(); a.astore(6)        # V = copy of Y
+    a.iconst(0); a.istore(9)
+    a.label('g_cp')
+    a.aload(6); a.iload(9); a.aload(3); a.iload(9); a.op('baload'); a.op('bastore')
+    a.iinc(9, 1); a.iload(9); a.iconst(16); a.if_icmplt('g_cp')
+    a.iconst(16); a.newarray_byte(); a.astore(7)        # Z = zeros
+    a.iconst(0); a.istore(8)                            # i=0
+    a.label('g_outer')
+    a.aload(0); a.iload(8); a.iconst(3); a.op('ishr'); a.op('baload'); a.iconst(0xff); a.op('iand')
+    a.iconst(7); a.iload(8); a.iconst(7); a.op('iand'); a.op('isub')
+    a.op('ishr'); a.iconst(1); a.op('iand')
+    a.ifeq('g_shift')
+    a.iconst(0); a.istore(9)
+    a.label('g_xor')
+    a.aload(7); a.iload(9)
+    a.aload(7); a.iload(9); a.op('baload')
+    a.aload(6); a.iload(9); a.op('baload')
+    a.op('ixor'); a.op('bastore')
+    a.iinc(9, 1); a.iload(9); a.iconst(16); a.if_icmplt('g_xor')
+    a.label('g_shift')
+    a.iconst(0); a.istore(10)                           # carry=0
+    a.iconst(0); a.istore(9)                            # j=0
+    a.label('g_sh')
+    a.aload(6); a.iload(9); a.op('baload'); a.iconst(0xff); a.op('iand'); a.istore(11)  # cur
+    a.aload(6); a.iload(9)
+    a.iload(11); a.iconst(1); a.op('ishr')
+    a.iload(10); a.iconst(7); a.op('ishl'); a.op('ior')
+    a.op('bastore')
+    a.iload(11); a.iconst(1); a.op('iand'); a.istore(10)
+    a.iinc(9, 1); a.iload(9); a.iconst(16); a.if_icmplt('g_sh')
+    a.iload(10); a.ifeq('g_next')
+    a.aload(6); a.iconst(0)
+    a.aload(6); a.iconst(0); a.op('baload'); a.iconst(0xE1); a.op('ixor')
+    a.op('bastore')
+    a.label('g_next')
+    a.iinc(8, 1); a.iload(8); a.iconst(128); a.if_icmplt('g_outer')
+    a.iconst(0); a.istore(9)                            # copy Z->Y
+    a.label('g_cb')
+    a.aload(3); a.iload(9); a.aload(7); a.iload(9); a.op('baload'); a.op('bastore')
+    a.iinc(9, 1); a.iload(9); a.iconst(16); a.if_icmplt('g_cb')
+    # --- end inlined gfmul ---
+    a.iinc(4, 16); a.goto_w('blk')
+    a.label('done')
+    a.aload(3); a.op('areturn')
+    return a.resolve()
+
+
+def build_ghash_method():
+    """GHASH as a 3-arg/void method matching verifyCert's proto (0x5fd7, 3 ref args)
+    so it can be repurposed at 0x5130 and called via `07 12 30 51`.
+    Signature: ghash(H[16], data[16*n], out[16]) -> writes Y (=GHASH_H(data)) into out[].
+    dlen = data.length (arraylength). out doubles as the accumulator Y.
+    locals: 0=H 1=data 2=out(Y) 3=dlen 4=off 5=blkj | gfmul temps 6=V 7=Z 8=i 9=j 10=carry 11=cur
+    Math identical to build_ghash_inlined (validated)."""
+    a = Asm(0)
+    a.op('enter')
+    a.aload(1); a.op('arraylength'); a.istore(3)        # dlen = data.length
+    # zero out[0..15]  (Y = out)
+    a.iconst(0); a.istore(5)
+    a.label('z')
+    a.aload(2); a.iload(5); a.iconst(0); a.op('bastore')
+    a.iinc(5, 1); a.iload(5); a.iconst(16); a.if_icmplt('z')
+    a.iconst(0); a.istore(4)                             # off=0
+    a.label('blk')
+    a.iload(4); a.iload(3); a.if_icmplt('body'); a.goto_w('done')
+    a.label('body')
+    # out ^= data[off..off+16]
+    a.iconst(0); a.istore(5)
+    a.label('x')
+    a.aload(2); a.iload(5)
+    a.aload(2); a.iload(5); a.op('baload')
+    a.aload(1); a.iload(4); a.iload(5); a.op('iadd'); a.op('baload')
+    a.op('ixor'); a.op('bastore')
+    a.iinc(5, 1); a.iload(5); a.iconst(16); a.if_icmplt('x')
+    # inlined gfmul(A=out(l2), H(l0))
+    a.iconst(16); a.newarray_byte(); a.astore(6)         # V = copy of out
+    a.iconst(0); a.istore(9)
+    a.label('g_cp')
+    a.aload(6); a.iload(9); a.aload(2); a.iload(9); a.op('baload'); a.op('bastore')
+    a.iinc(9, 1); a.iload(9); a.iconst(16); a.if_icmplt('g_cp')
+    a.iconst(16); a.newarray_byte(); a.astore(7)         # Z = zeros
+    a.iconst(0); a.istore(8)
+    a.label('g_outer')
+    a.aload(0); a.iload(8); a.iconst(3); a.op('ishr'); a.op('baload'); a.iconst(0xff); a.op('iand')
+    a.iconst(7); a.iload(8); a.iconst(7); a.op('iand'); a.op('isub')
+    a.op('ishr'); a.iconst(1); a.op('iand')
+    a.ifeq('g_shift')
+    a.iconst(0); a.istore(9)
+    a.label('g_xor')
+    a.aload(7); a.iload(9)
+    a.aload(7); a.iload(9); a.op('baload')
+    a.aload(6); a.iload(9); a.op('baload')
+    a.op('ixor'); a.op('bastore')
+    a.iinc(9, 1); a.iload(9); a.iconst(16); a.if_icmplt('g_xor')
+    a.label('g_shift')
+    a.iconst(0); a.istore(10)
+    a.iconst(0); a.istore(9)
+    a.label('g_sh')
+    a.aload(6); a.iload(9); a.op('baload'); a.iconst(0xff); a.op('iand'); a.istore(11)
+    a.aload(6); a.iload(9)
+    a.iload(11); a.iconst(1); a.op('ishr')
+    a.iload(10); a.iconst(7); a.op('ishl'); a.op('ior')
+    a.op('bastore')
+    a.iload(11); a.iconst(1); a.op('iand'); a.istore(10)
+    a.iinc(9, 1); a.iload(9); a.iconst(16); a.if_icmplt('g_sh')
+    a.iload(10); a.ifeq('g_next')
+    a.aload(6); a.iconst(0)
+    a.aload(6); a.iconst(0); a.op('baload'); a.iconst(0xE1); a.op('ixor')
+    a.op('bastore')
+    a.label('g_next')
+    a.iinc(8, 1); a.iload(8); a.iconst(128); a.if_icmplt('g_outer')
+    a.iconst(0); a.istore(9)                             # copy Z->out
+    a.label('g_cb')
+    a.aload(2); a.iload(9); a.aload(7); a.iload(9); a.op('baload'); a.op('bastore')
+    a.iinc(9, 1); a.iload(9); a.iconst(16); a.if_icmplt('g_cb')
+    a.iinc(4, 16); a.goto_w('blk')
     a.label('done')
     a.op('return')
     return a.resolve()

@@ -41,9 +41,17 @@ NULLMAC_BLOCK = 0x7051
 MERGE = 0x6f9b        # switch2 entry (after switch1 cases)
 PRIORITY_OFF = 0x378  # data section: priority suite list (M1: C027,C023,003C,002F)
 
-# Candidate cave: WTLS region (legacy; confirm dead on device before final use).
-# Routing caves + GCM param block are small; the record driver (~300B) goes here too.
-CAVE_BASE = 0xa400    # WTLSHandshakeProtocol code start (proposed cave)
+# V2 CAVE PLACEMENT (page-aware). goto_w is relative and pages (0x1000, origins
+# 0x*e70) load at independent runtime bases, so a cave must be in the SAME MAPPED
+# page as the instruction that jumps to it. V1's 0xa400 (unmapped page 0x9e70) and
+# 0x5400 (live checkForDH) are REJECTED.
+#
+# ROUTING caves are reached by goto_w from the switch defaults (0x6e94/0x704f, P7),
+# so they go in P7 dead case-bodies: switch1 keys for NULL/RC4/DES/3DES suites
+# (0,1,2,3,4,5,8,9,0xa,... never offered by this client) occupy 0x6e96..0x6f50 =
+# ~186B of dead code, all in P7. Base 0x6e96.
+ROUTING_CAVE = 0x6e96     # P7 dead case-bodies (NULL/RC4/DES cases), 186B available
+CAVE_BASE = ROUTING_CAVE  # back-compat name used below
 
 
 def read_switch_default(code, off):
@@ -67,20 +75,17 @@ def prechecks(code):
 
 
 def build_components():
-    """Returns dict of {name: (abs_addr, bytes)} for byte-exact M2 components,
-    laid out from CAVE_BASE."""
+    """Returns {name: (abs_addr, bytes)} for the P7 ROUTING caves only (byte-safe,
+    dormant). Crypto routines and connstate/record caves are NOT placed here in V2 —
+    they need P2/P5 dead-space resolution + C2 callability (see build_report())."""
     comp = {}
-    addr = CAVE_BASE
-    # 1) validated crypto routines
-    for name, fn in [('gfmul', R.build_gfmul), ('ghash', R.build_ghash), ('ctr', R.build_ctr)]:
-        b = fn(); comp[name] = (addr, b); addr += len(b)
-    # 2) GCM cipher-param block (ends goto_w MERGE)
+    addr = ROUTING_CAVE
     gcm_params_addr = addr
     b = MR.build_gcm_cipher_params(base=addr, merge_addr=MERGE); comp['gcm_params'] = (addr, b); addr += len(b)
-    # 3) routing caves
     b = MR.build_default1_cave(addr, gcm_params_addr, cbc_addr=CBC_BLOCK); comp['cave1'] = (addr, b); addr += len(b)
     b = MR.build_default2_cave(addr, sha_addr=SHA256_BLOCK, mac0_addr=NULLMAC_BLOCK); comp['cave2'] = (addr, b); addr += len(b)
     comp['_end'] = (addr, b'')
+    assert addr <= 0x6f50, "routing caves overflow P7 dead case-bodies (0x6e96..0x6f50)"
     return comp
 
 
@@ -109,70 +114,136 @@ if __name__ == '__main__':
     print(f"  {CUR_CODE} ({len(code)} B)")
     print("prechecks:")
     ok = prechecks(code)
-    comp = build_components()
-    print("\ncomponents (byte-exact, laid out from cave base):")
-    total = 0
-    for n in ('gfmul', 'ghash', 'ctr', 'gcm_params', 'cave1', 'cave2'):
-        a, b = comp[n]
-        chk = SC.check(b, 0, len(b)) if n in ('gfmul', 'ghash', 'ctr') else None
-        extra = f" maxStack={chk['maxstack']} maxLocals={chk['maxlocals']}" if chk else ""
-        print(f"  {n:11s} @{a:#06x} {len(b):3d}B{extra}")
-        total += len(b)
-    print(f"  cave used = {total}B at {CAVE_BASE:#x}..{comp['_end'][0]:#x}")
-    print("\nrouting default-redirect patches (2-byte lookupswitch default edits):")
-    for off, orig, new in routing_default_patches(code, comp):
-        print(f"  @{off:#06x}: {orig} -> {new}")
-    print("\nREADY (byte-exact): routing caves, GCM cipher-param block, crypto routines,")
-    print("priority rows @0x378 (unsigned 0x0000C02F/0x0000C02B), key expansion (no patch).")
-    print("PENDING (device loop): record-transform splice into SSLRecordProtocol.read/write")
-    print("  (0x5870/0x5d15) + updateWrite/ReadConnectionState (0x23cf/0x22b9).")
-    # --- conn-state GCM engine splice (candidate) ---
     import m2_splice as SP, json, hashlib
-    print("\nconn-state splice (CANDIDATE, static-checked; touches shared block-cipher path):")
-    CS = 0x5400
-    cs_cave = SP.build_connstate_gcm_cave(CS)
-    cs_tramp = SP.build_connstate_trampoline(CS)
-    print(f"  near cave @{CS:#06x} ({len(cs_cave)}B), trampoline @{SP.CBC_BUILD_AT:#06x} ({len(cs_tramp)}B)")
-    assert SP.reach_ok(CS, SP.AFTER_BUILD), "reach"
+    comp = build_components()
+    print("\nROUTING caves (P7 dead case-bodies 0x6e96..0x6f50, all in-page with switch defaults):")
+    total = 0
+    for n in ('gcm_params', 'cave1', 'cave2'):
+        a, b = comp[n]
+        print(f"  {n:11s} @{a:#06x} {len(b):3d}B  page={SP.page_of(a):#x}")
+        total += len(b)
+    print(f"  routing cave used = {total}B at {ROUTING_CAVE:#x}..{comp['_end'][0]:#x} (<=0x6f50)")
+    print("\nrouting default-redirect patches (2-byte lookupswitch default edits, P7):")
+    rdp = routing_default_patches(code, comp)
+    for off, orig, new in rdp:
+        print(f"  @{off:#06x}: {orig} -> {new}  (page {SP.page_of(off):#x}, in-page={SP.same_page(off, comp['cave1'][0])})")
+
+    print("\nV3 STATUS by component (--emit-v3):")
+    print("  [done/byte-exact] routing caves -> P7 (0x6e96); conn-state GCM engine caves -> P2")
+    print("                    (0x2701) + trampolines @0x23ef/0x22d9; verifyCert caller-skip @0x3573;")
+    print("                    M1 checkCipherSuite cave relocated 0x5140->0x52c0 (+tramp @0x548f).")
+    print("  [PENDING device]  crypto method @0x5130 (repurposed verifyCert) + record handlers")
+    print("                    @0x539d (read) / @0x54be (write) + their header patches + priority.")
 
     if '--emit' in sys.argv:
-        print("\n--emit REFUSED: record handler (patch B) + crypto method-table (C2) not done"
-              " and not device-validated (full-M2-or-nothing).")
+        print("\n--emit REFUSED: full M2 incomplete (connstate/handlers/C2) and not device-validated.")
         sys.exit(2)
 
     if '--emit-candidate' in sys.argv:
-        # Apply ONLY the byte-exact, dormant infra: crypto routines + GCM param block
-        # + routing caves (in WTLS cave) + routing default redirects + conn-state
-        # trampoline/cave. GCM is NOT added to priority, so M1 negotiates exactly as
-        # before and the GCM path stays dormant until the record handler lands.
+        # V2: emit ONLY the byte-safe, DORMANT P7 routing infra (caves + switch
+        # defaults). GCM is NOT advertised (priority unchanged) AND no GCM suite can
+        # be selected, so these caves are never reached -> M1 behaves identically.
+        # The connstate trampoline (touches the live CBC path) and crypto/handlers
+        # are NOT emitted until their caves/C2 are resolved (V1's 0x5400/0xa400 were
+        # unsafe: live code / unmapped page).
         patched = bytearray(code)
-        manifest = {"base": os.path.basename(CUR_CODE), "note":
-                    "DEVICE-TEST CANDIDATE: dormant GCM infra on M1; GCM NOT advertised "
-                    "(priority unchanged). Record handler (patch B) + crypto method-table "
-                    "(C2) still required before GCM can negotiate. See DESIGN RECORD SPLICE.",
+        manifest = {"base": os.path.basename(CUR_CODE),
+                    "note": ("V2 DORMANT ROUTING ONLY. P7 caves + switch defaults; GCM not "
+                             "advertised and unreachable -> identical to M1. Connstate/record "
+                             "handlers/crypto NOT included (pending P2 cave, P5 budget, C2, B2). "
+                             "V1 image was UNSAFE (0x5400 live checkForDH; 0xa400 unmapped page)."),
+                    "page_tokens": SP.PAGE_ORIGINS,
                     "patches": []}
         def apply(off, newbytes, tag):
+            org = SP.page_of(off)
+            assert org is not None, f"patch @{off:#x} in UNMAPPED page"
             orig = bytes(patched[off:off+len(newbytes)])
             patched[off:off+len(newbytes)] = newbytes
-            manifest["patches"].append({"off": off, "tag": tag,
-                "orig": orig.hex(), "new": bytes(newbytes).hex(), "len": len(newbytes)})
-        # cave blob (crypto routines + param block + routing caves), contiguous from CAVE_BASE
-        for n in ('gfmul', 'ghash', 'ctr', 'gcm_params', 'cave1', 'cave2'):
-            a, b = comp[n]; apply(a, b, f"cave:{n}")
-        apply(CS, cs_cave, "connstate:cave")
-        # routing default redirects
-        for off, orig, new in routing_default_patches(code, comp):
+            manifest["patches"].append({"off": off, "tag": tag, "page_origin": org,
+                "page_token": SP.PAGE_ORIGINS[org], "orig": orig.hex(),
+                "new": bytes(newbytes).hex(), "len": len(newbytes)})
+        for n in ('gcm_params', 'cave1', 'cave2'):
+            a, b = comp[n]; apply(a, b, f"routing:{n}")
+        for off, orig, new in rdp:
             apply(off, bytes.fromhex(new), "switch-default")
-        apply(SP.CBC_BUILD_AT, cs_tramp, "connstate:trampoline")
-        out_code = OPENCODE + '/code_candidate.bin'
+        out_code = OPENCODE + '/code_candidate_v2.bin'
         open(out_code, 'wb').write(patched)
         manifest["sha256"] = hashlib.sha256(patched).hexdigest()
         manifest["size"] = len(patched)
         man_path = os.path.dirname(__file__) + '/m2_candidate_manifest.json'
         open(man_path, 'w').write(json.dumps(manifest, indent=2))
-        print(f"\n(--emit-candidate) wrote {out_code} ({len(patched)}B, same size as M1)")
-        print(f"  manifest: {man_path} ({len(manifest['patches'])} patches)")
-        print("  GCM DORMANT: priority unchanged -> M1 negotiates as before (safe fallback).")
-        print("  To make GCM negotiate: add record handler (patch B) + crypto method-table (C2)")
-        print("  + priority rows, then device-test. Conn-state trampoline is live on the CBC")
-        print("  path, so the first device test must confirm M1 CBC still works.")
+        print(f"\n(--emit-candidate) wrote {out_code} ({len(patched)}B) — DORMANT, == M1 behavior")
+        print(f"  manifest: {man_path} ({len(manifest['patches'])} patches, all in P7)")
+        print("  Safe to stage: GCM unreachable (not in priority). Confirms M1 still works and")
+        print("  that P7 cave bytes land correctly, without touching the live CBC/record path.")
+
+    if '--emit-v3' in sys.argv or '--emit-v4' in sys.argv:
+        # V3 candidate: routing (P7) + corrected conn-state caves (P2) + trampolines +
+        # verifyCert caller-skip + M1 checkCipherSuite cave relocation. GCM still DORMANT
+        # (no priority). Conn-state trampolines at 0x23ef/0x22d9 are live but fall back to
+        # the exact original path for non-GCM (getIVSize!=4), so M1 CBC must still pass.
+        import m2_splice_v3 as V3, json, hashlib
+        patched = bytearray(code)
+        man = {"base": os.path.basename(CUR_CODE),
+               "note": ("V3 DEVICE-TEST CANDIDATE: P7 routing + P2 conn-state GCM engine caves "
+                        "+ trampolines + verifyCert caller-skip + M1 checkCipherSuite cave "
+                        "relocation. GCM NOT advertised (dormant); conn-state falls back to CBC "
+                        "for non-GCM. Record handlers + crypto method NOT included yet (pending). "
+                        "Corrections: write site 0x23ef (not 0x23f0)."),
+               "page_tokens": SP.PAGE_ORIGINS, "patches": []}
+        def put(off, nb, tag, expect=None):
+            org = SP.page_of(off)
+            assert org is not None, f"{tag}@{off:#x} unmapped"
+            cur = bytes(patched[off:off+len(nb)])
+            if expect is not None:
+                assert cur == expect, f"precheck {tag}@{off:#x}: {cur.hex()} != {expect.hex()}"
+            patched[off:off+len(nb)] = nb
+            man["patches"].append({"off": off, "tag": tag, "page_token": SP.PAGE_ORIGINS[org],
+                                   "orig": cur.hex(), "new": bytes(nb).hex(), "len": len(nb)})
+        # routing (P7)
+        for n in ('gcm_params', 'cave1', 'cave2'):
+            a, b = comp[n]; put(a, b, f"routing:{n}")
+        for off, orig, new in rdp:
+            put(off, bytes.fromhex(new), "switch-default", expect=bytes.fromhex(orig))
+        # conn-state caves (P2) + trampolines
+        wc = V3.build_write_cave(V3.P2_CAVE)
+        rc = V3.build_read_cave(V3.P2_CAVE + len(wc))
+        put(V3.P2_CAVE, wc, "connstate:write-cave")
+        put(V3.P2_CAVE + len(wc), rc, "connstate:read-cave")
+        put(V3.WSITE, V3.build_trampoline(V3.P2_CAVE, V3.WSITE), "connstate:write-tramp",
+            expect=bytes([0x40, 0xde, 0x10]))
+        put(V3.RSITE, V3.build_trampoline(V3.P2_CAVE + len(wc), V3.RSITE), "connstate:read-tramp",
+            expect=bytes([0x40, 0xde, 0x10]))
+        # verifyCert caller skip (frees the crypto method entry)
+        put(V3.VERIFYCERT_CALLER, V3.CALLER_SKIP, "verifyCert-caller-skip",
+            expect=bytes([0x07, 0x12, 0x30, 0x51]))
+        # M1 checkCipherSuite cave relocation 0x5140 -> 0x52c0 + retarget trampoline
+        put(V3.M1_CAVE_NEW, code[V3.M1_CAVE_OLD:V3.M1_CAVE_OLD+25], "ccs-cave-reloc")
+        put(V3.CCS_TRAMPOLINE_AT, V3.CCS_TRAMPOLINE_NEW, "ccs-trampoline",
+            expect=bytes([0x0e, 0xa2, 0xaf, 0xfc]))
+        ver = 'v3'
+        if '--emit-v4' in sys.argv:
+            # V4 addition: repurpose verifyCert @0x5130 as the GHASH crypto method
+            # (3-arg/void, matches proto=0x5fd7). Header patch + body. Dormant: the
+            # caller is already skipped and no handler/GCM-suite calls it yet.
+            import m2_gcm_routines as R
+            import struct as _st
+            gh = R.build_ghash_method()
+            assert 0x5130 + len(gh) - 1 < 0x52c0, "ghash method exceeds 0x5130..0x52bf budget"
+            newhdr = _st.pack('<HHHH', 0x2a3f, 0x5fd7, 0x571f, len(gh)) + _st.pack('<H', 0x0019) + bytes([0x00, 12, 3, 6])
+            put(0x5122, newhdr, "verifyCert-header(GHASH:3arg/void,ml12,ms6)",
+                expect=bytes.fromhex('3f2ad75f1f577f01590009070303'))
+            put(0x5130, gh, "crypto-method:GHASH@0x5130")
+            man["note"] += (" V4: + GHASH crypto method @0x5130 (238B, verifyCert repurposed, "
+                            "header patched 3-arg/void). CTR + record handlers still pending "
+                            "(need a 2nd dead callable entry for CTR + read-side record fields).")
+            ver = 'v4'
+        out = OPENCODE + f'/code_candidate_{ver}.bin'
+        open(out, 'wb').write(patched)
+        man["sha256"] = hashlib.sha256(patched).hexdigest(); man["size"] = len(patched)
+        mp = os.path.dirname(__file__) + f'/m2_candidate_{ver}_manifest.json'
+        open(mp, 'w').write(json.dumps(man, indent=2))
+        print(f"\n(--emit-{ver}) wrote {out} ({len(patched)}B); manifest {mp} ({len(man['patches'])} patches)")
+        print("  Pages: P7 routing, P2 conn-state" + (", P5 GHASH method" if ver == 'v4' else '') + ". GCM dormant.")
+        print("  Device test: M1 CBC (:8464/:8465) MUST still pass (conn-state trampoline live).")
+        print("  PENDING for full GCM: CTR method entry + record handlers @0x539d/0x54be.")

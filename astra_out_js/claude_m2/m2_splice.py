@@ -51,10 +51,19 @@ AFTER_BUILD  = 0x24c2         # where both paths converge (original goto target)
 SET_ENC_SLOT = 27            # setEncryptorEngine (invokevirtual_short slot27 a2)
 IVLEN_SLOT   = 12            # getIVLength (==4 for GCM, ==16 for CBC) -> branch marker
 
-# --- ASSUMED bindings (B1/B2): confirm on device ---
-IV_GET_SLOT  = 13            # ASSUMED SSLConnectionState.getIV() -> byte[4]  (field 14)
-IV_SET_SLOT  = 14            # ASSUMED SSLConnectionState.setIV(byte[])
+# --- B2 CORRECTED (V2): the CBC path passes the IV (aload_3) straight to the
+# engine ctor; SSLConnectionState has NO getIV/setIV accessor. So the implicit IV
+# must be stashed via a DIRECT putfield/getfield on a free SSLConnectionState
+# reference field, confirmed from that class's field table (NOT a slot accessor).
+# IV_FIELD is a CANDIDATE free field index; confirm it is unused before emitting.
+IV_FIELD     = None          # B2: SSLConnectionState free field index for byte[4] IV (CONFIRM)
 KEY_DIRECT   = True          # B1: True=use local5 directly; False=getKey->AESKey
+
+# --- CAVE ADDRESSES (V2): V1's 0x5400 (live: checkForDH 0x53e3..0x548f) and 0xa400
+# (unmapped page, origin 0x9e70, no scan token) are REJECTED. goto_w is relative and
+# pages load at independent runtime bases, so a cave MUST be in the SAME 0x1000 page
+# as the instruction that jumps to it, and in a MAPPED page (origins 0x1e70..0x7e70).
+CONNSTATE_CAVE = None        # P2 page (0x1e70..0x2e70) dead space -- NOT YET LOCATED
 
 def _ivs(a, slot, argc):
     a.b.append(OP['invokevirtual_short']); a.b.append(((slot & 0x3f) << 2) | ((argc - 1) & 3))
@@ -92,8 +101,10 @@ def build_connstate_gcm_cave(base):
         _invokespecial_lib(a, AES_MOD, 0x0397, 2)    # AESKey(bytes)
         _invokespecial_lib(a, AES_MOD, AESENC_CTOR, 2)
     _ivs(a, SET_ENC_SLOT, 2)                         # setEncryptorEngine(engine)
-    # store implicit IV (local3) into state field 14 for record-time use (B2)
-    a.aload(1); a.aload(3); _ivs(a, IV_SET_SLOT, 2)  # state.setIV(iv)
+    # store implicit IV (local3) via DIRECT putfield on a free state field (B2).
+    if IV_FIELD is not None:
+        a.aload(1); a.aload(3)
+        a.b.append(OP['putfield']); a.b.append(IV_FIELD & 0xff)   # state.<fldIV> = iv
     _gotow_abs(a, AFTER_BUILD)
     # --- CBC (original 24B copied verbatim, minus its trailing goto which we re-add) ---
     a.label('CBC')
@@ -132,22 +143,31 @@ GOTOW_MAX = 32767   # goto_w is 16-bit signed relative (+/- 32 KB) -- HARD CONST
 def reach_ok(frm, to):
     return abs(to - frm) <= GOTOW_MAX
 
+PAGE = 0x1000
+PAGE_ORIGINS = {0x1e70: 'P2B', 0x2e70: 'CHB', 0x3e70: 'VSC', 0x4e70: 'P5B',
+                0x5e70: 'P6B', 0x6e70: 'P7B', 0x7e70: 'P8B'}
+
+def page_of(addr):
+    """Return the mapped page origin containing addr (origins are 0x*e70), or None."""
+    for org in PAGE_ORIGINS:
+        if org <= addr < org + PAGE:
+            return org
+    return None
+
+def same_page(a, b):
+    return page_of(a) is not None and page_of(a) == page_of(b)
+
 if __name__ == '__main__':
     import m2_stackcheck as SC
-    # Conn-state cave MUST be <= 0xA4C2 to goto_w back to 0x24c2 (reach constraint).
-    # The WTLS region (0xa400+) used for crypto routines is TOO FAR for this back-jump,
-    # so the conn-state branch needs its own near cave below 0xA4C2.
-    CAVE = 0x5400   # candidate near cave (confirm dead on device; M1 uses ~0x5140)
-    assert reach_ok(CAVE, AFTER_BUILD), "conn-state cave out of goto_w reach to 0x24c2"
-    assert reach_ok(CBC_BUILD_AT + 1, CAVE), "trampoline out of goto_w reach to cave"
-    cave = build_connstate_gcm_cave(CAVE)
-    tramp = build_connstate_trampoline(CAVE)
-    print(f"connstate GCM cave @ {CAVE:#06x}  {len(cave)}B: {cave.hex()}")
-    print(f"connstate trampoline @ {CBC_BUILD_AT:#06x}  {len(tramp)}B: {tramp.hex()}")
-    try:
-        chk = SC.check(cave, 0, len(cave))
-        print(f"  cave stack/CF: maxStack={chk['maxstack']} maxLocals={chk['maxlocals']} (ext gotos exit)")
-    except Exception as e:
-        print("  stackcheck note:", e)
-    print(f"  reach: cave->0x24c2 dist={abs(AFTER_BUILD-CAVE):#x} (<= {GOTOW_MAX:#x} OK)")
-    print("B1 KEY_DIRECT =", KEY_DIRECT, "| B2 IV slots get/set =", IV_GET_SLOT, IV_SET_SLOT, "(ASSUMED)")
+    print("V2: conn-state cave placement")
+    print(f"  write site 0x2448 page = {page_of(0x2448):#x} (P2); read site ~0x2345 page = {page_of(0x2345):#x} (P2)")
+    print("  Reach rule: cave must be in the SAME mapped page as its trampoline (0x1000,")
+    print("  independent runtime bases) AND within goto_w +/-32KB of the back-jump target.")
+    if CONNSTATE_CAVE is None:
+        print("  CONNSTATE_CAVE = None -> P2 (0x1e70..0x2e70) dead space NOT YET LOCATED.")
+        print("  Cannot emit conn-state bytes until a byte-proven dead P2 cave is found.")
+    else:
+        assert same_page(CONNSTATE_CAVE, CBC_BUILD_AT), "cave not in P2 page with trampoline"
+        cave = build_connstate_gcm_cave(CONNSTATE_CAVE)
+        print(f"  connstate cave @ {CONNSTATE_CAVE:#06x} {len(cave)}B: {cave.hex()}")
+    print("B1 KEY_DIRECT =", KEY_DIRECT, "| B2 IV_FIELD =", IV_FIELD, "(CONFIRM from field table)")

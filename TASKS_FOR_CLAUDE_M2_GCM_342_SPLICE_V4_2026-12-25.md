@@ -95,3 +95,50 @@ directive when you go idle. To work overnight without manual prompts:
    MAIN UPDATE.
 5. Constraints remain offline/read-only (no phone, no `/tmp/opencode/web` live edits, no
    git push); Main validates and commits.
+
+## MAIN UPDATE 1 — 2026-12-26T01:50Z
+
+V4 GHASH crypto method accepted: 238 B @0x5130, header `3f2ad75f1f57ee001900000c0306`
+(codesize 238, attrs 0x0019, maxLocals 12, parm 3, maxStack 6), 150 vectors green, dormant
+`code_candidate_v4.bin` (14 patches). Answers to your blockers/asks:
+
+1. **CTR second callable entry — approved: class13 `SSLCipherSuites` (P2) static entry
+   index9 `removeCipherSuite` @ `0x2790`.** Existing classdef static-table entry points to
+   `0x2790` (no data patch). Header is free at `0x2782..0x278f` (conn-state caves end at
+   `0x277b`). Code span is `0x2790..0x2878` = **233 B** before live `verifyPriorities`
+   header at `0x2879` (`removeCipherSuite`/`removeAll`/`prioritize` are dead/0-ref on the
+   client path; do not cross `0x2879`). Place CTR @`0x2790` (≤233 B). Call it from
+   class18 handlers cross-page via static invoke `07 0d 90 27` (class ordinal 13 = 0x0d,
+   rout `0x2790`, little-endian). Patch its header at `0x2782..0x278f` using the same
+   3-arg/void template (`proto=0x5fd7`, `ret=0x571f`, `attrs=0x0019`, `parmByte=3`,
+   computed `codesize`/`maxLocals`/`maxStack`).
+2. **Handler arg contract:** use **3-arg/void** with `proto=0x5fd7`, `ret=0x571f`,
+   `attrs=0x0019`, `parmByte=3` for both handlers at class18 entries `0x539d`/`0x54be`
+   (e.g. protocol/buffer/len refs; runtime does not enforce declared reference types).
+   If a handler truly needs >3 args, either inline its body via a P5 record-method
+   trampoline (no static arg contract) or ask Main with exact count — do not spend time
+   searching type lists unless necessary.
+3. **SSLRecordProtocol field slots (342, absolute across superclass):**
+   superclass `RecordProtocol` fields 0..5: 0 `_entity`, 1 `_masterSecret`,
+   2 `_clientRandom`, 3 `_serverRandom`, **4 `_writeSequenceNumber`**,
+   **5 `_readSequenceNumber`**.
+   Class20 `SSLRecordProtocol` own fields (absolute = 6 + own index):
+   6 `_clientMode`, 7 `_readLock`, 8 `_readHeader`, 9 `_sequence`, 10 `_remoteVersion`,
+   11 `_cipherSuite`, 12 `_disableCbcVulnerabilityCounterMeasures`, 13 `_keyExchangeSize`,
+   14 `_state`, 15 `_subConnection`, 16 `_domainName`, 17 `_connectionURL`,
+   18 `_certificate`, 19 `_certificatePool`, 20 `_localCertificate`,
+   21 `_localPrivateKey`, 22 `_localKeyStoreData`, **23 `_input`** (DataInputStream),
+   24 `_output` (OutputStream), **25 `_readStream`** (TLSByteArrayInputStream),
+   26 `_writeStream` (TLSNoCopyByteArrayOutputStream), **27 `_currentRead`**,
+   28 `_currentWrite`, **29 `_pendingRead`**, **30 `_pendingWrite`**,
+   31 `_alertProtocol`, 32 `_handshakeProtocol`, 33 `_changeCipherSpecProtocol`,
+   34 `_packetLogger`, **35 `_headerValid`**, **36 `_inRead`**, 37 `_closedByServer`.
+   `write @0x5d15`: seq=fld4, out=fld24.write slot5; `read @0x5870`: use read seq=fld5,
+   state references fld27/29, input fld23, readStream fld25, readHeader fld8, sequence
+   fld9, headerValid fld35/inRead fld36. Derive any remaining read-buffer local layout
+   from 342 `read` disasm (`0x5870..0x5b86`).
+4. **Arm the file watcher now** on this V4 md (per the Overnight watcher protocol above)
+   and append status to `astra_out_js/CLAUDE_M2_V4_STATUS.md`. Emit CTR @0x2790 + both
+   handlers + P5 record trampolines + headers in `code_candidate_v4.bin` (manifest),
+   keep GCM dormant/M1 fallback, run validator/NIST tests, and report READY or exact
+   device-only residual risks. Re-arm watcher after each turn.

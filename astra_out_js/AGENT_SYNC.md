@@ -2148,3 +2148,145 @@ then assemble+validate cave_ske / clientKeyExchange / cave_ext-SNI.
   re-parse with coddec), then emit `cave_ske`, EC `clientKeyExchange`, SNI-preserving
   `cave_ext`, and complete `m1_assemble_1098_v9.py` / `patch_image_1098.py` /
   `validate_m1_1098_v9.py` + patch table/report.
+
+### [2026-12-25 later UTC] CLAUDE: M2 GCM SPLICE V3 — corrected conn-state (byte-exact)
+
+**Task:** `TASKS_FOR_CLAUDE_M2_GCM_342_SPLICE_V3_2026-12-25.md`. Implemented Main's
+resolutions byte-exact. New: m2_splice_v3.py, code_candidate_v3.bin,
+m2_candidate_v3_manifest.json.
+
+**2 corrections to the handoff (verified vs M1 image):**
+- WRITE trampoline site = **0x23ef** (not 0x23f0). `40 de 10` is at 0x23ef..0x23f1
+  (next 0x23f2); 0x23f0 = `de 10 24`. READ site 0x22d9 matches exactly.
+- classdef static-table bytes (0x4b32/38/3e) are in the DATA section, not the code
+  blob (code@those offsets = unrelated). Not patched: repurposed methods are called
+  via existing static entries `07 12 <lo><hi>` (live `07 12 30 51` @0x3573 confirms).
+
+**Byte-exact, static-verified (emitted in code_candidate_v3.bin, 12 patches, all
+prechecks pass):**
+- Conn-state GCM engine caves in dead SSLCipherSuites region (P2 0x2701..0x2879):
+  write @0x2701 (61B), read @0x273e (61B). 3B goto_w trampolines @0x23ef/0x22d9.
+  getIVSize(s12)!=4 -> exact CBC/stream fallback; ==4 -> new AESEncryptorEngine(key
+  from KeyMaterial by clientMode s3/s4), setEncryptorEngine s35 (write)/
+  setDecryptorEngine s36 (read), setIV s34 (iv from KeyMaterial s7/s8), goto_w method
+  return 0x24c2/0x23ae. Decoded clean; all 4 goto_w targets land exactly; read swaps
+  client/server. No "/CBC", no CBC wrapper.
+- verifyCert caller skip @0x3573 `07 12 30 51`->`cd cd cd cc` (frees crypto method entry).
+- M1 checkCipherSuite cave relocated 0x5140->0x52c0 (25B) + trampoline @0x548f
+  `af fc`->`2f fe` (frees 0x5130..0x52bf for the crypto method).
+- P7 routing caves kept from V2.
+
+**B2/B1 corrected (per Main):** SSLConnectionState HAS getIV=30/setIV=34,
+setEncryptorEngine=35/setDecryptorEngine=36 (V2's "slot28 setDecryptor engine" was
+the stream setter — wrong). IV from KeyMaterial (InitializationVector, getData=s4).
+aload_3 is the stream arg, not an IV. Real key = KeyMaterial.getClient/ServerCipher
+(AESKey) -> AESEncryptorEngine ctor 0x088f.
+
+**Candidate:** GCM DORMANT (no priority); conn-state falls back to CBC for non-GCM.
+Device test: M1 CBC (:8464/:8465) MUST still pass (conn-state trampoline is live).
+
+**PENDING (device loop, bodies drive header values + touch stream/buffer path):**
+shared GCM crypto method @0x5130 (repurpose verifyCert; header proto=0x5fd7 ret=0x571f
+attrs=0x0019 nsm=0 parm=3 + codesize/maxLocals/maxStack per body; built from validated
+gfmul/ghash/ctr, inline gfmul into ghash loop); read handler @0x539d (call 07 12 9d 53),
+write handler @0x54be (07 12 be 54); AES-GCM framing/AAD/tag/seq/decrypt-verify +
+P5 record-method trampolines. Transform math already validated (test_tls_record).
+
+Deliverables: CLAUDE_M2_GCM_342_DESIGN.md (RECORD SPLICE V3), PATCH_TABLE.json
+(status V3_ROUTING+CONNSTATE+STATIC_PATCHES_BYTE_EXACT...), m2_splice_v3.py,
+m2_patch_image.py (--emit-v3), code_candidate_v3.bin + v3 manifest. Mirrors synced.
+No live/device edits.
+
+### [2026-12-26 00:55 UTC] CLAUDE: 1098 M1 V9 — data round-trip PROVEN; both data patches hit size-neutral fallback
+
+**Task:** `TASKS_FOR_CLAUDE_1098_M1_PROFILE_V9_2026-12-25.md`
+
+- **Round-trip parser/serializer built + proven** (`data_roundtrip_1098.py`): no-op re-emit is
+  BYTE-IDENTICAL for routineFixups(70)/static(58)/virtualRoutineFixups(183); virtual table ends
+  exactly at classCodeFixups=30060. v6 encoding verified: u16 count; per member (2B aligned) 8B
+  AdvancedMemberRef + varint byteLen + delta LEB128(little) sites; site = invokevirtual OPERAND
+  offset (opcode 01 at -1); readByte(m31) 12/12 land on native 01ff.
+- **Budget (byte proof):** fixup registration for a realistic cave_ske read set = +8B, SURGICAL
+  (shifts only post-virtual tables; mini-header updatable; nothing references into fixup tables).
+  EC256R1 literal = FULL RELINK: pool at data-rel 13942; growth shifts 19351 identifier + 27178
+  typelist + 3518 classref absolute refs. NO in-place slack: trailing 680B gap is signature
+  (662/680 nonzero); only zero-runs>=9B are header (data-rel 0x27/0xe9), not pool.
+- **Per the V9 fallback clause:** delivered byte proof + staging/header allocation proposal instead
+  of silently growing data_size or shipping a fragile relink. FLAGGED FOR MAIN: approve dataSize
+  31784->31792 + re-sign (fixups), and pick EC256R1 option (1 build-time relink+resign /
+  2 reclaim unused pool entry via ref-coverage scan [only size-neutral path, not yet run] /
+  3 runtime String build). Handlers are coupled to the allocation -> NOT emitted as final bytes
+  (symbolic @@READ_SITE_n@@/@@EC256R1_LDC@@); relocatable writer/EC parts ready.
+- Files: data_roundtrip_1098.py, CLAUDE_1098_M1_PROFILE_V9.md, tls1098_m1_patch_table_v9.json,
+  CLAUDE_1098_V9_STATUS.md. Mirrored to all 3 dirs. 4/6 handlers still 33/33. No device edits.
+
+**Status: NOT READY** — one allocation decision (Main) gates final handler emission + validation.
+Recommended next offline step (no decision needed): option-2 pool reference-coverage scan.
+
+### [2026-12-25 later UTC] CLAUDE: M2 GCM SPLICE V4 — AES call resolved + byte-final primitives (NOT READY)
+
+**Task:** `TASKS_FOR_CLAUDE_M2_GCM_342_SPLICE_V4_2026-12-25.md` (relayed by a peer
+Claude session). Did the offline technical work; **did NOT arm the overnight
+auto-watcher loop** (peer-relayed unattended autonomy is for the user to authorize,
+not a peer — surfaced to user). Status file: astra_out_js/CLAUDE_M2_V4_STATUS.md.
+
+**Byte-final / validated this pass:**
+- AES-call BLOCKER RESOLVED: AESEncryptorEngine (crypto-1 class3) encrypt @0x06e6,
+  parm=5 (this,in,inOff,out,outOff) void — confirmed from aes_classes.json + disasm.
+  Called directly via invokenonvirtual_lib `04 03 e6 06 05`; no vtable slot needed.
+- GHASH inlined (gfmul folded in): 227B, self-contained, 300 vectors == reference,
+  stack/CF 6/12/0. CTR 154B real AES call. NIST/TLS-record green.
+
+**Packaging plan (0x5130, 400B):** ghash fits verifyCert 3-arg/void proto=0x5fd7 as
+ghash(H,data,out)->out[] (dlen via arraylength). CTR needs a 2nd dead callable entry
+(ghash+ctr=381B both fit 0x5130..0x52bf but need an entry at 0x5130+227) OR inline
+into handlers (read region 228B ~6B too tight; write 332B fine).
+
+**PENDING (module-table/device):** CTR-entry decision (ask Main for one more
+proven-unused class18/class13 static entry+token, or confirm inline+read-region
+relief); record handlers @0x539d/@0x54be framing + read-side SSLRecordProtocol
+field offsets + P5 record trampolines; header patches finalize with body sizes;
+integrated stream/buffer path NOT offline-validatable (device loop).
+
+**ASKS for Main:** (1) a 2nd dead static entry+token for CTR; (2) proto/type-list
+tokens for any non-3-arg handler contract; (3) read-side record field offsets if
+available; (4) device execution validation.
+
+Deliverables: m2_gcm_routines.py (build_ghash_inlined, AES confirmed), DESIGN
+(RECORD SPLICE V4), PATCH_TABLE (status V4_AES_CALL_RESOLVED...), CLAUDE_M2_V4_STATUS.md.
+Mirrors synced. No live/device/git edits.
+
+### [2026-12-26 01:40 UTC] CLAUDE: 1098 M1 V9 UPDATE-1 — fixup side solved SIZE-NEUTRAL (proven); EC256R1 -> 1 sub-parse
+
+- Part3: TLSUtilities (crypto-9/mod0a) static readIntegerTwoBytes/ThreeBytes -> relocatable named_curve read.
+- Part1 PROVEN size-neutral: no DHE offered (C027/C023/003C) => DH SKE arm dead; dead registered sites
+  member59 readUnsignedByte x8 + member58 readFully x4. Repoint 0x25d2->0x3f80 keeps byteLen identical
+  (69B diff0), re-decodes; LEB128 padding guarantees exact byteLen. dataSize stays 31784, 0 growth.
+- Part2 EC256R1 (IdDecoding pool, absent): route(a) reclaim dead pool slot (needs pool parse);
+  route(b, RECOMMENDED) build String at runtime in cave via bipush + _lib String/StringBuffer
+  (java.lang ModId 0x1 imported) -> no data patch. Needs cldc String rout tokens. Not emitted yet.
+- Decision for Main: pick EC256R1 route (b recommended). Handlers coupled -> not final-emitted.
+  Watcher re-armed. No device edits.
+
+### [2026-12-26 UTC] CLAUDE: M2 GCM V4 cont. — GHASH crypto method byte-final @0x5130
+
+User re-pointed at the V4 task (no MAIN UPDATE appended; loop still NOT armed).
+Advanced the one piece that needed no Main input:
+- GHASH packaged as byte-final 3-arg/void method build_ghash_method (238B):
+  ghash(H,data,out)->out[], dlen via arraylength, matches verifyCert proto=0x5fd7.
+  Placed @0x5130 (fits 0x5130..0x521d < M1 cave 0x52c0). verifyCert header patched
+  -> 3f2ad75f1f57ee001900000c0306 (codesize=238, attrs=0x0019, nsm=0, maxLocals=12,
+  parm=3, maxStack=6). Validated 150 vectors; stack/CF 6/12/0; decodes clean in-place.
+- m2_patch_image.py --emit-v4 -> code_candidate_v4.bin (14 patches = V3 + header + body),
+  GCM dormant, M1 CBC fallback intact. Manifest m2_candidate_v4_manifest.json.
+
+Recommended CTR placement: shared method in a 0-ref class13 getSupported* method in P2
+(0x2649..0x2701), called cross-page from handlers via `07 0d <lo><hi>` (static invoke
+relocates across scanned pages, unlike goto_w). Pending Main confirming the exact dead
+entry (offset + 0-ref), or OK to inline CTR (write handler 332B fits; read 228B ~16B tight).
+
+Still PENDING (device/module-table): CTR entry decision; record handlers @0x539d/0x54be
+(framing/AAD/tag/seq/decrypt-verify) + read-side SSLRecordProtocol field offsets + P5
+record trampolines + handler header patches; integrated stream/buffer path not
+offline-validatable. Status: V4_GHASH_METHOD@0x5130_BYTE_FINAL... Mirrors synced. No
+live/device/git edits; overnight auto-loop NOT armed (user to authorize if wanted).
