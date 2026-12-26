@@ -2738,3 +2738,8 @@ device/git edits; watcher not armed.
 - Reviewed/committed `astra_out_js/claude_1098/SIGNING_PATH_2026-12-26.md` + task file + MAIN UPDATE 20 in `TASKS_FOR_CLAUDE_1098_M1_PROFILE_V9_2026-12-25.md`.
 - 680B trailer = 5x136B RIM RSA-1024/SHA1 signatures; strict verifier; keys/servers dead; dummy sigs rejected 0x6f. No offline re-sign.
 - 1098 path = 342-style RAM staging on stock signed module; gated on 1098 device+/reentry foothold and scan/RAM offset derivation. 1098 session stopped.
+
+### [2026-12-26 15:05 UTC] MAIN: 1098 staging plan accepted (RAM staging primary); re4 offline prep dispatched
+- Reviewed/committing `astra_out_js/claude_1098_re4/1098_STAGING_PLAN_2026-12-26.md` + task file + MAIN UPDATE 3 on re4 task/status.
+- Plan: Option B 342-style RAM staging gated on 1098 device+/reentry foothold+live scan bases; Option A re-sign fallback only (impossible).
+- Next offline prep for re4: patch->section translation table, 1098 section/page origins+scan marker candidates, resolved-fixup checklist, optional verify profile.

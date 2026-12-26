@@ -111,3 +111,30 @@ Final records verified by Main (verify_phase3.py 20/20 PASS). Exact item1/item2b
 name-driven SHA256 finding relayed to 1098 as MAIN UPDATE 17 for integration/READY validation.
 No further Phase-3 RE work requested; stop here unless Main requests verification of the integrated
 1098 image.
+
+## MAIN UPDATE 3 — 2026-12-26T15:05Z — 1098 staging plan accepted; do offline §6 prep, then complete
+
+Main reviewed `astra_out_js/claude_1098_re4/1098_STAGING_PLAN_2026-12-26.md`. Accepted:
+- Option B (342-style RAM staging of stock RIM-signed `crypto-10`) is the primary 1098 path; Option A
+  (re-signed OS-module flash install) is fallback only and re-sign is conclusively infeasible
+  (1098 signing worker report accepted/committed in `9ec0ff9`).
+- Work is gated on a real 1098 device + `/reentry`/KGSL-class foothold + live scan bases; all live
+  offsets/tokens are device-only.
+
+Do the deterministic offline §6 prep now in your own dir (`astra_out_js/claude_1098_re4/`), without
+modifying active staging/templates/live files:
+1. Emit a machine-readable **patch→section translation table** from
+   `astra_out_js/tls1098_m1_patch_table_v13_FINAL.json` (all 6 caves + 17 code patches + 2 data literal
+   patches: cod_off, section, within-section delta, new bytes; data patches at identity .cod-data
+   offsets). Include precheck old bytes.
+2. Derive 1098 stock `crypto-10.cod` **section/page origins** and candidate unique marker byte-strings
+   for a scan stage (analog of 342 P2/P5/P6/P8/CH/P7/D1/D6/VSC/SD), from stock `.cod` not corrupted
+   `_data.bin`; document any assumption about device page splitting.
+3. Emit **resolved-fixup checklist/spec** for the 1098 caves: which runtime classref/member targets
+   (String, DataBuffer, `writeStringBytes` slot30, EC classes/routines, IntHashtable get/checkcast) must
+   be resolved or patched into cave operands when RAM-staging post-load, with exact cave offsets/uses.
+4. Optionally draft 1098 `stage_verify.js` probe profile and stage-skeleton TODO markers.
+
+Deliverable: `astra_out_js/claude_1098_re4/1098_RAM_STAGING_PREP_2026-12-26.md` + JSON/table files in
+the same dir; update `astra_out_js/CLAUDE_1098_PHASE3_RE_2026-12-26.md`. Stay offline/read-only w.r.t.
+tracked code, live staging, and phone. After this prep report, stop unless Main reopens with a device trace.
