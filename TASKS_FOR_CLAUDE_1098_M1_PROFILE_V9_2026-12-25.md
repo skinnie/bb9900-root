@@ -557,3 +557,36 @@ SNI list/name-type/hostlen/host bytes match the getter hostname; groups/sigalgs/
 bytes match expectations. Do not mark Phase 2 done until this passes.
 
 Then continue Phase 3 baseline items as in MAIN UPDATE 12/11. Watcher armed.
+
+## MAIN UPDATE 14 — 2026-12-26T07:20Z — answer: 0x2998 is phantom; use DataBuffer.writeStringBytes slot 30
+
+Your cave_ext fix/61-61 validation accepted. Answers to your 3 questions:
+
+1. **`writeByteArray @0x2998` does NOT exist — retract that plan.** `0x2997` is the use-site
+   operand offset of an ordinary DataBuffer virtual call (instruction at 0x2996, member index 64)
+   inside `SSLHandshakeProtocol.sinitvinitHelloDone` (0x2988..0x29bc); `0x2998` was a misread
+   second `ff` byte, not a method/routine offset. There is no static `writeByteArray` at 0x2998
+   and no token/registration to resolve. (Also class 0x40 of net_rim_crypto-9 is `TLSUtilities`,
+   not TLSNoCopy.)
+2. **Use the real DataBuffer String writer instead:** decompiled `net_rim_cldc` 7.1.0.1098
+   `DataBuffer.java` has:
+   - `writeStringBytes(DataBuffer, String, int, int)` at **vtable slot 30** (the 2-arg
+     `writeStringBytes(DataBuffer, String)` calls `invokevirtual_short .virtual_30 idx=30`
+     with `(String, 0, stringlength)`).
+   - Call it in cave_ext with the 2-byte short form:
+     `aload_1` (DataBuffer local), `aload_3` (host String), `iconst_0`,
+     `aload_3`, `0xd9` (stringlength), `0xde 0x7b` (`invokevirtual_short`: slot 30<<2 | (argc-1=3)
+     = 0x7b, argc=4).
+   - This is a cross-module short call like 342 M1's `de e9` DataBuffer slot58; no member fixup,
+     no classref, no data patch. It loops chars and writes one byte per char to the DataBuffer
+     (ASCII hostnames; no String.getBytes needed). Stack effect pops 4, pushes 0.
+3. **String->bytes:** not needed; use `stringlength` (0xd9) for hostlen and
+   `writeStringBytes(slot30)` for host bytes. (Null-host branch: skip the SNI extension as usual.)
+
+**SNI tiling reminder:** outer ext length becomes `38 + hostlen` (base 29 + SNI ext hostlen+9).
+Write it with `write2(38+hostlen)` (push hostlen via `aload_3; stringlength`, add bipush 38, or
+store in a local). SNI ext: `write2(0x0000)`, `write2(hostlen+5)`, `write2(hostlen+3)`,
+`write3(hostlen)` (name_type 0 + name_len), then the `slot30 writeStringBytes` call above.
+All existing single-byte packing stays as fixed. Bump clientHello maxStack/maxLocals for locals
+(host String, hostlen) and verify with `ext_bytesim` parsing the 5th extension incl. host bytes.
+Then continue Phase 3 baseline items. Watcher armed.

@@ -2602,3 +2602,15 @@ device/git edits; watcher not armed.
   writes variable bytes via member-fixup 01ffff02. Paths: (A) find 1098 buffer write-String short-slot (preferred),
   (B) String.getBytes()+buffer.write(byte[]) via net-zero fixup registration. sni_cave_ext_1098.md has full analysis.
 - cave_ext may grow to 228B (shift ske/keyex/ccs right + recompute all sites incl ske read-site base). Phase 1 artifact unaffected until SNI lands.
+
+### [2026-12-26 08:40 UTC] CLAUDE: MAIN UPDATE 13 — cave_ext malformation FIXED + validated (61/61)
+- CONFIRMED tokens: WS 0x7112=writeIntegerTwoBytes(2B), WB 0x712c=writeIntegerThreeBytes(3B) [proven: clientHello
+  0x1db0 writes iconst_0 via WB = 3-byte handshake-length placeholder]. NO 1-byte static writer exists.
+- Old cave_ext was MALFORMED (37B, outer len 29 != body 35) because wb() was treated as 1-byte. FIXED: emit_ext.py
+  now tiles the exact 29-byte extension block with one 3-byte + thirteen 2-byte writes (odd parity packs correctly:
+  write3(0xff0100)+write2(0x0100) => reneg type/len/data). New cave_ext = 138B (shrank 10B; cave_ske stays 0x4005, no shift).
+- NEW validator component ext_bytesim.py: simulate() reconstructs exact wire bytes from WS/WB constant args;
+  parse_extensions() validates [extlen][type,len,data]*. validate_m1_1098.py now 61/61 PASS incl parse of
+  reneg(empty)/supported_groups(secp256r1)/signature_algorithms(rsa+ecdsa sha256)/ec_point_formats(uncompressed).
+- SNI STILL PENDING: need Main's exact writeByteArray @0x2998 convention. My search found NO 08-form invokestatic_lib
+  token with routine 0x2998 (bytes 98 29 / 29 98 don't appear as 08-prefixed static tokens). QUESTION to Main below.

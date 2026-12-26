@@ -18,6 +18,7 @@ sys.path.insert(0, str(BASE))
 import patch_image_1098 as PI
 import data_roundtrip_1098 as DR
 import cave_stack_1098 as CS
+import ext_bytesim as EBS
 from coddis_1098 import decode_insns
 
 CODE_START = 44
@@ -78,6 +79,20 @@ def main():
             tgt, kind = term_goto_w(b, o, len(b))
             chk(tgt == EXPECT_GOTO[o], '%s terminal goto_w -> 0x%s (want 0x%x)'
                 % (nm, ('%x' % tgt) if tgt else str(kind), EXPECT_GOTO[o]))
+
+    # 2b) cave_ext byte-stream: reconstruct exact wire bytes + parse as TLS extensions (MAIN UPDATE 13)
+    try:
+        ext_cave = caves[0x3f71][1]
+        ok_ext, txt, exts = EBS.report(ext_cave, expect_types=[0xff01, 0x000a, 0x000d, 0x000b])
+        chk(ok_ext, 'cave_ext wire bytes parse as 4 well-formed extensions (reneg/groups/sigalgs/pointfmt)')
+        # spot-check key data payloads
+        byt = {t: d for t, l, d in exts}
+        chk(byt.get(0x000a) == bytes.fromhex('00020017'), 'supported_groups = secp256r1 (0x0017)')
+        chk(byt.get(0x000d) == bytes.fromhex('000404010403'), 'signature_algorithms = rsa_sha256 + ecdsa_sha256')
+        chk(byt.get(0x000b) == bytes.fromhex('0100'), 'ec_point_formats = uncompressed')
+        chk(byt.get(0xff01) == bytes.fromhex('00'), 'renegotiation_info = empty')
+    except Exception as e:
+        chk(False, 'cave_ext extension parse: %s' % e)
 
     # 3) cave fit + no overlap (verifyCert window)
     vc = sorted([(o, len(b)) for o, (n, b) in caves.items() if PI.CAVE_WIN[0] <= o < PI.CAVE_WIN[1]])
