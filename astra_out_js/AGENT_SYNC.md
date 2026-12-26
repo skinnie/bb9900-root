@@ -2819,3 +2819,9 @@ device/git edits; watcher not armed.
 ### [2026-12-26 22:28 UTC] MAIN: Stage B GCM failure captured (CKE+CCS then close before Finished)
 - Stage B S290: CBC 8464/8465 OK; GCM 8466/8467 ERR101. Proxy capture 8468/8469 shows client accepts server flight, sends CKE+CCS, then closes with no Finished/TLS alert. Failure isolated to GCM write/seal path (or setup before it).
 - Launched parallel Claude audit + official 9900 simulator harness tasks (`99793f4`); no phone reboot yet.
+
+### [2026-12-26 22:40 UTC] MAIN: Claude credits exhausted; created soft full-path Astra task files
+- Claude CLI workers unavailable until Dec 30; switched to Main direct work + Astra offload.
+- Soft offline Astra task for GCM writer review: `TASKS_FOR_ASTRA_GCM_WRITE_REVIEW_2026-12-26.md`.
+- Soft offline Astra task for 9900 simulator harness: `TASKS_FOR_ASTRA_SIMULATOR_2026-12-26.md`.
+- Both use local files only, neutral wording, soft scope and full paths.
