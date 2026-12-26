@@ -194,3 +194,9 @@ validator/offline template segments. Phone paused until fixed full-GCM candidate
   #14-15 cleared as pre-ClientHello culprit (live-method relocation debt still noted).
 - Only remaining bisection variant is plus_connstate (#5-8). Independent audit preflight task written
   and queued before any device test per user request to minimize blind trials.
+
+## MAIN UPDATE 15 — 2026-12-26T20:55Z — plus_connstate passed S290; only readGcmTag #20-21 confirmed culprit
+- `stage_cipher_m2_plus_connstate.js` device test PASSED S290 (all 4 local HTTPS probes 200; public OK;
+  full TLS1.2 capture). Bisection complete: only M2 #20-21 (readGcmTag) is pre-ClientHello fatal;
+  #14-15 and #5-8 pass. Next offline work: relocate readGcmTag #20-21 and readGcmOpen #22-23 off live
+  methods, rebuild full candidate/validator/template segments.

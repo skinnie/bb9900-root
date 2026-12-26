@@ -2800,3 +2800,7 @@ device/git edits; watcher not armed.
 ### [2026-12-26 20:34 UTC] MAIN: plus_ctr (#14-15) PASSED S290; preflight plus_connstate via Claude audit before device test
 - Device run on stage_cipher_m2_plus_ctr.js: all local HTTPS probes status 200 (SNI/PLAIN/EC-RSA/EC-ECDSA), public OK, full TLS1.2 capture. #14-15 cleared as pre-ClientHello culprit.
 - Added independent audit preflight task TASKS_FOR_CLAUDE_AUDIT_PREFLIGHT_PLUS_CONNSTATE_2026-12-26.md to verify plus_connstate variant bytes/diff/stub budget/reachability before next phone run; user requested offline double-check to minimize blind device trials.
+
+### [2026-12-26 20:55 UTC] MAIN: plus_connstate (#5-8) PASSED S290; bisection complete, only readGcmTag #20-21 culprit
+- Device run on stage_cipher_m2_plus_connstate.js: all local HTTPS probes status 200, public Google/GitHub/Example OK, full TLS1.2 capture.
+- Combined with plus_ctr pass: only M2 #20-21 (readGcmTag overwriting TLSCipherSuites live methods) reproduces pre-ClientHello abort. Next offline task: relocate readGcmTag/readGcmOpen into safe space and rebuild.

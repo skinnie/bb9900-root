@@ -462,3 +462,15 @@ Reviewed `astra_out_js/claude_m2/M2_V8_RELOCATION_2026-12-26.md` and `m2_overlap
   stub budget, branch/fallback targets, and pre-ClientHello reachability of overwritten methods.
 - Final verify stage is S290 (page stops refreshing at S290_DONE); no further manual action needed
   once it finishes.
+
+## MAIN UPDATE 15 — 2026-12-26T20:55Z — plus_connstate (#5-8) PASSED S290; ONLY #20-21 readGcmTag is confirmed culprit
+
+- Device run `R20523812` on `stage_cipher_m2_plus_connstate.js` (safe + only M2 #5-8) PASSED S290:
+  local SNI 8443 / PLAIN 8445 / EC-RSA 8464 / EC-ECDSA 8465 all `status=200`; Google/GitHub/Example OK
+  (Cloudflare transitory ERR); full TLS1.2 ClientHello/cert/CCS capture.
+- Bisection complete: `#14-15` (plus_ctr) PASSED and `#5-8` (plus_connstate) PASSED; **only #20-21
+  (readGcmTag header/body over live `TLSCipherSuites` methods)** reproduces pre-ClientHello abort.
+  #22-23 (readGcmOpen) already excluded due live class13 overwrite; both read handlers need relocation
+  for final GCM build. #14-15/#5-8 remain latent live-method overwrite debt (not pre-ClientHello fatal).
+- Next: offline relocation of readGcmTag (#20-21) and readGcmOpen (#22-23) into safe space with updated
+  call tokens + validator; then rebuild/retest full dormant Stage A and finally Stage B GCM.
