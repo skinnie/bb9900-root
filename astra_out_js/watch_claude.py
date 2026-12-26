@@ -141,7 +141,12 @@ def deliverables_signature(cfg):
 def transcript_signature(path):
     try:
         st = os.stat(path)
-        return f"{st.st_size}:{st.st_mtime_ns}", st.st_size, st.st_mtime
+        # Avoid false alarms from mtime-only touches (Claude Code touches transcripts
+        # hourly). Hash the tail so only real appended content counts as new.
+        with open(path, "rb") as f:
+            f.seek(max(0, st.st_size - 8192))
+            tail = hashlib.sha256(f.read()).hexdigest()[:16]
+        return f"{st.st_size}:{tail}", st.st_size, st.st_mtime
     except OSError:
         return "", 0, 0
 
