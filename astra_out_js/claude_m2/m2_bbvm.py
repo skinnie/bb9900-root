@@ -193,6 +193,10 @@ class BBVM:
             self.internals[(0x03, 0x06e6)] = _aes
         self.trace = trace
         self.steps = 0
+        # validation mocks (optional): field-objects are dicts; vtable slot->fn(recv,args);
+        # statics (classOrd,rout)->(fn,parm). Used to execute record handlers offline.
+        self.vtable = {}
+        self.statics = {}
 
     def run(self, code, base, nlocals, args):
         self.steps = 0          # per-call budget (routines are small loops)
@@ -303,6 +307,39 @@ class BBVM:
                 ret = fn(args)
                 if ret is not None:
                     st.append(ret)
+            # --- field access / vtable / static (validation mocks) ---
+            elif name == 'aload_0_getfield':
+                st.append(L[0][raw[1]])
+            elif name == 'getfield':
+                o = st.pop(); st.append(o[raw[1]])
+            elif name == 'putfield':
+                v = st.pop(); o = st.pop(); o[raw[1]] = v
+            elif name == 'invokevirtual_short':
+                sel = raw[1]; slot = sel >> 2; argc = (sel & 3) + 1
+                a2 = [st.pop() for _ in range(argc)][::-1]
+                fn = self.vtable.get(slot)
+                if fn is None:
+                    raise VMError(f'no vtable slot {slot} @ {pc:04x}')
+                ret = fn(a2[0], a2[1:])
+                if ret is not None:
+                    st.append(ret)
+            elif name == 'invokestatic':
+                classOrd = raw[1]; rout = raw[2] | (raw[3] << 8)
+                ent = self.statics.get((classOrd, rout))
+                if ent is None:
+                    raise VMError(f'no static {classOrd:#x}:{rout:#x} @ {pc:04x}')
+                sfn, parm = ent
+                a2 = [st.pop() for _ in range(parm)][::-1]
+                ret = sfn(a2)
+                if ret is not None:
+                    st.append(ret)
+            elif name == 'invokestatic_lib':
+                tok = bytes(raw)
+                if tok == bytes([0x08, 0x1a, 0x52, 0x34, 0xa6]):   # System.arraycopy
+                    ln = st.pop(); doff = st.pop(); dst = st.pop(); soff = st.pop(); src = st.pop()
+                    dst[doff:doff + ln] = src[soff:soff + ln]
+                else:
+                    raise VMError(f'unknown invokestatic_lib {tok.hex()} @ {pc:04x}')
             else:
                 raise VMError(f'unhandled opcode {name} @ {pc:04x}')
             pc = nxt

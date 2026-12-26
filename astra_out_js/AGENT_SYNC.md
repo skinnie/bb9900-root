@@ -2400,3 +2400,22 @@ Watcher not armed (arm only on user's direct word).
 - Cave for CKE confirmed from V4: WTLSRecordProtocol.read 0xbe69..0xc231 (968 B), reach via goto_w from arm
   0x701c. Dead WTLS write-fixup sites for DataBuffer.write repoint: member52 0xacdd/0xafd4, member53 0xc330/0xc59c.
 - NOT READY. cave_ske EC-logic + all tokens still valid; only the cldc-class instantiation mechanism changes.
+
+### [2026-12-26 UTC] CLAUDE: M2 GCM V6 — READ handler execution-validated (MAIN UPDATE 4)
+
+Confirmed CBC decryptor contract offline (SSLBlockDecryptor decrypt @0x205c..0x208e:
+in-place, fld2 removePadding, left-shift-16 strip explicit IV, ireturn len-16 → plaintext
+at data[0..ret]). Built readGcmOpen (callable 07 0d 05 26 @0x2605): tag-verify over
+ciphertext, constant-time compare, in-place CTR decrypt to body[0..ctlen], return ctlen/-1,
+fld5 seq++. Extended BBVM to model getfield/vtable/invokestatic/arraycopy (mocks) and
+EXECUTION-VALIDATED vs AES-GCM oracle: decrypt+seq++ 200/200, tamper-reject 200/200 PASS
+(m2_validate_read.py; main M2 suite still green). readGcmOpen=443B.
+BLOCKER (Main allocation decision, parallel to write 2-cave): callable method must be
+contiguous; no given region fits 443B (P2 0x2605=252B; Region C 332B taken by write part1).
+Need (A) a >=443B contiguous callable region, or (B) 2-callable split (tag-helper ~280B +
+core ~200B@0x2605) with a ~300B extra region. Read splice device hypotheses: MAC-null bypass
+of @0x59c4 verify block, exact rejoin/return, monitor(fld7) exit, seq ordering vs @0x5a06.
+Write handler still emitted in code_candidate_v5.bin (unchanged). Status: V6_WRITE_EMITTED+
+READ_EXECUTION_VALIDATED__READ_EMIT_BLOCKED_ON_REGION_ALLOCATION. NOT READY. Mirrors synced.
+Note to 1098/Main: GCM handlers allocate only byte[] via newarray (a5 02); no new_lib object
+instantiation, so the crypto-10 classRef-fixup finding does not affect them.

@@ -203,3 +203,89 @@ def build_gcm_write_cave(cave_base=WRITE_CAVE):
     a.b += WR_FLD24; a.aload(21); a.iconst(0); a.iload(25); a.b += WR_WRITE
     a.op('return')
     return a.resolve()
+
+
+# =====================================================================
+#  READ handler: readGcmOpen -- callable in P2 class13 @0x2605 (07 0d 05 26)
+# =====================================================================
+READGCM_ENTRY = 0x2605          # getSupportedCipherSuitesNoAnonymous, 252B
+READGCM_CALL  = bytes([0x07, 0x0d, 0x05, 0x26])
+# field slots on SSLRecordProtocol (MAIN UPDATE 1): 5=_readSequenceNumber,
+# 8=_readHeader[5]=type,verHi,verLo,lenHi,lenLo, 27=_currentRead (conn state).
+# conn-state vtable: getDecryptorEngine=s32(de80), getIV=s30(de78), getData=s4(de10).
+
+def build_read_gcm_open():
+    """int readGcmOpen(this=l0, body=l1, _dummy=l2)  -- static, 3 args (proto reuse 0x5fd7),
+    ret=int(0x5723). Verifies the GCM tag over the CIPHERTEXT, then decrypts in place so the
+    plaintext sits at body[0..ctlen] (mirrors the CBC decryptor contract confirmed @0x205c:
+    in-place, plaintext-at-front, return = plaintext length). Returns ctlen on success, -1 on
+    tag failure. Increments this._readSequenceNumber (fld5). Calls ctr(07 0d 90 27) and
+    ghash(07 12 30 51); AES block via 04 03 e6 06 05.
+    locals: 3 len,4 ctlen,5 eng,6 iv4,7 cb(ctr=2),8 ct,9 H,10 z16,11 ghIn,12 S,13 j0(ctr=1),
+    14 ej0,15 nblk,16 ghlen,17 diff,18 k,19 seq."""
+    a = Asm(READGCM_ENTRY)
+    a.op('enter')
+    a.aload(1); a.op('arraylength'); a.istore(3)                 # len
+    a.iload(3); a.iconst(24); a.op('isub'); a.istore(4)          # ctlen
+    a.iload(4); a.ifge('ck1'); a.goto_w('fail'); a.label('ck1')  # ctlen<0 -> fail
+    a.aload(0); a.b += bytes([0x63, 0x1b, 0xde, 0x80]); a.astore(5)          # eng=fld27.getDecryptorEngine(s32)
+    a.aload(0); a.b += bytes([0x63, 0x1b, 0xde, 0x78, 0xde, 0x10]); a.astore(6)  # iv4=fld27.getIV(s30).getData(s4)
+    a.iconst(16); a.b += bytes([0xa5, 0x02]); a.astore(7)        # cb
+    _acopy(a, AL(6), IC(0), AL(7), IC(0), IC(4))
+    _acopy(a, AL(1), IC(0), AL(7), IC(4), IC(8))
+    a.aload(7); a.iconst(15); a.iconst(2); a.op('bastore')       # cb[15]=2
+    a.iconst(16); a.b += bytes([0xa5, 0x02]); a.astore(13)       # j0 = copy cb, [15]=1
+    _acopy(a, AL(7), IC(0), AL(13), IC(0), IC(16))
+    a.aload(13); a.iconst(15); a.iconst(1); a.op('bastore')
+    a.iconst(16); a.b += bytes([0xa5, 0x02]); a.astore(10)       # z16
+    a.iconst(16); a.b += bytes([0xa5, 0x02]); a.astore(9)        # H=AES(0)
+    a.aload(5); a.aload(10); a.iconst(0); a.aload(9); a.iconst(0); a.b += AES_CALL
+    a.iconst(16); a.b += bytes([0xa5, 0x02]); a.astore(14)       # ej0=AES(j0)
+    a.aload(5); a.aload(13); a.iconst(0); a.aload(14); a.iconst(0); a.b += AES_CALL
+    a.iload(4); a.iconst(15); a.op('iadd'); a.iconst(4); a.op('iushr'); a.istore(15)   # nblk
+    a.iconst(16); a.iload(15); a.op('imul'); a.iconst(16); a.op('iadd'); a.iconst(16); a.op('iadd'); a.istore(16)  # ghlen
+    a.iload(16); a.b += bytes([0xa5, 0x02]); a.astore(11)        # ghIn
+    # AAD: seq8 (hi4=0, lo4=be32(fld5)), type=fld8[0], ver=fld8[1,2], ctlen be16
+    a.aload(0); a.b += bytes([0x63, 0x05]); a.istore(19)         # seq=fld5
+    for i, sh in ((4, 24), (5, 16), (6, 8), (7, 0)):
+        a.aload(11); a.iconst(i); a.iload(19)
+        if sh: a.iconst(sh); a.op('iushr')
+        a.op('i2b'); a.op('bastore')
+    for g, hidx in ((8, 0), (9, 1), (10, 2)):                    # type/verHi/verLo from fld8
+        a.aload(11); a.iconst(g); a.aload(0); a.b += bytes([0x63, 0x08]); a.iconst(hidx); a.op('baload'); a.op('bastore')
+    a.aload(11); a.iconst(11); a.iload(4); a.iconst(8); a.op('iushr'); a.op('i2b'); a.op('bastore')
+    a.aload(11); a.iconst(12); a.iload(4); a.op('i2b'); a.op('bastore')
+    # ciphertext body[8..8+ctlen] into ghIn[16..]
+    _acopy(a, AL(1), IC(8), AL(11), IC(16), IL(4))
+    # lenblock: ghIn[ghlen-9]=104 ; be32(ctlen*8) low 3 bytes
+    a.aload(11); a.iload(16); a.iconst(9); a.op('isub'); a.iconst(104); a.op('bastore')
+    for shift, back in ((16, 3), (8, 2), (0, 1)):
+        a.aload(11); a.iload(16); a.iconst(back); a.op('isub')
+        a.iload(4); a.iconst(3); a.op('ishl')
+        if shift: a.iconst(shift); a.op('iushr')
+        a.op('i2b'); a.op('bastore')
+    a.iconst(16); a.b += bytes([0xa5, 0x02]); a.astore(12)       # S=ghash(H,ghIn)
+    a.aload(9); a.aload(11); a.aload(12); a.b += GHASH_CALL
+    # constant-time compare (S^ej0) vs body[len-16+k]
+    a.iconst(0); a.istore(17)                                    # diff=0
+    a.iconst(0); a.istore(18)
+    a.label('cmp')
+    a.iload(18); a.iconst(16); a.if_icmpge('cmpend')
+    a.iload(17)
+    a.aload(12); a.iload(18); a.op('baload'); a.aload(14); a.iload(18); a.op('baload'); a.op('ixor')
+    a.aload(1); a.iload(3); a.iconst(16); a.op('isub'); a.iload(18); a.op('iadd'); a.op('baload')
+    a.op('ixor'); a.op('ior'); a.istore(17)
+    a.iinc(18, 1); a.goto('cmp')
+    a.label('cmpend')
+    a.iload(17); a.ifeq('ck2'); a.goto_w('fail'); a.label('ck2')  # diff!=0 -> tag mismatch
+    # decrypt: ct=new[ctlen]; copy body[8..]->ct; ctr(eng,cb,ct); copy ct->body[0..]
+    a.iload(4); a.b += bytes([0xa5, 0x02]); a.astore(8)
+    _acopy(a, AL(1), IC(8), AL(8), IC(0), IL(4))
+    a.aload(5); a.aload(7); a.aload(8); a.b += CTR_CALL
+    _acopy(a, AL(8), IC(0), AL(1), IC(0), IL(4))
+    # seq++ : this.fld5 = seq+1
+    a.aload(0); a.iload(19); a.iconst(1); a.op('iadd'); a.b += bytes([0x5f, 0x05])
+    a.iload(4); a.op('ireturn')                                  # return ctlen
+    a.label('fail')
+    a.iconst(-1); a.op('ireturn')
+    return a.resolve()

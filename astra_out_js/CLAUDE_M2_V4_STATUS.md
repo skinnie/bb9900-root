@@ -93,3 +93,16 @@ decryptor.processBytes plaintext-placement + istore_3 return contract (risk #1) 
 matches read's return path. Other read device risks: MAC-skip (null MAC), monitor/return,
 alert routing, AAD seq source. NOT READY (write path emitted; read pending device).
 Watcher: not armed (per MAIN UPDATE 3, arm only on my user's direct instruction).
+
+---
+**2026-12-26T02:28:13Z update (MAIN UPDATE 4 processed):** CBC decryptor contract CONFIRMED offline
+(SSLBlockDecryptor @0x205c: in-place decrypt, left-shift-16 IV strip, return len-16 →
+plaintext at data[0..ret]). READ handler readGcmOpen assembled + EXECUTION-VALIDATED
+(extended BBVM with field/vtable/static/arraycopy mocks; vs AES-GCM oracle: decrypt+seq++
+200/200, constant-time tamper-reject 200/200 PASS; persistent in m2_validate_read.py).
+readGcmOpen=443B. EMIT BLOCKED: callable method must be contiguous; no given region fits
+443B (P2 0x2605=252B, Region C 332B taken by write). Needs Main: a ≥443B contiguous
+callable region OR a 2-callable split (tag-helper ~280B + core ~200B) with a ~300B region.
+Read splice/device hypotheses: MAC-null bypass of @0x59c4 block, rejoin/return point,
+monitor exit, seq-increment ordering. Write handler remains emitted in code_candidate_v5.bin.
+NOT READY. Watcher not armed (per MAIN UPDATE 3, only on user's direct word).

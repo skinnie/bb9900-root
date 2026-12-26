@@ -1284,3 +1284,44 @@ GENUINE DEVICE-ONLY RISKS (read — why emission waits on one device fact):
 These are buffer/stream/alert behaviors Main's guidance explicitly assigns to the device
 loop. Give me the decryptor.processBytes placement + return contract (risk 1) and I emit
 the read handler byte-final the same way as write.
+
+### V6 — READ handler (readGcmOpen) EXECUTION-VALIDATED; decryptor contract confirmed (MAIN UPDATE 4)
+
+**CBC decryptor contract CONFIRMED offline** (SSLBlockDecryptor decrypt body @0x205c..0x208e):
+`fld0.processBlocks(data,off,len)` decrypts IN PLACE; `fld2` removes padding; then a
+left-shift by 16 strips the explicit IV (`data[i]=data[i+16]`) and it `ireturn`s `len-16`.
+⇒ plaintext ends at **data[0..ret] in place**, return = plaintext length. GCM mirrors this.
+
+**readGcmOpen** (`build_read_gcm_open`, m2_handlers.py): `int readGcmOpen(this, body, _dummy)`,
+static, callable via `07 0d 05 26` (class13 @0x2605). Verifies the GCM tag over the
+CIPHERTEXT, then CTR-decrypts in place so plaintext sits at body[0..ctlen] (CBC contract),
+returns ctlen or −1 (tag fail); increments `this._readSequenceNumber` (fld5). AAD =
+seq8(fld5)‖type‖ver(fld8[0..2])‖ctlen; constant-time tag compare; calls ctr(`07 0d 90 27`)
+and ghash(`07 12 30 51`), AES via `04 03 e6 06 05`; fld27.getDecryptorEngine(s32=de80),
+getIV(de78).getData(de10).
+
+**VALIDATED BY EXECUTION** (extended BBVM now models getfield/vtable/static/arraycopy with
+mocks; m2_validate_read.py): vs pycryptodome AES-GCM, **decrypt+seq++ 200/200 and
+constant-time tamper-reject 200/200 PASS**. Existing NIST/TLS-record suite still green.
+
+**Emission blocker (Main allocation decision — parallel to the write 2-cave approval):**
+readGcmOpen is **443 B** and, being a callable method, must be CONTIGUOUS (cannot goto_w
+across pages). No single given region fits: P2 @0x2605 = 252 B; Region C (332 B) is occupied
+by the write crypto half; Region B tail / checkCertificateType (86 B) / serverAcceptsCertChain
+(40 B) are too small and fragmented. Options:
+  (A) one contiguous ≥443 B dead callable region, OR
+  (B) split into two callables — `readGcmTag(this,body,outTag)` (~280 B, the H/AAD/ghIn/ghash/
+      ej0 heavy half) + `readGcmOpen` core (~200 B, fits P2 0x2605: calls tag, compares,
+      decrypts, seq++) — which needs a ~300 B callable region in addition to 0x2605 (Region C
+      is taken by write; needs a new one or write relocation).
+Once a region is set I emit byte-final immediately; the crypto is already proven by execution.
+
+**READ splice + device-execution hypotheses** (the only genuinely device-bound items):
+splice at read @0x596f replacing `aload_6.decrypt(l8)` with a GCM test + `readGcmOpen` call
+(istore_3), routing −1 to bad_record_mac @0x5aaf. Hypotheses to confirm on device:
+(1) for a GCM suite the MAC object (l5 from fld27.slot13) is null / macLen 0, so the
+MAC-verify block @0x59c4 must be BYPASSED (jump past it) rather than executed;
+(2) exact rejoin/return point so read returns the plaintext length with plaintext at l8[0..];
+(3) read's monitor (fld7 _readLock) exit on the GCM return path;
+(4) seq-increment ordering vs read's own fld5 increment @0x5a06 (readGcmOpen does it; the
+bypassed block must not double-increment).

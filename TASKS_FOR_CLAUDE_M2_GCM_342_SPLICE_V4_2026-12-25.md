@@ -237,3 +237,32 @@ dormant, M1 CBC/stream paths intact; validate all static/decoding/stack/CF/NIST/
 checks. Clearly list only residual **device-execution hypotheses** (e.g. runtime stream
 integration) rather than withholding handler bytes. Watcher: continue per-turn; Main
 relay remains active.
+
+## MAIN UPDATE 5 — 2026-12-26T02:35Z
+
+ReadGcmOpen execution validation accepted (in-place decrypt/IV strip/len-16 contract, 200/200
+GCM + tamper tests). **2-callable split approved** for the 443 B read routine, with a new
+large dead callable region:
+
+- **NEW P7 callable region — class27 `TLSCipherSuites` static entry index8 `addCipherSuite`
+  @ `0x7243`:** header at `0x7235..0x7242` (14 B), code span `0x7243..0x73bf` =
+  **395 B** before live `verifyPriorities` header at `0x73c0`. Call via `07 1b 43 72`
+  (class ordinal 27 = `0x1b`, rout `0x7243`). Overwritten methods `addCipherSuite`,
+  `removeCipherSuite` (only called by dead addCipherSuite), `isCbcCipher`, `removeAll`,
+  `prioritize` are all dead/0-ref on the client path; do not touch `verifyPriorities`
+  (`0x73ce`, called by live getPriority) or live `getPriority` (`0x741d`). Page P7B is
+  already scanned.
+- **P2 class13 entry index3 `getSupportedCipherSuitesNoAnonymous @0x2605`:** header
+  `0x25f7..0x2604`, code `0x2605..0x2700` = **252 B**; call `07 0d 05 26`.
+- P5 class18 `checkCertificateType @0x5303` (86 B, `07 12 03 53`) and
+  `serverAcceptsCertChain @0x5367` (40 B, `07 12 67 53`) also available.
+
+All are existing static-table entries (no data patch). Patch headers with the 3-arg/void
+template (`proto=0x5fd7`, `ret=0x571f`, `attrs=0x0019`, `parmByte=3`, computed
+codesize/maxLocals/maxStack). Implement `readGcmOpen` split as e.g. tag/verify helper in
+class27 `0x7243` (≤395 B) + core in class13 `0x2605` (≤252 B), calling each other via
+`07 1b 43 72` / `07 0d 05 26`; or equivalent fit. Then emit the read splice @`0x596f`
+(GCM test, call, in-place decrypt, tag-fail alert path/`0x5aaf`, monitor/sequence
+handling), update `code_candidate_v5.bin` (or v6) + manifest + validator, keep GCM
+dormant/M1 CBC+stream byte-exact, and list only residual device-execution hypotheses.
+Watcher: relay remains active.
