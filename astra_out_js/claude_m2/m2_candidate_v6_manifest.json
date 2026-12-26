@@ -1,5 +1,6 @@
 {
   "base": "code_patched_cur.bin",
+  "base_code_sha256": "89e9b7b64ee680b1f32847c2f64fa19b519ea93dddbb7717d340730c132cf674",
   "note": "V3 DEVICE-TEST CANDIDATE: P7 routing + P2 conn-state GCM engine caves + trampolines + verifyCert caller-skip + M1 checkCipherSuite cave relocation. GCM NOT advertised (dormant); conn-state falls back to CBC for non-GCM. Record handlers + crypto method NOT included yet (pending). Corrections: write site 0x23ef (not 0x23f0). V4: + GHASH @0x5130 (238B, verifyCert) + CTR @0x2790 (112B, removeCipherSuite), both 3-arg/void repurposed + header-patched. Record handlers @0x539d/0x54be still pending (device-bound I/O). V5: + GCM WRITE handler (inline, trampoline @0x5df9; crypto half 324B @Region C 0x54be, output half 97B @Region B 0x539d, goto_w-chained). write header maxLocals->28/maxStack->8. Dormant (getIVLength!=4 for CBC). READ handler pending device. V6: + GCM READ handler 2-callable split: readGcmTag 341B @0x7243 (07 1b 43 72) + readGcmOpen 178B @0x2605 (07 0d 05 26), execution-validated; read splice 40B @0x5303 trampoline @0x596f. Dormant. GCM rejoin @0x5a53 + MAC-bypass are device-execution hypotheses.",
   "page_tokens": {
     "7792": "P2B",

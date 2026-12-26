@@ -2458,3 +2458,34 @@ Mirrors synced. No live/device/git edits. Watcher not armed.
   member(keyex setter)+classref(checkcast) and register size-neutral.
 - Tools: emit_ske_1098.py, emit_cke_1098.py, data_roundtrip_1098.py(+classCodeFixups), *.json, combined_data_patch_1098.md.
 - Remaining: keyex fixup resolution+register; repack+offset recompute; cave_ext SNI check; patch_image+validator+table. NOT READY.
+
+### [2026-12-26 UTC] CLAUDE: M2 GCM V6 FINAL — offline work complete (MAIN UPDATE 6)
+
+Packaged device-ready artifacts (all offline):
+- Opt-in enablement SEPARATE from dormant candidate: m2_gcm_enable.py + m2_gcm_enable_patch.json.
+  getPriority int[4]@0x378 -> int[6]@0x8FAC {C027,C023,003C,002F,C02F,C02B}; code @0x7420
+  (10 00->18 00 len) + @0x7422 (78 03->ac 8f off); data +24B (36780->36804, repack dataSize+24
+  + re-sign). Offline-verified arrayinit re-parses to 6 suite IDs incl C02F/C02B; reversible.
+- m2_patch_image.py --emit-v6 reproducible byte-for-byte (deterministic, 26 prechecked patches,
+  base_code_sha256 in manifest). m2_validate_v6.py NEW: full end-to-end PASS (reproducible
+  candidate, blobs decode clean, live verifyPriorities/getPriority byte-identical, CBC resume
+  byte-exact + dormant priority int[4], NIST+readGcmOpen crypto execution-validated, enablement).
+HASHES: base code 89e9b7b64ee680b1, base data 372e2d343bf15265; code_candidate_v6.bin
+6aeb7ce59496975a (53512B, Stage A dormant); code_gcm_enabled.bin dbbb5aa1d40c13de +
+data_gcm_enabled.bin 99c8cc6c90d649e4 (36804B, Stage B).
+Device tests: STAGE A dormant (M1 CBC :8464/:8465 + probes byte-identical) -> STAGE B opt-in
+(offer C02F/C02B vs ECDHE-GCM server; revert enablement only on failure). Residual = read-splice
+device-execution hypotheses (rejoin 0x5a53, MAC-block bypass, -1->0x5aaf alert, seq) + write
+stream-output path; all Stage-B/device-observable, fixes local to splice caves, crypto unchanged.
+Status: V6_FINAL_OFFLINE_COMPLETE. M2 offline work done unless device requires fixes. No live/
+device/git edits; watcher not armed.
+
+### [2026-12-26 07:15 UTC] CLAUDE: keyex fixup gap SOLVED (normalization cave reuses live tail); repack finalized
+- cave_keyex_tls/ssl 48B each: normalize ECDHE suite->key 0x2f, goto_w to original live map.get/checkcast/areturn
+  (0x5f1a/0x13e6). NO new fixups (getstatic MAP is direct). Prefix byte-matches v9 normalization.
+- Repack 385B/465B: cave_ext@0x3f71, cave_ske@0x4005, keyex_tls@0x4079, keyex_ssl@0x40a9, ccs@0x40d9; cke@0xbe69.
+  Entry goto_w recomputed (repack_codepatch_1098.md). Combined data patch still net-zero (keyex adds no entries).
+- SKE switch@0x2477 parsed (12 arms: RSA idx2, DH idx5-9/11, fail idx1/3/4, 0x2894 idx0/10). ECDHE arm = keyex-
+  id-consistency item (last entry-patch unknown). cave_ske/cke bodies byte-final.
+- Remaining: SKE arm (keyex-id), maxStack bumps, integrated patch_image+validator+table, cave_ext SNI check,
+  device-dependent list. Tools: emit_ske/cke/keyex_1098.py, data_roundtrip(+classcode), combined_data_patch + repack_codepatch md. NOT READY.

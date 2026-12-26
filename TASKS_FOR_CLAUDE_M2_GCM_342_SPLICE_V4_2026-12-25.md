@@ -307,3 +307,40 @@ Excellent.
    `astra_out_js/`, `opencode_work/claude_m2/`, `/tmp/opencode/claude_m2/`.
    No more region-allocation or crypto work remains; after this turn M2 offline work is
    complete unless device results require fixes.
+
+## MAIN UPDATE 7 — 2026-12-26T02:58Z
+
+V6 reproducible candidate/validator and opt-in enablement work accepted, with **two required
+corrections before M2 is device-complete**:
+
+1. **Stage B priority enablement must be IN-PLACE (no data growth).** The 342 staging path
+   copies bytes into the mapped module data section (0x8FAC); appending 24 B past the
+   section is outside the mapped data and the `src/tls_patch` snapshot only writes raw
+   code/data section bins — it does not repack/re-sign a grown COD. Do not rely on the
+   grow-to-6/re-sign path for the device. Emit the recommended Stage B as a **16-byte
+   in-place data patch at raw data `0x378..0x387`**: replace the M1 priority int[4]
+   `{C027,C023,003C,002F}` with **`{C02F,C02B,C027,C023}`** (GCM first so client-order
+   servers pick GCM; keep two ECDHE-CBC entries as fallback). Code image for Stage B is
+   unchanged from the V6/V7 candidate; data size stays 36780, no header/signature change,
+   fully reversible by restoring the 16 original bytes. Make the order a parameter if
+   useful; keep grow-to-6 only as an optional non-device note.
+2. **GCM suites must also work in `getKeyExchangeAlgorithm` and every other live
+   suite-dependent path.** M1's handler at `0x70d5` only maps `0xC027/0xC023/0x003C` to
+   key `0x2f`; `0xC02F`/`0xC02B` fall through to raw `map.get(i2s(suite))`, where the
+   stock map likely has no GCM entries. Add `0xC02F` and `0xC02B` -> key `0x2f` (same
+   ECDHE key exchange), preserving the existing 3 cases, fallthrough, and map.get/
+   checkcast/areturn behavior byte-exactly (use e.g. a lookupswitch or a
+   normalization-only cave that emits getstatic MAP, normalizes the key, and jumps back
+   to the original live map.get/checkcast/areturn tail so the existing fixup sites are
+   reused unchanged). Audit all other live suite-dependent consumers for GCM
+   (`getConnectionState` via cave1/cave2, `checkCipherSuite`, `getPublicKeyAlgorithm` /
+   cert selection, ServerHello suite acceptance, priority/default/supported lists, any
+   switch on suite/cipher) and patch anything else required; document each with evidence.
+   Include these patches in the dormant candidate (they only change GCM suites; M1 suites
+   stay byte-identical).
+
+Emit reproducible `code_candidate_v7.bin` (or v6b) + manifest/validator covering the new
+keyex pieces and the in-place Stage B patch; update DESIGN/PATCH_TABLE/STATUS/AGENT_SYNC
+with exact Stage A (dormant v7/M1 CBC byte-exact) and Stage B (v7 code + 16-byte in-place
+data patch) artifacts/hashes and device steps. Keep all residual items as device-execution
+hypotheses only.

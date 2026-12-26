@@ -310,3 +310,33 @@ prove a fixup cannot be registered size-neutrally:**
 6. Mark READY only if all emitted bytes/patches validate; list only genuine device-staging
    tokens (scan bases, runtime checks) as device-dependent. Do not stop at another
    sub-milestone unless a genuine Main decision is blocked. Re-arm watcher.
+
+## MAIN UPDATE 8 — 2026-12-26T02:58Z
+
+Keyex normalization-only caves (48 B each, jumping back to live `map.get/checkcast/areturn`
+tails `0x5f1a`/`0x13e6`) and the 385 B repack accepted. `cave_ext`, `cave_ske`, keyex×2,
+`ccs`, `cave_cke` are all byte-final.
+
+**Resolve the SKE EC arm from 1098's own code/data (offline, no guessing) and finish:**
+1. Decode the 1098 `KEY_EXHANGE_MAP` (static initializer / data) to get the exact Byte value
+   stored at key `0x2f` = the keyex id `getKeyExchangeAlgorithm` returns for the new ECDHE
+   suites. Correlate that id with:
+   - the `serverKeyExchange` switch at `0x2477` arms (which case corresponds to the ECDHE
+     arm whose body parses EC curve/point fields; use switch key semantics, not arm order),
+   - the `clientKeyExchange` switch at `0x6fc3` arm already selected for CKE (`0x701c`),
+   - `getConnectionState` / handshake dispatch paths, and
+   - the 342 device-verified M1 SKE hijack arm as a structural cross-check.
+   Patch the matching SKE switch arm to enter `cave_ske` via `goto_w`/s16 offset; record
+   the map value, case key, arm address, and evidence in the report. Do not guess from arm
+   order alone.
+2. Apply maxStack bumps for the methods hosting `cave_ske`/`cave_cke` entry jumps, and
+   finish the `cave_ext` SNI-preservation final check (existing SNI extension + extension
+   lengths/offsets/return `0x1fe4` correct).
+3. Emit the integrated `m1_assemble_1098_v9.py` (or v10) + `patch_image_1098.py` with full
+   code+data patch list and exact original-byte prechecks against the 1098 baseline,
+   `validate_m1_1098_v9.py` (decode, branch/stack/CF, cave fit/overlap, SKE entry/return,
+   data tables reparse at 31784, NIST/TLS/record logic, M1 33/33), final patch
+   table/report, mirrors, status, `AGENT_SYNC.md`.
+4. Mark READY only if all bytes/patches validate; list only genuine device-staging tokens
+   (map 0x2f runtime check, scan bases, runtime section addresses). Do not stop at another
+   sub-milestone unless a genuine Main decision is blocked. Re-arm watcher.

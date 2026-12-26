@@ -136,3 +136,15 @@
   REMAINING: resolve+register keyex member/classref; repack (move keyex/ssl/ccs, recompute offsets);
   verify cave_ext SNI-preservation; patch_image (prechecks) + validator (stack/CF/NIST/TLS/33-33) + table.
   Watcher re-armed.
+
+- [2026-12-26 07:15 UTC] MAIN UPDATE 7 — keyex fixup gap SOLVED; all 5 cave handlers byte-final; repack+code-patches finalized.
+  cave_keyex_tls/ssl re-emitted as NORMALIZATION-ONLY caves (48B each): normalize ECDHE suites C027/C023/003C
+  -> key 0x2f, then goto_w back to original live map.get/checkcast/areturn tail (0x5f1a / 0x13e6) -> reuses
+  registered fixups, NO new fixup registration. getstatic MAP verified direct (not a fixup). Prefix matches v9.
+  Repack (repack_codepatch_1098.md): cave_ext@0x3f71(148, stays), cave_ske@0x4005(116), keyex_tls@0x4079(48),
+  keyex_ssl@0x40a9(48), ccs@0x40d9(25) = 385B/465B; cave_cke@0xbe69(161, WTLS). ALL entry goto_w recomputed
+  (keyex_tls a263e1, keyex_ssl a2c72c, ccs a209fe, CKE arm a24c4e, clientHello a2d61f unchanged). Combined data
+  patch net-zero stands (keyex adds no fixups). SKE switch@0x2477 parsed (12 arms); ECDHE arm = keyex-id-
+  consistency item (cave_ske body done, entry pending). NOT READY.
+  REMAINING: SKE EC arm (keyex-id); maxStack bumps (cave_ske/cke); integrated patch_image + validator + table;
+  cave_ext SNI final check; device-dependent (map 0x2f, scan bases). Watcher re-armed.

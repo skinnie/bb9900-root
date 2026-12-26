@@ -185,6 +185,7 @@ if __name__ == '__main__':
         import m2_splice_v3 as V3, json, hashlib
         patched = bytearray(code)
         man = {"base": os.path.basename(CUR_CODE),
+               "base_code_sha256": hashlib.sha256(bytes(code)).hexdigest(),
                "note": ("V3 DEVICE-TEST CANDIDATE: P7 routing + P2 conn-state GCM engine caves "
                         "+ trampolines + verifyCert caller-skip + M1 checkCipherSuite cave "
                         "relocation. GCM NOT advertised (dormant); conn-state falls back to CBC "

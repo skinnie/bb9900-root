@@ -118,3 +118,21 @@ Residual = read-splice DEVICE-EXECUTION HYPOTHESES only: rejoin @0x5a53, MAC-blo
 bad_record_mac routing, seq ordering. Candidate v6 ready for device loop (GCM dormant; M1 CBC
 byte-exact). NOT READY pending device validation + GCM priority enablement (Main). Watcher
 not armed (user's direct word only).
+
+---
+**2026-12-26T02:46:18Z update (MAIN UPDATE 6 processed) — M2 OFFLINE WORK COMPLETE:**
+Opt-in GCM enablement produced SEPARATELY (m2_gcm_enable.py / m2_gcm_enable_patch.json), not
+baked into the dormant candidate: getPriority (class13 arrayinit @0x741e) int[4]@0x378 ->
+int[6]@0x8FAC {C027,C023,003C,002F,C02F,C02B}; code bytes @0x7420 (10 00->18 00) + @0x7422
+(78 03->ac 8f); data appended +24B (36780->36804; repack sets module dataSize+24 + re-sign).
+Offline-verified the arrayinit re-parses to the 6 unsigned suite IDs; reversible.
+Finalized: m2_patch_image.py --emit-v6 reproduces code_candidate_v6.bin byte-for-byte
+(deterministic, 26 prechecked patches, base hash in manifest). New m2_validate_v6.py passes
+end-to-end (reproducible candidate, all blobs decode, live verifyPriorities/getPriority
+untouched, CBC resume byte-exact + dormant, NIST+readGcmOpen crypto by execution, enablement
+parses). HASHES: base code 89e9b7b6.., data 372e2d34..; candidate_v6 6aeb7ce5.. (53512B);
+code_gcm_enabled dbbb5aa1..; data_gcm_enabled 99c8cc6c.. (36804B).
+STAGE A (dormant, byte-safe) + STAGE B (opt-in, reversible) device tests documented in DESIGN.
+Residual = read-splice device-execution hypotheses only (rejoin 0x5a53 / MAC-bypass / alert /
+seq) + write stream-output path — all Stage-B/device-observable; fixes local to splice caves.
+M2 OFFLINE COMPLETE unless device results require fixes. Watcher not armed (user's word only).

@@ -1359,3 +1359,42 @@ read splice integration; both callable crypto routines are execution-validated):
    expects (monitor held).
 4. **seq ordering** — readGcmOpen increments fld5; the bypassed block must not also do so.
 These surface only when a GCM suite is enabled on-device; until then the handlers are inert.
+
+### V6 FINAL — device-ready artifact set, hashes, and staged device tests (MAIN UPDATE 6)
+
+**M2 offline work is complete.** Both GCM record handlers are byte-final and dormant in
+code_candidate_v6.bin; all GCM crypto (GHASH, CTR, write, read) is execution-validated; the
+opt-in enablement is a separate, reversible patch. `m2_validate_v6.py` passes end-to-end.
+
+**Artifacts + SHA-256 (base = M1-patched 342 image):**
+| file | sha256 (first 16) | notes |
+|---|---|---|
+| code_patched_cur.bin (M1 base code) | `89e9b7b64ee680b1` | input |
+| data_patched_cur.bin (M1 base data) | `372e2d343bf15265` | input |
+| code_candidate_v6.bin (Stage A, dormant) | `6aeb7ce59496975a` | 53512 B, 26 patches |
+| code_gcm_enabled.bin (Stage B code) | `dbbb5aa1d40c13de` | v6 + getPriority int[6] |
+| data_gcm_enabled.bin (Stage B data) | `99c8cc6c90d649e4` | M1 data + 24 B (36804) |
+
+`--emit-v6` reproduces code_candidate_v6.bin byte-for-byte from the M1 base with original-byte
+prechecks for all 26 patches (deterministic; verified by re-emit). Enablement: `m2_gcm_enable.py`
+(+ `m2_gcm_enable_patch.json`).
+
+**STAGE A — dormant (must be byte-safe):** flash code_candidate_v6.bin over the M1 image,
+M1 data unchanged. GCM is unreachable (priority still int[4]; every write/read splice tests
+getIVLength()==4 → false → byte-exact CBC path). PASS criteria: M1 CBC endpoints (:8464/:8465)
+and the public probes behave byte-identically to the pre-V6 M1 image; no regression.
+
+**STAGE B — opt-in GCM (only after Stage A passes):** apply `m2_gcm_enable.py --apply` →
+code_gcm_enabled.bin + data_gcm_enabled.bin (repack: set module dataSize += 24, re-sign via
+src/tls_patch). 0xC02F/0xC02B are now offered. Test against an ECDHE-GCM server. If the
+handshake or a record fails, **revert the enablement only** (2 code bytes @0x7420/0x7422 +
+drop 24 data bytes) — the Stage A dormant image and M1 CBC fallback remain intact. This is
+where the read-splice device-execution hypotheses are exercised.
+
+**RESIDUAL DEVICE-EXECUTION HYPOTHESES (Stage B only; all in the read splice — both crypto
+routines are execution-validated offline):** (1) GCM rejoin @0x5a53 consumes in-place
+plaintext with l7:=ctlen; (2) GCM conn-state yields a null MAC so the MAC-verify block
+@0x59c4..0x5a52 is correctly bypassed; (3) −1→bad_record_mac @0x5aaf reaches the alert with
+the monitor held; (4) seq increment not doubled. Write side: the stream/buffer output path
+(fld24.write framing) is likewise only confirmable on device. If any fails, fixes are local
+to the splice caves; the validated crypto methods do not change.
