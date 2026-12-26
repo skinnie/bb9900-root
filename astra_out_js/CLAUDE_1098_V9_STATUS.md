@@ -171,3 +171,14 @@
   suite-discriminating branch in cave_cke.
   REMAINING to READY: maxStack/maxLocals bumps (cave_ske/cke EC object build; keyex entries ->3 per v9); cave_ext
   SNI final check; integrated patch_image + validator + patch table. All handler bodies + data patch stay byte-final/net-zero.
+
+- [2026-12-26 07:45 UTC] PHASE 1 COMPLETE + PHASE 2 finding (MAIN UPDATE 11).
+  PHASE 1 (existing handlers) VALIDATES 56/56: patch_image_1098.py (caves + 14 byte-patches prechecked + net-zero
+  data patch, size-neutral .cod 85504) + validate_m1_1098.py (decode, CFI/stack peaks keyex3/ske8/cke9/ext2/ccs2,
+  goto_w 0x289d/0x5f1a/0x13e6/0x1fe4, cave-fit 385/465, 4 tables reparse net-zero, cave fixup sites registered,
+  maxStack/maxLocals bumps 0x5f13/0x13df/0x245f/0x6faa/0x6fa8). Patch table v10. cave_stack_1098.py + cod10_1098.py built.
+  PHASE 2 (sni_cave_ext_1098.md): stock 1098 clientHello extension writer is renegotiation_info-ONLY; NO SNI in
+  stock. So SNI must be ADDED (not preserved). Needs hostname getter (garbled enumerator names block easy search ->
+  trace handshake-object fields/connection) + relocatable server_name writer within cave free space (80B left).
+  PHASE 3 pending: getPriority TLS/SSL, getConnectionState AES128-CBC+SHA256 arms, getPublicKeyAlgorithm, SHA256 digest/MAC.
+  NOT READY (full profile incomplete).

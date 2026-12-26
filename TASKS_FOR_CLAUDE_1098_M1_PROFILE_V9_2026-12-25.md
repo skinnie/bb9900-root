@@ -471,3 +471,49 @@ Work in progress: `cave_stack_1098.py` (198 lines) written at ~04:31 UTC to comp
 cave's peak stack (CFI/underflow/merge) so maxStack/maxLocals bumps can be finalized. Next on
 resume: finish stack analyzer, apply bumps, then MAIN UPDATE 11 items (existing-handlers
 artifact + SNI cave_ext + baseline/profile patches).
+
+## MAIN UPDATE 12 — 2026-12-26T07:02Z — Phase 1 accepted; proceed Phase 2 (SNI) then Phase 3
+
+Phase 1 accepted: `patch_image_1098.py`, `validate_m1_1098.py` 56/56 PASS (CFI/stack peaks
+keyex3/ske8/cke9/ext2/ccs2, goto_w targets, cave fit, net-zero data tables, registered
+fixup/classref sites, maxStack/maxLocals bumps). Great milestone — first end-to-end
+validated 1098 artifact.
+
+Proceed directly through Phase 2 and Phase 3 without stopping unless genuinely blocked:
+
+1. **Phase 2 SNI getter/writer:**
+   - Locate the hostname getter offline. 342's ext_writer used `aload_0_getfield 20;
+     invokevirtual_short slot39` to get the hostname String from the handshake/record object.
+     Find the comparable 1098 handshake-object field + method that returns domain name/host
+     String (trace from clientHello `aload_0`/handshake constructor fields, or locate readers
+     of the domainName field; the stock renegotiation extension fields `0x18/0x19` are not
+     the hostname). Record exact field index/slot/token and any fixup registration needed.
+   - Find a relocatable writer for the hostname bytes/String in mod0a (scan
+     `TLSNoCopyByteArrayOutputStream`/`TLSUtilities` `_lib` static helpers for `write`/`writeString`/
+     `writeBytes(byte[])` or a buffer helper with a returned length), or a String->byte[] getter
+     plus relocatable byte[] writer. If only writeByte/writeShort exist, an efficient loop over
+     the host bytes/chars is acceptable.
+   - Emit the `server_name` extension (type `0x0000`, ext len = host+5, list len = host+3,
+     name_type 0, name len, host bytes) plus keep renegotiation_info + supported_groups +
+     signature_algorithms + ec_point_formats; update total extensions length correctly; return
+     `0x1fe4`.
+   - Space: `cave_ext` must start at `0x3f71` (clientHello splice target), but the other caves
+     can shift right after it: total other caves = 116+48+48+25 = 237 B, so `cave_ext` can grow
+     from 148 B up to **228 B** while still fitting 465 B (shift caves, recompute every
+     goto_w/read/classref site and entry operand; re-run validator).
+2. **Phase 3 baseline/profile pieces (all offline, size-neutral preferred):**
+   - `getPriority` TLS/SSL: advertise unsigned C027/C023/003C (342 model: replace method body
+     with `enter_narrow; arrayinit int[4] off; areturn` + nop fill using an overwritten existing
+     16-byte int[] data slot; identify both TLS10/SSL30 getPriority and whether both paths need it;
+     prove no other live consumer breaks).
+   - `getConnectionState` TLS/SSL: ensure AES-128-CBC + SHA-256 MAC params for those suites
+     (mirror 342 M1 default/arm redirects; if no existing SHA256 MAC arm on 1098, patch the
+     selected MAC arm literals/digest using existing data slots).
+   - `getPublicKeyAlgorithm`: verify suites map to RSA/ECDSA public-key algorithm arms (not null);
+     patch if needed.
+   - SHA256 digest/MAC setup: verify/patch digest classref/name mapping so SHA256 MAC works
+     (reuse existing data slots; no pool growth/re-sign).
+3. Integrate all code+data patches into `patch_image_1098.py` with exact original-byte
+   prechecks and extend `validate_m1_1098.py` (full profile checks + NIST/TLS record logic +
+   M1 33/33 carry-forward). Update table/report/status/mirrors; mark READY only if the full
+   profile validates. Watcher re-armed.

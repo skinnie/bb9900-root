@@ -190,3 +190,61 @@ if __name__ == "__main__":
     ok = noop_proof(buf)
     ok = classcode_noop_proof(buf) and ok
     print("ALL byte-identical:", ok)
+
+
+# ---------------------------------------------------------------------------
+# Combined M1 data patch (existing handlers): net-zero fixup repoints.
+# virtualRoutineFixups: replace dead DH/WTLS use-sites with cave read/write sites
+# (per member, found by dead-site membership). classCodeFixups: DataBuffer + 2 String
+# repoints. STRICT: each table must re-serialize to the SAME byte length or we raise
+# (the size-neutral constraint forbids growth without explicit approval).
+# ---------------------------------------------------------------------------
+_VRT_GROUPS = [
+    ([0x25d2, 0x25d8, 0x25ed, 0x25f3], [0x4007, 0x400d, 0x4013, 0x4019], "member59 readUnsignedByte"),
+    ([0x25e8], [0x4024], "member58 readFully"),
+    ([0xacdd, 0xafd4], [0xbe77, 0xbefb], "member52 write(int)"),
+    ([0xc330], [0xbf02], "member53 write(byte[])"),
+]
+_CC_REPOINTS = [
+    (0xacd0, 0xbe6a, 0x5b06, "DataBuffer in-place"),
+    (0xad78, 0x402c, 0x5a66, "String move #1 (ske)"),
+    (0xae9e, 0xbe86, 0x5a66, "String move #2 (cke)"),
+]
+
+
+def apply_combined_patch(buf):
+    log = []
+    rel = TABLES["virtualRoutineFixups"]
+    cnt, fo, end, members = parse_table(buf, rel)
+    orig_len = end - fo
+    for dead, cave, lbl in _VRT_GROUPS:
+        hits = [i for i, (ref, offs) in enumerate(members) if dead[0] in offs]
+        if not hits:
+            raise KeyError("%s: dead site %#x not registered under any member" % (lbl, dead[0]))
+        mi = hits[0]
+        offs = members[mi][1]
+        for d in dead:
+            if d not in offs:
+                raise KeyError("%s: dead site %#x missing" % (lbl, d))
+            offs.remove(d)
+        for c in cave:
+            offs.append(c)
+        members[mi][1] = sorted(set(offs))
+        log.append("vrt %s member[%d] -%s +%s" % (lbl, mi, [hex(x) for x in dead], [hex(x) for x in cave]))
+    reser = serialize_table(cnt, members)
+    if len(reser) != orig_len:
+        raise AssertionError("virtualRoutineFixups NOT net-zero: %d vs %d (delta %+d)"
+                             % (len(reser), orig_len, len(reser) - orig_len))
+    buf[fo:end] = reser
+
+    cnt2, fo2, end2, entries = parse_classcode(buf)
+    orig2 = end2 - fo2
+    for frm, to, cref, lbl in _CC_REPOINTS:
+        repoint_classref(entries, frm, to, to_classref=cref)
+        log.append("classcode %s: %#x -> %#x (classref %#x)" % (lbl, frm, to, cref))
+    reser2 = serialize_classcode(entries)
+    if len(reser2) != orig2:
+        raise AssertionError("classCodeFixups NOT net-zero: %d vs %d (delta %+d)"
+                             % (len(reser2), orig2, len(reser2) - orig2))
+    buf[fo2:end2] = reser2
+    return buf, log

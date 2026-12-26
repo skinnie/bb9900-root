@@ -19,7 +19,7 @@ from coddis_1098 import decode_insns
 def step(nm, raw):
     """Return (pop, push) for one instruction."""
     # no-ops / frame
-    if nm in ('enter', 'enter_narrow', 'nop'):
+    if nm in ('enter', 'enter_narrow', 'nop', 'iinc'):
         return (0, 0)
     # pushes (0 pop, 1 push)
     if nm in ('aload_0', 'aload_1', 'aload_2', 'aload_3', 'aload_4', 'aload',
@@ -30,6 +30,8 @@ def step(nm, raw):
     # unary (1 pop, 1 push)
     if nm in ('arraylength', 'instanceof_lib', 'checkcast_lib', 'i2s', 'i2b', 'newarray', 'getfield'):
         return (1, 1)
+    if nm == 'iaload':
+        return (2, 1)          # array, index -> value
     # stores (1 pop, 0 push)
     if nm in ('astore_0', 'astore_1', 'astore_2', 'astore_3', 'astore_4', 'astore',
               'istore_0', 'istore_1', 'istore_2', 'istore_3', 'istore_4', 'istore'):
@@ -83,8 +85,9 @@ def _mref(nm, raw, default_argc):
     h = raw.hex()
     # invokevirtual table (operand incl member + argc byte)
     TAB = {
-        '01ffff02': (2, 1),   # IntHashtable.get(key): objref+key -> value
-        '01ffff03': (3, 0),   # KEY_EXHANGE_MAP.put(key,val): objref+k+v -> void (clinit, not in caves)
+        '01ffff02': (2, 1),   # DEFAULT: IntHashtable.get(key) -> value (keyex). ske readFully overridden per-site.
+        '01ffff01': (1, 1),   # readUnsignedByte(): objref -> int (ske)
+        '01ffff03': (3, 0),   # KEY_EXHANGE_MAP.put(key,val) -> void (clinit, not in caves)
     }
     if h in TAB:
         return TAB[h]
@@ -126,7 +129,8 @@ def _iiface(raw):
     return (raw[-2] & 0x7f, 0)
 
 
-def analyze(code, start, end, entry_depth=0, label=''):
+def analyze(code, start, end, entry_depth=0, label='', overrides=None):
+    overrides = overrides or {}
     ins = {}
     p = start
     while p < end:
@@ -142,7 +146,7 @@ def analyze(code, start, end, entry_depth=0, label=''):
     hs = {start: entry_depth}; dq = deque([start]); errors = []; peak = entry_depth
     while dq:
         p = dq.popleft(); h = hs[p]; sz, nm, raw, tgt = ins[p]
-        pop, push = step(nm, raw)
+        pop, push = overrides[p] if p in overrides else step(nm, raw)
         if h < pop:
             errors.append((hex(p), nm, 'UNDERFLOW', h, pop)); continue
         nh = h - pop + push
@@ -191,8 +195,11 @@ if __name__ == '__main__':
                              ('ext', ext, 0x3f71), ('ccs', ccs, 0x40d9)]:
         if b is None:
             print(nm, 'SKIP (no bytes)'); continue
-        # analyze within the cave's own byte range; goto_w out-of-range targets exit the cave
+        # per-site overrides for fixup-placeholder calls whose operand is ambiguous
+        ov = {}
+        if nm == 'ske':
+            ov = {0x1e: (2, 0)}   # readFully(byte[]) -> void (same operand 01ffff02 as keyex map.get)
         try:
-            analyze(bytearray(b), 0, len(b), 0, nm)
+            analyze(bytearray(b), 0, len(b), 0, nm, overrides=ov)
         except Exception as e:
             print(nm, 'ANALYZE-RAISE:', e)

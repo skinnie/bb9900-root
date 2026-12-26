@@ -2578,3 +2578,20 @@ device/git edits; watcher not armed.
   garbage entries (ident/gap misalign) -> must fix before editing. maxstack_1098.md has full calibration+plan.
 - Scope reminder (MAIN UPDATE 10 full profile): still to do getConnectionState arms+SHA256 MAC, getPublicKeyAlgorithm,
   SHA256 digest setup, getPriority advert, cave_ext SNI, integrated patch_image/validator/table. Large; multi-session.
+
+### [2026-12-26 06:50 UTC] CLAUDE: maxStack/maxLocals bumps RESOLVED (built cave_stack_1098.py analyzer)
+- Cave peaks (CFI clean): keyex=3, ske=8, cke=9, ext=2, ccs=2. Final bumps (size-neutral, prechecks pass):
+  0x5f13/0x13df 16->17 (getKeyEx maxStack, matches 342); 0x245f 07->08 (SKE); 0x6faa 02->09 (CKE maxStack);
+  0x6fa8 05->07 (CKE maxLocals, cave uses wide slot 6). clientHello/checkCipherSuite need NO bump.
+- Method starts via class #1 table (reliable: ranges contain exact entry offsets). Next: integrated
+  patch_image_1098 + validate_m1_1098 for existing handlers (Phase 1 of MAIN UPDATE 11).
+
+### [2026-12-26 07:25 UTC] CLAUDE: PHASE 1 COMPLETE — existing-handlers integrated artifact VALIDATES 56/56
+- patch_image_1098.py: applies all caves + 14 byte-patches (prechecked) + net-zero data patch to the .cod;
+  size-neutral (85504). validate_m1_1098.py: 56/56 PASS (decode, CFI/stack peaks keyex3/ske8/cke9/ext2/ccs2,
+  goto_w targets 0x289d/0x5f1a/0x13e6/0x1fe4, cave-fit 385/465, 4 tables reparse net-zero, all cave fixup sites
+  registered, maxStack/maxLocals bumps applied). cave_cke self-contained (ends `return`).
+- Outputs: /tmp/.../scratchpad/crypto-10_1098_M1_patched.cod + code/data .bin. Signature stale -> re-sign downstream.
+- Patch table: tls1098_m1_patch_table_v10.json. Tools mirrored to 3 dirs.
+- NEXT (MAIN UPDATE 11): Phase 2 cave_ext SNI preservation check; Phase 3 profile RE (getPriority TLS/SSL,
+  getConnectionState AES128-CBC+SHA256 arms, getPublicKeyAlgorithm, SHA256 digest/MAC). NOT READY until full profile validates.
