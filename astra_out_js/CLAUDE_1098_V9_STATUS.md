@@ -148,3 +148,13 @@
   consistency item (cave_ske body done, entry pending). NOT READY.
   REMAINING: SKE EC arm (keyex-id); maxStack bumps (cave_ske/cke); integrated patch_image + validator + table;
   cave_ext SNI final check; device-dependent (map 0x2f, scan bases). Watcher re-armed.
+
+- [2026-12-26 07:50 UTC] MAIN UPDATE 8 — SKE EC arm resolved to a precise, correctness-critical GAP (keyex_id_blocker_1098.md).
+  getKeyExchangeAlgorithm returns Byte(keyex-id) from IntHashtable; 0x2f is an int MAP KEY (342 verified);
+  dispatch hinges on map[0x2f]'s Byte value. SKE tableswitch @0x2477 indexes id 0..11 (no low); EC ids from
+  CKE side (0x0c/0x0d/0x10/0x11=12..17) are OUT of range -> SKE default (0x2496 fail). Stock 1098 has NO
+  `bipush 0x2f; put` -> map likely needs a <clinit> population patch (342 M1 presumably added map[0x2f]=Byte(id)).
+  GATING UNKNOWNS (do not guess): (a) 1098 map 0x2f presence/population; (b) 342 device-verified Byte value;
+  (c) SKE default-vs-arm repoint for that id; (d) 342's all-3-suites->0x2f simplification validity on 1098.
+  NEXT: trace 1098 KEY_EXCHANGE_MAP <clinit> + 342 cross-check -> then SKE repoint, maxStack, validator, table.
+  All handler bodies + repack + data patch remain byte-final/net-zero. NOT READY. Watcher re-armed.

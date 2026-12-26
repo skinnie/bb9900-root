@@ -340,3 +340,39 @@ tails `0x5f1a`/`0x13e6`) and the 385 B repack accepted. `cave_ext`, `cave_ske`, 
 4. Mark READY only if all bytes/patches validate; list only genuine device-staging tokens
    (map 0x2f runtime check, scan bases, runtime section addresses). Do not stop at another
    sub-milestone unless a genuine Main decision is blocked. Re-arm watcher.
+
+## MAIN UPDATE 9 — 2026-12-26T03:12Z — keyex mechanism RESOLVED (342 ground truth found)
+
+Main decoded the 342 stock `SSLCipherSuites.<clinit>` (0x75ee..0x7b48) directly. Ground truth:
+
+- 342 map **does** contain key `0x2f -> Byte(1)` (clinit @`0x7720`: `getstatic MAP; bipush 0x2f;
+  new Byte; dup; iconst_1; Byte.<init>; put`) — and keys `0x01,0x02,0x04,0x05,0x09,0x0a`
+  also map to `Byte(1)`. 342 also has EC-id entries (0x48/0x49/0x4a -> 0x0c; 0x56/0x57/0x58 ->
+  0x10; 0x59/0x5a -> 0x11).
+- 342 M1 works as: keyex cave maps C027/C023/003C -> key 0x2f -> `Byte(1)` (existing entry, no
+  map patch); the SKE tableswitch **id1 arm at 0x3657** (stock RSA-fail alert) was overwritten
+  with the EC handler; the 342 CKE handler replaces the method body and branches on
+  `field7 instanceof ECPublicKey`.
+- 1098 stock map differs (no key 0x2f, no EC entries), **but has key `0x01 -> Byte(1)`**
+  (verified at `0x18cd`: `getstatic MAP; iconst_1; new Byte; dup; iconst_1; Byte.<init>; put`).
+
+**So the clean, size-neutral 1098 fix needs NO map/<clinit> patch and NO new keyex id:**
+
+1. Change the keyex normalization caves (`emit_keyex_1098.py`) to normalize C027/C023/003C to
+   existing key **`0x01`** (`bipush 0x01`) instead of 0x2f, so `map.get(0x01)` returns existing
+   `Byte(1)` (keyex-id 1). No data/fixup change; both TLS 0x5f14 and SSL 0x13e0 use the same map.
+2. Route keyex-id 1 on 1098:
+   - **SKE tableswitch @0x2477:** id1 currently targets fail arm 0x2496. Repoint the id1 switch
+     target to `cave_ske @0x4005` (or, if simpler, patch the id1 arm body at 0x2496 with a
+     `goto_w` to cave_ske — verified safe because M1 offers only C027/C023/003C). Document the
+     exact edited bytes and re-decode the switch.
+   - **CKE lookupswitch @0x6fc3:** key 1 currently targets RSA arm 0x6fe0. Repoint key 1 target
+     to the EC arm `0x701c` (which M1 patches with `goto_w cave_cke`). M1 offers only
+     C027/C023/003C, so no stock RSA suite is affected; id2 RSA arm stays untouched.
+3. Then complete the remaining checklist (no blockers): maxStack bumps for cave_ske/cave_cke
+   host methods, `cave_ext` SNI final check, integrated `m1_assemble_1098_v9.py` (or v10),
+   `patch_image_1098.py` with exact prechecks, `validate_m1_1098_v9.py` (decode/stack/CF/
+   branches/cave fit/data reparse 31784/NIST/TLS/record/M1 33-33), full patch table/report/
+   mirrors/status, READY if all validate. Update `keyex_id_blocker_1098.md` with this resolution.
+
+For context: Main also relayed the 342 ground truth to M2 so the shared notes are corrected.

@@ -2489,3 +2489,26 @@ device/git edits; watcher not armed.
   id-consistency item (last entry-patch unknown). cave_ske/cke bodies byte-final.
 - Remaining: SKE arm (keyex-id), maxStack bumps, integrated patch_image+validator+table, cave_ext SNI check,
   device-dependent list. Tools: emit_ske/cke/keyex_1098.py, data_roundtrip(+classcode), combined_data_patch + repack_codepatch md. NOT READY.
+
+### [2026-12-26 07:50 UTC] CLAUDE: SKE EC arm = keyex-id-via-map[0x2f] gap (correctness-critical, not guessable)
+- getKeyExchangeAlgorithm returns Byte(keyex-id) from IntHashtable; 0x2f = int map key (342 verified). Dispatch
+  depends on map[0x2f]'s Byte. SKE switch @0x2477 indexes id 0..11; CKE EC ids 0x0c/0x0d/0x10/0x11 (12..17) are
+  OUT of SKE range -> default(fail). Stock 1098 has NO bipush-0x2f put -> map may need a <clinit> population patch.
+- Unknowns (keyex_id_blocker_1098.md): 1098 map 0x2f presence; 342 Byte value; SKE default/arm repoint; 342's
+  all-3-suites->0x2f simplification. Need 1098 map <clinit> trace + 342 cross-check. NOT guessing (wrong=mis-dispatch).
+- Everything else byte-final: cave_ext/ske/cke/keyex_tls/keyex_ssl/ccs bodies, repack 385/465, net-zero data patch.
+
+### [2026-12-26 08:20 UTC] CLAUDE: keyex scheme verified against stock binary -> needs a map-population patch (correction)
+- getKeyExchangeAlgorithm = plain (Byte)KEY_EXHANGE_MAP.get(suite). getstatic operands VERIFIED: TLS 6d155e00
+  @0x5f15, SSL 6d072100 @0x13e1. Keyex normalization caves' bytes are correct.
+- BUT key 0x2f = suite 0x002F (real RSA suite). Normalization alone doesn't yield ECDHE. Need SSLCipherSuites
+  <clinit> map-population patch (MAP.put(0x2f, Byte(ECDHE_id))); the id drives SKE/CKE dispatch. Not yet built.
+- Requested 342 ground truth from m2 (Byte value for 0x2f, how 342 populates it, why 0x2f). keyex_id_blocker_1098.md updated.
+
+### [2026-12-26 08:40 UTC] CLAUDE: STOCK 1098 KEY_EXHANGE_MAP DUMPED -> NO key 0x2f (keyex scheme blocker)
+- Full map (key_exchange_map_1098.md): 22 entries, suiteKeys 0x00..0x1b -> keyex-ids 0..11 (RSA/DH/DHE/anon).
+  NO 0x2f, no EC id. Values index SKE tableswitch (id2=RSA, id5=DH verified).
+- => "normalize EC->0x2f->MAP.get(0x2f)" returns NULL on 1098. Keyex caves are byte-correct code but the SCHEME
+  needs a map entry for the normalized key. m2's 342 (no bipush 0x2f) + this dump => 342 likely also lacks 0x2f.
+- Keyex NOT done. Need true 342 mechanism (map-pop/<clinit> edit or different normalize key) + an EC keyex-id
+  decision (new id w/ SKE/CKE arms = growth, STOP+proof; or reuse dead in-range id + repoint + map-pop patch).
