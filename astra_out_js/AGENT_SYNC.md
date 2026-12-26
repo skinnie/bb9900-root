@@ -2644,3 +2644,25 @@ device/git edits; watcher not armed.
 - Infra gaps proposed: offered-suite->keyex-id reachability oracle (covers #1/#3); renegotiation-aware
   ext check (#2); full record-framing oracle; pin maxStack header field (#5). Device-only residuals:
   342 read rejoin 0x5a53 + MAC bypass; 1098 live ECDHE handshake; 1098 signature re-sign after patch.
+
+### [2026-12-26 10:45 UTC] CLAUDE #4: PHASE-3 PROFILE RE dossier delivered (read-only)
+- Deliverable: astra_out_js/CLAUDE_1098_PHASE3_RE_2026-12-26.md + claude_1098_re4/phase3_patch_records.json.
+  No edits to active claude_1098/ or opencode_work/claude_1098/.
+- getConnectionState TLS @0x5bf8 FULLY MAPPED (2 lookupswitches). **READY-BYTE-EXACT**: cipher-switch
+  default redirect @0x5cd3 fc00->bc00 (0x5dcf->AES128 arm 0x5d8f) — byte-identical to 342 code[0x6e94]=bc00.
+  SHA256 MAC arm: overwrite MAC-switch default/unsupported handler @0x5eb4 (old 6700de54242f080a405471411b,
+  13B EXACT FIT) with 412420de594128<S256><S256>de55411b (slot22=setMAClen32, slot21=setDigest). 0x2f
+  unaffected (SHA1 arm 0x5ea7). ONLY open = the ldc SHA256Digest classref operand.
+- getPublicKeyAlgorithm TLS @0x635e: **NO PATCH NEEDED** (confirmed) — 85-arm switch RSA 0x2c54/ECDSA
+  0x2b10/ECDH 0x2b18/null, identical consts to 342; 342 M1 never patched it (device-verified).
+- getPriority TLS @0x625c / SSL @0x1715: code byte-exact (dd 2d05 1000 <OFF> 1b = arrayinit int[4]; port of
+  342 GP@0x741d + raw[0x378]={C027,C023,003C,002F}); PARTIAL — needs 16B reclaimable data slot (recommend
+  reuse stock priority int[] read by sibling helpers mod02 rout925d/928a/927f).
+- SHA256 digest/MAC: **BLOCKED** (root cause for the MAC arm ldc too): crypto-10 import table has
+  MD5Digest(0x14c1)+SHA1Digest(0x15e5) but NO SHA256Digest; no "SHA256" string in data. 342 fix = write
+  "SHA256Digest\0" @0x15ad + repoint classref name-ptrs @0x6ab6/0x6abe. 1098 needs classref name-ptr table
+  parse + spare-classref rename -> same classCodeFixups/reclaimable-slot work the active session owns. Hand
+  the resolved SHA256Digest ldc index back to fill item2b.
+- SNI host-bytes (cave_ext): getter READY (field20.getDomainName 6714 de9c). Recommend host.getBytes()->
+  buffer.write(byte[]) via member53 (same path validated in cave_cke); one open token (String.getBytes or
+  DataBuffer.write(String) member). SSL30 getConnectionState @0xf1a mirror provided but NOT required for M1.

@@ -1,0 +1,54 @@
+{
+  "module": "net_rim_crypto-10 (1098)",
+  "offsets": "code-section-relative",
+  "size_neutral": true,
+  "item2a_cipher_default_redirect": {
+    "status": "READY-BYTE-EXACT",
+    "off": "0x5cd3", "old": "fc00", "new": "bc00",
+    "method": "TLSCipherSuiteFactory.getConnectionState @0x5bf8",
+    "note": "cipher-switch(@0x5c20) default 0x5dcf -> AES128 arm 0x5d8f; disp +0xbc; matches 342 code[0x6e94]=bc00"
+  },
+  "item2b_sha256_mac_arm": {
+    "status": "PARTIAL (code+offset byte-exact; ldc operand BLOCKED by item4)",
+    "off": "0x5eb4",
+    "old": "6700de54242f080a405471411b",
+    "new_template": "412420de594128{S256lo}{S256hi}de55411b",
+    "fit_bytes": 13,
+    "note": "overwrite MAC-switch(@0x5ddb) default/unsupported handler; default@0x5e8e already->0x5eb4; slot22=setMACLength(32), slot21=setDigest; 0x2f unaffected (SHA1 arm 0x5ea7)"
+  },
+  "item1_getpriority_tls": {
+    "status": "PARTIAL (code byte-exact; 16B data slot pending)",
+    "off": "0x625c", "precheck_prefix": "dd08023cc69255 08",
+    "new_template": "dd2d051000{OFFlo}{OFFhi}1b",
+    "pad": "0xcc to method end 0x629d",
+    "data": {"off": "{OFF}", "len": 16, "bytes_py": "struct.pack('<iiii',0xC027,0xC023,0x003C,0x002F)"},
+    "note": "arrayinit int[4]; port of 342 GP@0x741d + raw[0x378]"
+  },
+  "item1_getpriority_ssl_optional": {
+    "status": "optional (SSL30 offers; not required for M1)",
+    "off": "0x1715", "same_shape_as": "item1_getpriority_tls"
+  },
+  "item3_getpublickeyalgorithm": {
+    "status": "READY - NO PATCH NEEDED (342-confirmed)",
+    "off": "0x635e",
+    "note": "85-arm switch RSA 0x2c54 / ECDSA 0x2b10 / ECDH 0x2b18 / null; identical consts to 342; 342 M1 did not patch it"
+  },
+  "item2_ssl_getconnectionstate": {
+    "status": "NOT REQUIRED for M1 (TLS1.2-only; 342 never patched SSL30)",
+    "off": "0x0f1a",
+    "mirror": {"encClass_aes": "0x2a68", "md5_ldc": "0x2b74@0x10b7", "sha1_ldc": "0x2cc0@0x10c4", "default_handler": "0x10ce"}
+  },
+  "item4_sha256_classref": {
+    "status": "BLOCKED",
+    "root_cause": "crypto-10 import table has MD5Digest(0x14c1)+SHA1Digest(0x15e5) but NO SHA256Digest; no SHA256 string in data",
+    "ref_342": {"name_string": "raw[0x15ad]='SHA256Digest\\0'", "name_ptr_repoints": ["0x6ab6->0x15ad","0x6abe->0x15ad"]},
+    "needs": "parse 1098 classref name-ptr table; rename spare classref -> SHA256Digest; emit its ldc as item2b {S256}; coupled to active classCodeFixups toolchain"
+  },
+  "item5_sni_hostbytes": {
+    "status": "PARTIAL (getter READY; write path = proven cave_cke member path)",
+    "getter": "this.field20.getDomainName() = 6714 de9c (slot39 argc1); String.length=member 0xd9",
+    "write_path": "host.getBytes() -> buffer.write(byte[]) via member53 (same as validated cave_cke); OR buffer.write(String) member if it exists",
+    "open_token": "String.getBytes() routine token (or DataBuffer.write(String) member)",
+    "geometry": "growing cave_ext shifts cave_ske/keyex/ccs; recompute goto_w + cave_ske base/read-sites + data member58/59 adds"
+  }
+}

@@ -68,3 +68,39 @@ For each of 5 items above, produce exact actionable findings:
 - Append a compact entry to `astra_out_js/AGENT_SYNC.md`.
 No edits to active 1098/M2 tool directories, no live/device actions. Report checkpoints and finish
 with concrete actionable results, not generic advice.
+
+## MAIN UPDATE 1 — 2026-12-26T07:28Z — dossier accepted; finish exact patch bytes for items #1/#2b/#4
+
+Dossier and patch records accepted and committed. Notes:
+- Item 5 (SNI host bytes) is NOW SOLVED in Main's MAIN UPDATE 14 to 1098: use
+  `DataBuffer.writeStringBytes(String,int,int)` at vtable slot 30 via `invokevirtual_short`
+  `de 7b` with stack `[DataBuffer, hostString, iconst_0, hostlen via stringlength 0xd9]`
+  (no getBytes, no fixup/classref). No need to pursue item 5 further.
+- Item 2a cipher default redirect and item 3 (no patch) are ready for integration.
+
+Please finish the remaining exact byte patches in your own dir (`astra_out_js/claude_1098_re4/`) and
+update `astra_out_js/CLAUDE_1098_PHASE3_RE_2026-12-26.md` + `phase3_patch_records.json`:
+
+1. **Item #4 SHA256Digest classref setup (resolves #2b):**
+   - Parse crypto-10 1098's classref name-pointer table precisely from the `.cod` data
+     (extend/borrow active `data_roundtrip_1098.py`; do not edit active files).
+   - Identify the actual classref used by `ldc 0x2cc0` (SHA1Digest) and MD5 `ldc 0x2b74`; find a
+     **spare/dead classref** that can be renamed to SHA256Digest without breaking SHA1 for suite
+     0x002F. If no spare classref exists, give exact byte proof and the minimal net-neutral repoint
+     plan (e.g., using classCodeFixups/dead site) rather than guessing.
+   - Find a size-neutral ≥13-byte data run for the encoded `SHA256Digest\0` string (reclaim dead
+     debug string/slot; prove no live refs), give exact old/new bytes + offset, exact classref
+     name-ptr offset(s) and old/new values, and the resulting 2-byte `ldc` class-pool index.
+   - Emit the exact 13-byte replacement for `@0x5eb4` (item 2b) with that `ldc` operand, plus
+     pre/after decode/validator checks.
+2. **Item #1 getPriority data slot exact:** trace the stock priority int[]/helpers
+   (`rout925d/928a/927f`) to the actual data offset; if it is a 16-byte or larger existing int[]
+   used only by getPriority, prove it and give the exact arrayinit off16 + data overwrite bytes
+   `{C027,C023,003C,002F}` (or, if not, find/reclaim a size-neutral 16-byte data slot with proof).
+   Provide exact `0x625c` method bytes + precheck + after-decode. Include whether SSL30 getPriority
+   is required/recommended (per your analysis, M1 TLS only; state clearly).
+3. Finalize a single machine-readable patch list in `phase3_patch_records.json` with every
+   precheck old/new byte/offset and corresponding validator assertions, ready for Main/1098 to
+   integrate. Stay read-only/offline and do not touch active session dirs.
+
+Watcher/relay: report back when done.
