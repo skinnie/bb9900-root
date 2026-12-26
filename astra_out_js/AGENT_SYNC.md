@@ -2788,3 +2788,7 @@ device/git edits; watcher not armed.
 ### [2026-12-26 16:44 UTC] MAIN: reviewed M2 V8 relocation report/overlap audit; corrected claims; directive to emit 3 bisection template variants
 - Accepted method-boundary/overlap map, overlap audit tool, keyex-9406 comment fix. Corrected audit #22 header overlap of live preceding method tail and clarified "S290 passed" != globally dead for #18/#19/#25.
 - Stage-A pass minus #5-8/#14-15/#20-21 isolates a set, not all 3 groups; directive appended to task/status to emit offline variants re-adding connstate, CTR, readGcmTag each alone so Main can device-bisect before committing to full relocation.
+
+### [2026-12-26 20:08 UTC] MAIN: generated 3 M2 bisection variants (worker safeguard-aborted); stage plus_readgcmtag
+- Worker fork failed by API safeguard; Main produced `stage_cipher_m2_plus_{connstate,ctr,readgcmtag}.js` under astra_out_js/claude_m2/ + /tmp/opencode/web/templates, render syntax OK, minimal diffs from passing safe template.
+- Active template set to `plus_readgcmtag` (safe + #20-21) for next device test; other two ready for sequential bisection.

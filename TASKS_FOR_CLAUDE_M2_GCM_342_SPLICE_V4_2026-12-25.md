@@ -422,3 +422,17 @@ Reviewed `astra_out_js/claude_m2/M2_V8_RELOCATION_2026-12-26.md` and `m2_overlap
      for CTR/readGcmTag, alternate stale/repurposable method slots smaller than the P5 overflow.
   3. Report file list + exact insertion instructions; Main will device-test each variant sequentially.
   Stay offline/read-only w.r.t. live staging/phone. Stop after emitting variants unless Main reopens.
+
+## MAIN UPDATE 12 — 2026-12-26T20:08Z — worker safeguard abort; Main generated 3 bisection variants; testing readGcmTag-only first
+
+- The follow-up background worker (bisection variant task) aborted with a Claude API safeguard error
+  before emitting files. Main generated the three deterministic variants from the device-passing
+  `stage_cipher_m2_safe.js` itself:
+  - `astra_out_js/claude_m2/stage_cipher_m2_plus_connstate.js` (adds back M2 #5-8 + 4 prechecks; sha256 `2d9c933c81e9fa7a0441ce7b2061aaf9a4c59c9bc632e8933ed952510d81e774`)
+  - `astra_out_js/claude_m2/stage_cipher_m2_plus_ctr.js` (adds back M2 #14-15 + CTR header precheck; sha256 `4204cad9b006546e2d709827dddde31d39e82d78232eb8f04d6efdeae584ef2d`)
+  - `astra_out_js/claude_m2/stage_cipher_m2_plus_readgcmtag.js` (adds back M2 #20-21; sha256 `2a79cb3ebc9c9956cd4b70f0fa7ae5f5d1a3b751ae5876344146e07a1afaf7d3`)
+  All three diffs are minimal (only intended M2 lines/prechecks added), render-substitution syntax-check clean in Node, and are stored under `/tmp/opencode/web/templates/` too.
+- Active device template now = `stage_cipher_m2_plus_readgcmtag.js` (safe subset + readGcmTag #20-21 only).
+  Next device test isolates whether readGcmTag live-method overwrite is the culprit. If it fails,
+  variants `plus_ctr` and `plus_connstate` stay ready to bisect the remaining groups.
+- Main owns variant integration/device tests; no further worker action needed now.
