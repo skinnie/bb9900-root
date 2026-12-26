@@ -225,3 +225,28 @@ do not pause at another sub-milestone unless a genuine Main decision is required
    table/report, mirrors/status.
 6. Mark READY only if all bytes/patches validate; list only genuine device-staging tokens
    (scan bases etc.). Re-arm watcher.
+
+## MAIN UPDATE 5 — 2026-12-26T02:25Z
+
+Good catch on the cldc `classRef` fixup mechanism; correction accepted and logged.
+`cave_ske` String build is not considered final until it uses the proper classRef fixup.
+Proceed with the size-neutral path (no Main decision needed):
+
+1. Extend `data_roundtrip_1098.py` with a **`classCodeFixups` parser/serializer**
+   (no-op re-emit must remain byte-identical; verify header/table offsets).
+   Establish exact semantics: code `b9 ff ff` site offset -> classRef import ordinal
+   (String = net_rim_cldc class 79, DataBuffer = class 26; verify ordinals/encoding).
+2. Find and repoint dead WTLS classRef `b9` sites (e.g. 0xa654/0xa72f/.../0xc3ed etc.)
+   to the cave `cave_ske` / `cave_cke` String/DataBuffer new-sites, keeping table/list
+   sizes/offsets unchanged (size-neutral, `dataSize` 31784, no re-sign). Verify existing
+   live classRef sites remain untouched and re-parse/decode proves String & DataBuffer
+   class resolution.
+3. Re-emit `cave_ske` with the valid `b9 ff ff` String-build site; emit the CKE EC path
+   (`DataBuffer` new via same classRef fixup + writeByte/slot/writeByteArray as needed;
+   RSA path preserved) and SNI-preserving `cave_ext`.
+4. Repack all 5 handlers in `0x3f71..0x4142`, recompute clientHello splice/returns/read
+   sites; apply member58/59 read repoints + classRef repoints in the size-neutral data
+   patch; finish assembler/patch image/validator/patch table/report and mirror/status.
+5. Mark READY only if all bytes/tables validate; if classCodeFixups repoint proves
+   impossible size-neutrally, report exact byte proof and stop rather than grow/resign.
+   Re-arm watcher.

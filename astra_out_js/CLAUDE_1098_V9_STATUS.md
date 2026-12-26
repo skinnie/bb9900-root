@@ -91,3 +91,19 @@
   (NOT OR: generatePremasterSecret OR14 but slot22). Saved cke_design_1098.md.
   Two operands to read from real call sites next: writeByteArray invokestatic token; writeByte de-slot
   (342 de e9). Then emit cke. cave_ske remains byte-final+validated. Watcher re-armed.
+
+- [2026-12-26 05:10 UTC] **CORRECTION + newly-found mechanism (blocks final emission of cave_ske & CKE).**
+  Scan of crypto-10 new_lib: 363x `b9 ffff` (classRef FIXUP) vs ZERO direct `b9 01 xx`. net_rim_cldc (mod1)
+  classes — String, DataBuffer — are instantiated ONLY via classRef fixups, NOT direct module ordinals.
+  => my earlier cave_ske "byte-final" was WRONG: the runtime String build used `b9 01 4f` which is INVALID
+     (will not resolve). The EC-object parts (mod3 `b9 03 xx`) ARE valid/relocatable. String ord 79 /
+     DataBuffer ord 26 are still correct but must be used in classRef-fixup ENTRIES, not inline b9 operands.
+  Required mechanism (same pattern as routine fixups, new table): classCodeFixups maps b9-ffff code offsets
+  -> classref import ord. To emit `new String`(cave_ske) / `new DataBuffer`(CKE): register the cave b9-site
+  under a classref fixup -> String/DataBuffer ord, by REPOINTING a dead-WTLS classref new-site (16 available
+  in dead WTLS: 0xa654,0xa72f,...,0xc3ed). Feasibility CONFIRMED: String & DataBuffer classrefs exist in
+  crypto-10 import table (1759 classrefs; String @line45, DataBuffer @line145/ClsId 0x25df).
+  STATUS: cave_ske NOT byte-final (String build needs classRef rework); CKE DataBuffer needs same.
+  NEXT (clear path, no Main decision): build classCodeFixups parser (extend data_roundtrip_1098.py); find
+  String/DataBuffer classref ords + dead-WTLS classref sites; repoint size-neutral; re-emit cave_ske String
+  build + CKE DataBuffer via `b9 ffff`+classref-fixup; then SNI/repack/validator. NOT marking READY.

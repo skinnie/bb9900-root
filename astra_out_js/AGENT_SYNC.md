@@ -2388,3 +2388,15 @@ Watcher not armed (arm only on user's direct word).
   SNI cave_ext -> repack 5 handlers (465B) -> read-site repoint (member58/59, 31784B) -> validator -> image.
 - cave_ske BYTE-FINAL (116B) + validated stands. Docs: emit_ske_1098.py, cave_ske_1098.json,
   cke_design_1098.md, cave_ske_tokens_1098.json. Watcher re-armed. No device edits.
+
+### [2026-12-26 05:10 UTC] CLAUDE: CORRECTION — mod1 (cldc) classes need classRef fixups; cave_ske String build invalid
+- crypto-10 new_lib: 363x `b9 ffff` classRef-fixup, 0x direct `b9 01`. String/DataBuffer (mod1) instantiated
+  ONLY via classRef fixups. My cave_ske `new String b9 01 4f` was INVALID (over-claimed byte-final). EC
+  objects (mod3 b9 03 xx) remain valid. Ordinals (String79/DataBuffer26) correct but belong in classref
+  fixup entries, not inline operands.
+- Fix path (feasible, size-neutral, no Main decision): parse classCodeFixups table; repoint one of 16 dead-WTLS
+  classRef new-sites -> cave b9-site with String/DataBuffer classref ord. String & DataBuffer classrefs exist
+  in import table. Then re-emit cave_ske String + CKE DataBuffer; proceed to SNI/repack/validator.
+- Cave for CKE confirmed from V4: WTLSRecordProtocol.read 0xbe69..0xc231 (968 B), reach via goto_w from arm
+  0x701c. Dead WTLS write-fixup sites for DataBuffer.write repoint: member52 0xacdd/0xafd4, member53 0xc330/0xc59c.
+- NOT READY. cave_ske EC-logic + all tokens still valid; only the cldc-class instantiation mechanism changes.
