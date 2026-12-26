@@ -440,7 +440,7 @@ def build_keyex_gcm_cave(base=KEYEX_CAVE, norm_key=0x2f):
     for lo in (0x2f, 0x2b):                                 # i2s(0xC02F)/i2s(0xC02B) low byte of 0xffffC0xx
         # iload_0; i2s; iipush 0xffffC0xx; if_icmpne +5 (skip bipush+goto_w); bipush norm_key; goto_w 0x7103
         assert 0 <= norm_key <= 0x7f, "norm_key must fit bipush (342 uses 0x2f)"
-        a.b += bytes([0x37, 0x72, 0x26, lo, 0xc0, 0xff, 0xff, 0x94, 0x05, 0x24, norm_key])
+        a.b += bytes([0x37, 0x72, 0x26, lo, 0xc0, 0xff, 0xff, 0x94, 0x06, 0x24, norm_key])
         _gotow(a, KEYEX_MAPGET_TAIL)                        # normalized -> map.get(norm_key)
     _gotow(a, KEYEX_M1_CASES)                               # not GCM -> M1's live cases (MAP still on stack)
     return a.resolve()

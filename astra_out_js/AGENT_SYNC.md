@@ -2748,3 +2748,9 @@ device/git edits; watcher not armed.
 - Reviewed/committing `astra_out_js/claude_audit/M2_WRITE_PATH_AUDIT_2026-12-26.md` + task/status MAIN UPDATE 2.
 - Confirmed real corruption only for manifest patch22 @0x25f7 (hdr9 host getSupportedCipherSuitesNoAnonymous 0x2605) spilling 0x25f7..0x25fb; flagged audit false rows (#21/#15/#13/#17 already hdr14).
 - 342 no-write test (S292 R1459192 at 15:00) still failed all HTTPS probes -> write group cleared; testing full V7 minus patches 22/23 next.
+
+### [2026-12-26 15:14 UTC] MAIN: Stage A diagnosis reviewed; fixed patch28 branch offset; device template V7 minus #22/#23
+- Reviewed/committing `astra_out_js/claude_m2/STAGE_A_DIAG_2026-12-26.md`, M2 task file, updated `m2_handlers.py` + manifest.
+- Independent diagnosis found primary pre-ClientHello defect: keyex cave @0x7425 bad `if_icmpne` operands `94 05` -> `94 06` at 0x7430/0x743e (landed on 0xfc; broke session-resumption keyex for all suites except C02F). Fixed and regenerated V7: sha256 28383422…d5f80, validator 7/7 PASS.
+- Worker report accepted on write path safe + patch22/23 live-class13 corruption and latent class18 caller spills; corrected its claim that keyex cave was correct for non-GCM.
+- Device template active = full V7 minus patches22/23 + fixed28.

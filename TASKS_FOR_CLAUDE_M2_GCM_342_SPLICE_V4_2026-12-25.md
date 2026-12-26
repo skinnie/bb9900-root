@@ -357,3 +357,25 @@ paths byte-exact, dormant GCM, crypto execution-validated. Mirrored artifacts sy
 device loop (Stage A dormant on M1 CBC :8464/:8465 + public probes, then Stage B opt-in GCM).
 Stop here; do not arm a watcher. If device results require handler/splice fixes Main will send
 a new MAIN UPDATE with traces/logs.
+
+
+## MAIN UPDATE 9 — 2026-12-26T15:14Z — Stage A diagnosis reviewed; keyex branch bug fixed; device test staged (V7 minus #22/#23)
+
+Main reviewed `astra_out_js/claude_m2/STAGE_A_DIAG_2026-12-26.md` and independent subagent diagnosis.
+- **Accepted:** write/plaintext path and M1 CBC path are byte-safe; manifest patch **22** (`0x25f7`,
+  14B) is a real corruption of the preceding live `SSLCipherSuites`/class13 method tail
+  (`c802 1b` invokestatic+areturn -> `d75f 23`), and patch **23** (`0x2605..0x26b6`) overwrites live
+  class13 methods. Also accepted as Stage-B latent bugs to fix later: class18 live callers into
+  handler-overwritten bodies (`0x54be/0x55b3/0x539d/0x5303`) and adjacent-method spills in #15/#21.
+- **Correction / primary pre-ClientHello root cause:** the keyex cave is **not** correct for
+  non-GCM suites. At `0x7430` and `0x743e`, `if_icmpne` used operand `0x05`; branch base is
+  `instr+1`, skipped block is 5B (`bipush`+`goto_w`), so target landed on `0xfc` (middle of goto_w)
+  instead of `0x7437`/`0x7445`. Session-resumption calls `getKeyExchangeAlgorithm` for all suites;
+  every suite except `0xC02F` hit `0xfc` and aborted before ClientHello. Fixed in `m2_handlers.py`
+  (`0x94,0x06`) and regenerated V7 manifest/candidate (`283834221ebe0da0...d5bf6ced5f80`;
+  patch #28 new `6d1b70003772262fc0ffff9406242fa2cefc3772262bc0ffff9406242fa2c0fca294fc`).
+- **Device template staged:** `/tmp/opencode/web/templates/stage_cipher.js` = full V7 minus
+  patches #22/#23 plus fixed #28 (full write/read handler groups still present/dormant).
+- Stop here; no further offline edits until Main reports the device result. If Stage A still fails,
+  Main will send the exact failing group for relocation/isolation; if it passes, next offline task
+  is clean placement of readGcmOpen (`#22/#23`) off live class13 methods and spill cleanup.

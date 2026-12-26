@@ -136,3 +136,17 @@ STAGE A (dormant, byte-safe) + STAGE B (opt-in, reversible) device tests documen
 Residual = read-splice device-execution hypotheses only (rejoin 0x5a53 / MAC-bypass / alert /
 seq) + write stream-output path — all Stage-B/device-observable; fixes local to splice caves.
 M2 OFFLINE COMPLETE unless device results require fixes. Watcher not armed (user's word only).
+
+
+---
+**2026-12-26T15:14Z update (Stage A diagnosis reviewed / MAIN UPDATE 9):**
+`astra_out_js/claude_m2/STAGE_A_DIAG_2026-12-26.md` reviewed. Accepted real defects: patch22
+(`0x25f7` header) corrupts live class13 method tail (`c802 1b` -> `d75f 23`); patch23 (`0x2605..`)
+overwrites live class13 methods; latent class18 caller spills for later Stage B. **Correction:**
+independent diagnosis found the actual pre-ClientHello killer = patch28 keyex cave bad branch
+offsets at `0x7430/0x743e` (`94 05` -> should be `94 06`; landed on `0xfc` at `0x7436` inside goto_w
+operand, aborting every suite except `0xC02F` during session-resumption `getKeyExchangeAlgorithm`).
+Fixed `m2_handlers.py` (+`/tmp/opencode/claude_m2` mirror), regenerated candidate V7:
+sha256 `283834221ebe0da00e17e797abd26f40f567822b1e8991bc1bb9d5bf6ced5f80` (28 patches, manifest
+updated), `m2_validate_v7.py` ALL PASS (7/7 checks). Active device template is full V7 minus
+patches22/23 + fixed28; MAIN UPDATE 9 appended to M2 task. Offline work paused pending device test.
