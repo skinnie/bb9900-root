@@ -177,7 +177,7 @@ if __name__ == '__main__':
         print("  Safe to stage: GCM unreachable (not in priority). Confirms M1 still works and")
         print("  that P7 cave bytes land correctly, without touching the live CBC/record path.")
 
-    if '--emit-v3' in sys.argv or '--emit-v4' in sys.argv or '--emit-v5' in sys.argv or '--emit-v6' in sys.argv:
+    if any(f in sys.argv for f in ('--emit-v3', '--emit-v4', '--emit-v5', '--emit-v6', '--emit-v7')):
         # V3 candidate: routing (P7) + corrected conn-state caves (P2) + trampolines +
         # verifyCert caller-skip + M1 checkCipherSuite cave relocation. GCM still DORMANT
         # (no priority). Conn-state trampolines at 0x23ef/0x22d9 are live but fall back to
@@ -223,7 +223,7 @@ if __name__ == '__main__':
         put(V3.CCS_TRAMPOLINE_AT, V3.CCS_TRAMPOLINE_NEW, "ccs-trampoline",
             expect=bytes([0x0e, 0xa2, 0xaf, 0xfc]))
         ver = 'v3'
-        if '--emit-v4' in sys.argv or '--emit-v5' in sys.argv or '--emit-v6' in sys.argv:
+        if any(f in sys.argv for f in ('--emit-v4', '--emit-v5', '--emit-v6', '--emit-v7')):
             # V4 addition: repurpose verifyCert @0x5130 as the GHASH crypto method
             # (3-arg/void, matches proto=0x5fd7). Header patch + body. Dormant: the
             # caller is already skipped and no handler/GCM-suite calls it yet.
@@ -248,7 +248,7 @@ if __name__ == '__main__':
                             "removeCipherSuite), both 3-arg/void repurposed + header-patched. "
                             "Record handlers @0x539d/0x54be still pending (device-bound I/O).")
             ver = 'v4'
-        if '--emit-v5' in sys.argv or '--emit-v6' in sys.argv:
+        if any(f in sys.argv for f in ('--emit-v5', '--emit-v6', '--emit-v7')):
             # V5: GCM WRITE handler, inline in write(@0x5d15)'s frame, 2-cave split
             # (MAIN UPDATE 3 approved). Trampoline @0x5df9; crypto half in Region C
             # (findDHKeyPair @0x54be), output half in Region B (checkForDH @0x539d),
@@ -280,7 +280,7 @@ if __name__ == '__main__':
                             f"0x539d, goto_w-chained). write header maxLocals->28/maxStack->8. "
                             f"Dormant (getIVLength!=4 for CBC). READ handler pending device.")
             ver = 'v5'
-        if '--emit-v6' in sys.argv:
+        if any(f in sys.argv for f in ('--emit-v6', '--emit-v7')):
             # V6: GCM READ handler, 2-callable split (MAIN UPDATE 5 regions) + read splice.
             #   readGcmTag  @0x7243 (class27 addCipherSuite, 395B) call 07 1b 43 72 -- void
             #   readGcmOpen @0x2605 (class13 getSupported, 252B)  call 07 0d 05 26 -- int
@@ -313,6 +313,36 @@ if __name__ == '__main__':
                             f"execution-validated; read splice {len(spl)}B @0x5303 trampoline @0x596f. "
                             f"Dormant. GCM rejoin @0x5a53 + MAC-bypass are device-execution hypotheses.")
             ver = 'v6'
+        if '--emit-v7' in sys.argv:
+            # V7 (MAIN UPDATE 7): add 0xC02F/0xC02B -> map key 0x2f in
+            # TLSCipherSuites.getKeyExchangeAlgorithm @0x70d5, so the GCM suites resolve to
+            # keyex-id 1 (342 MAP[0x2f]=Byte(1), verified by dumping the 44 inline <clinit>
+            # puts @0x768b..0x79c4; M1 makes NO map edit) -- the SAME id the device-verified
+            # M1 C027/C023 use, reusing M1's ECDHE SKE(@0x3657 EC handler)/CKE path.
+            # Trampoline @0x70d6 overwrites getstatic (6d 1b 70; orphan 0x70d9=00) -> goto_w
+            # cave @0x7425 (48B nop pad after getPriority's areturn). Cave normalizes
+            # C02F/C02B to 0x2f and jumps to the live map.get tail @0x7103; any other suite
+            # jumps back into M1's live C027/C023/003C if-chain @0x70da, so M1 suites stay
+            # byte-identical in behavior. No header change (stack/locals unchanged).
+            kcave = HH.build_keyex_gcm_cave(); ktr = HH.build_keyex_trampoline()
+            assert len(kcave) <= 0x7455 - HH.KEYEX_CAVE, "keyex cave exceeds nop region 0x7425..0x7454"
+            assert code[HH.KEYEX_CAVE:HH.KEYEX_CAVE + len(kcave)] == bytes([0xcc]) * len(kcave), \
+                "keyex cave region not all-nop (0xcc)"
+            put(HH.KEYEX_METHOD_GETSTATIC, ktr, "keyex-trampoline->cave(goto_w)",
+                expect=bytes([0x6d, 0x1b, 0x70]))
+            put(HH.KEYEX_CAVE, kcave, "keyex-gcm-cave@0x7425(C02F/C02B->0x2f)")
+            man["note"] += (f" V7: + getKeyExchangeAlgorithm C02F/C02B -> map key 0x2f (keyex-id 1): "
+                            f"trampoline @0x70d6 -> {len(kcave)}B cave @0x7425, which reaches the live "
+                            f"map.get tail @0x7103 (normalized) or M1's cases @0x70da (other suites). "
+                            f"342 MAP[0x2f]=Byte(1) verified; reuses M1 ECDHE SKE/CKE (id 1). M1 suites "
+                            f"byte-exact. AUDIT of live suite-dependent paths: getConnectionState (M2 "
+                            f"routing caves already C02F/C02B-aware), checkCipherSuite @0x5140 (generic "
+                            f"membership loop + i2s normalize, suite-agnostic), cert-capability @0x5130 "
+                            f"(blanket enter;return bypass), SKE/CKE/ext EC (keyed on keyex-id 1, shared "
+                            f"with C027/C023), getPriority/supported (Stage B, separate opt-in). No "
+                            f"getPublicKeyAlgorithm patch exists in M1, so C02F(RSA)/C02B(ECDSA) inherit "
+                            f"the working C027/C023 auth. Dormant: GCM still not advertised until Stage B.")
+            ver = 'v7'
         out = OPENCODE + f'/code_candidate_{ver}.bin'
         open(out, 'wb').write(patched)
         man["sha256"] = hashlib.sha256(patched).hexdigest(); man["size"] = len(patched)

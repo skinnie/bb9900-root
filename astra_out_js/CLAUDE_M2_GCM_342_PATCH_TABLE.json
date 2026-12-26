@@ -111,7 +111,14 @@
     "transform_validated": "m2_validate.py::test_tls_record == pycryptodome AES-GCM oracle",
     "asks": "P2 dead cave >=110B; 2nd P5/P6 dead region or new scan page w/ proven dead bytes; verifyCert slot+header; free connstate field"
   },
-  "status": "V6_FINAL_OFFLINE_COMPLETE:candidate6aeb7ce5_reproducible_26patches+opt-in_enable_separate+m2_validate_v6_PASS;STAGE_A_dormant+STAGE_B_optin;READ_SPLICE_DEVICE_HYPOTHESES_ONLY",
+  "status": "V7_FINAL_OFFLINE_COMPLETE:candidate042653e1_reproducible_28patches+keyex_C02F_C02B->0x2f(id1)+opt-in_enable_IN-PLACE_16B@0x378+m2_validate_v7_PASS;STAGE_A_dormant+STAGE_B_optin;AUDIT_all_suite-dependent_paths_clean;READ_SPLICE_DEVICE_HYPOTHESES_ONLY",
+  "v7_keyex": {
+    "method": "TLSCipherSuites.getKeyExchangeAlgorithm @0x70d5",
+    "patch": "trampoline @0x70d6 (getstatic 6d1b70 -> goto_w; orphan 0x70d9=00) + 35B cave @0x7425 (48B nop pad)",
+    "semantics": "C02F/C02B -> map key 0x2f -> keyex-id 1 (342 MAP[0x2f]=Byte(1), 44 <clinit> puts @0x768b..0x79c4, NO M1 map edit); reuses M1 ECDHE SKE@0x3657/CKE path. M1 C027/C023/003C byte-exact (cave jumps back @0x70da for non-GCM).",
+    "audit": "getConnectionState (M2 routing caves already C02F/C02B); checkCipherSuite @0x5140 (generic membership+i2s, suite-agnostic); cert-cap @0x5130 (blanket bypass); SKE/CKE/ext EC (keyex-id-1-keyed, shared w/ C027/C023); no getPublicKeyAlgorithm patch -> C02F(RSA)/C02B(ECDSA) inherit C027/C023 auth."
+  },
+  "v7_stage_b_inplace": "16B in-place @data 0x378: {C027,C023,003C,002F} -> {C02F,C02B,C027,C023}; data size 36780 unchanged; NO growth/header/re-sign; reversible. data_gcm_enabled.bin=36cf169e.",
   "blockers": [
     {
       "id": "AES-ORDINAL",

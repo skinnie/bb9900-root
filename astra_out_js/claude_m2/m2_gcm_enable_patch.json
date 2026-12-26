@@ -1,50 +1,43 @@
 {
-  "artifact": "M2 GCM opt-in enablement (Stage B) -- NOT in dormant candidate",
-  "base_code": "code_candidate_v6.bin",
-  "base_code_sha256": "6aeb7ce59496975aea9eb00469222758152c4dbfae7b69e3e55e7bd47732c160",
+  "artifact": "M2 GCM opt-in priority enablement (Stage B, IN-PLACE) -- NOT in dormant candidate",
+  "mechanism": "16-byte in-place overwrite of int[4] priority @raw data 0x378; no growth/re-sign.",
   "base_data": "data_patched_cur.bin",
   "base_data_sha256": "372e2d343bf15265136fb2239b1fee2d645453bce26c5ce57f33bfcb8a03ecc4",
   "suites_enabled": [
     "0xC02F TLS_ECDHE_RSA_WITH_AES_128_GCM_SHA256",
     "0xC02B TLS_ECDHE_ECDSA_WITH_AES_128_GCM_SHA256"
   ],
-  "patches": [
-    {
-      "image": "code",
-      "off": 29728,
-      "orig": "1000",
-      "new": "1800",
-      "desc": "getPriority array length 16->24 (int[4]->int[6])"
-    },
-    {
-      "image": "code",
-      "off": 29730,
-      "orig": "7803",
-      "new": "ac8f",
-      "desc": "getPriority data offset 0x378->0x8fac"
-    },
-    {
-      "image": "data",
-      "off": 36780,
-      "orig": "",
-      "new": "27c0000023c000003c0000002f0000002fc000002bc00000",
-      "desc": "appended int[6] priority array {C027,C023,003C,002F,C02F,C02B}"
-    }
-  ],
+  "patch": {
+    "image": "data",
+    "off": 888,
+    "len": 16,
+    "orig": "27c0000023c000003c0000002f000000",
+    "new": "2fc000002bc0000027c0000023c00000",
+    "orig_suites": [
+      "0xc027",
+      "0xc023",
+      "0x3c",
+      "0x2f"
+    ],
+    "new_suites": [
+      "0xc02f",
+      "0xc02b",
+      "0xc027",
+      "0xc023"
+    ]
+  },
   "data_size_before": 36780,
-  "data_size_after": 36804,
-  "cod_header_note": "repack must set module dataSize += 24 and re-sign (src/tls_patch).",
+  "data_size_after": 36780,
+  "code_change": "none (getPriority arrayinit @0x741e unchanged; Stage B code == v7 candidate)",
+  "cod_header_note": "none -- size/offsets/signature unchanged; raw-section write only.",
   "getPriority_parsed": [
-    "0xc027",
-    "0xc023",
-    "0x3c",
-    "0x2f",
     "0xc02f",
-    "0xc02b"
+    "0xc02b",
+    "0xc027",
+    "0xc023"
   ],
-  "out_code": "code_gcm_enabled.bin",
   "out_data": "data_gcm_enabled.bin",
-  "out_code_sha256": "dbbb5aa1d40c13de24e07100d025caddff02635316704782e4b4aa1392c5bffc",
-  "out_data_sha256": "99c8cc6c90d649e46e89ac532d1dc2db787b3564f31b9cbc7bc43c649028f94a",
-  "revert": "undo the 2 code bytes (0x7420,0x7422) and drop the 24 appended data bytes; M1 CBC image is then byte-identical."
+  "out_data_sha256": "36cf169e995f18b2d38bc8f5d95e9a2b6e25d6d5bae2c57fbd57a8c5508b1f25",
+  "revert": "restore the 16 original bytes at 0x378 (27c0000023c000003c0000002f000000); M1 CBC image byte-identical.",
+  "optional_nondevice_note": "grow-to-6 int[6]@appended-0x8FAC + getPriority len/off repoint (code 0x7420/0x7422) would offer all 6 but needs COD repack/re-sign; NOT for the 342 staging path."
 }

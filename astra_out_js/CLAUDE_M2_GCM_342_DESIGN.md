@@ -1398,3 +1398,61 @@ plaintext with l7:=ctlen; (2) GCM conn-state yields a null MAC so the MAC-verify
 the monitor held; (4) seq increment not doubled. Write side: the stream/buffer output path
 (fld24.write framing) is likewise only confirmable on device. If any fails, fixes are local
 to the splice caves; the validated crypto methods do not change.
+
+---
+
+## V7 — keyex mapping + in-place Stage B + full suite-path audit (MAIN UPDATE 7)
+
+**Status:** `V7_FINAL_OFFLINE_COMPLETE`. code_candidate_v7.bin sha256
+`042653e1d3ed858a6630c28dd047a50ea8ed5824d8ff4c308e4219bde892de13` (53512 B, 28 patches,
+reproducible). m2_validate_v7.py all green. Base M1 code 89e9b7b6, data 372e2d34.
+
+### Correction 1 — Stage B priority is IN-PLACE (no growth/re-sign)
+The 342 staging path writes raw code/data section bins and does not repack/re-sign a grown
+COD, so the old grow-to-6 (append int[6] @0x8FAC + getPriority repoint) is retired for the
+device. Stage B is now a **16-byte in-place overwrite** of the priority int[4] at raw data
+`0x378`: `{C027,C023,003C,002F}` → `{C02F,C02B,C027,C023}` (GCM first so client-order servers
+pick GCM; two ECDHE-CBC entries kept as fallback). Data size **36780 unchanged**, no
+header/signature change, reversible by restoring the 16 bytes. getPriority (arrayinit @0x741e)
+stays int[4]@0x378 untouched. Artifact: data_gcm_enabled.bin sha256 `36cf169e`. Order is a
+parameter (m2_gcm_enable.build(order=…)); grow-to-6 kept only as an optional non-device note.
+
+### Correction 2 — getKeyExchangeAlgorithm C02F/C02B → map key 0x2f (keyex-id 1)
+`TLSCipherSuites.getKeyExchangeAlgorithm @0x70d5` resolves a suite to a keyex-id via
+`MAP.get(normalizedKey)` → `checkcast Byte` → `areturn`. M1 added C027/C023/003C → key 0x2f.
+**342 ground truth (dumped):** SSLCipherSuites.<clinit> builds the map with 44 inline puts
+@0x768b..0x79c4 (`getstatic MAP; push key; new Byte; dup; push val; Byte.<init>; put; pop`),
+and `MAP[0x2f] = Byte(1)` exists in **stock** 342 (M1 makes no map edit — patched == stock
+across that range). keyex-id 1 is the ECDHE id both device-verified M1 ECDHE suites borrow;
+M1's SKE id-1 arm @0x3657 is the EC handler and the CKE method is replaced. The map also holds
+true EC ids 12/16/17 (keys 0x48–0x4a, 0x56–0x5a) but those have no SKE arm (tableswitch @0x2477
+covers 0..11), so id 1 is the only value with arms in both switches.
+
+**Patch:** trampoline @0x70d6 overwrites the getstatic opcode+index `6d 1b 70` with
+`goto_w 0x7425` (orphan byte 0x70d9 = `00`, unreachable). 35-byte cave @0x7425 (48 B of nop
+padding after getPriority's areturn, same P7 page): `getstatic MAP`; if `i2s(suite)` == 0xC02F
+or 0xC02B → `bipush 0x2f; goto_w 0x7103` (the live map.get/checkcast/areturn tail); otherwise
+`goto_w 0x70da` back into M1's live C027/C023/003C if-chain (MAP still on stack). No method
+header change (stack/locals identical to M1's inline path). M1 suites stay byte-identical.
+Normalize key is 342-specific (parameterized `norm_key=0x2f`): a base lacking key 0x2f would
+use any key mapping to id 1 (e.g. 0x01); 342 keeps 0x2f.
+
+### Audit — all live suite-dependent paths (clean for C02F/C02B)
+| Path | Mechanism | C02F/C02B status |
+|---|---|---|
+| getConnectionState (cave1/cave2) | suite→cipher params routing | M2 routing caves already route C02F/C02B → GCM ✓ |
+| getKeyExchangeAlgorithm @0x70d5 | suite→keyex-id | V7 cave → id 1 ✓ |
+| getPriority @0x741d | offered-suite list | Stage B in-place (opt-in) ✓ |
+| checkCipherSuite @0x5140 | generic membership loop + i2s normalize | suite-agnostic (passes once in list) ✓ |
+| cert-capability @0x5130 | blanket `enter;return` bypass | suite-agnostic ✓ |
+| SKE/CKE/ext EC handlers (0x3657/0x816c/0x36a0) | keyed on keyex-id 1 | shared with C027/C023 ✓ |
+| getPublicKeyAlgorithm | (no M1 patch exists) | C02F(RSA)/C02B(ECDSA) inherit working C027/C023 auth ✓ |
+
+### Device steps
+- **Stage A (dormant):** flash code_candidate_v7.bin, keep M1 data (372e2d34). Expect
+  byte-for-byte M1 CBC behavior (GCM not advertised; every GCM/keyex path gated by
+  getIVLength()==4 / priority). M1 CBC (:8464/:8465) MUST still pass.
+- **Stage B (opt-in GCM):** additionally apply the 16-byte in-place data patch
+  (→ data_gcm_enabled.bin, 36cf169e), then test a TLS_ECDHE_*_AES_128_GCM_SHA256 server.
+- **Residual (unchanged from V6):** read-splice device-execution hypotheses (GCM rejoin
+  @0x5a53, MAC-verify bypass) — verifiable only on device.

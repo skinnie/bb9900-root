@@ -344,3 +344,16 @@ keyex pieces and the in-place Stage B patch; update DESIGN/PATCH_TABLE/STATUS/AG
 with exact Stage A (dormant v7/M1 CBC byte-exact) and Stage B (v7 code + 16-byte in-place
 data patch) artifacts/hashes and device steps. Keep all residual items as device-execution
 hypotheses only.
+
+## MAIN UPDATE 8 — 2026-12-26T03:22Z — M2 OFFLINE COMPLETE
+
+V7 validated and accepted by Main: `m2_validate_v7.py` all 7 checks PASS; `code_candidate_v7.bin`
+reproducible (28 prechecked patches, sha256 042653e1…), Stage B in-place priority at data
+0x378 (`{C02F,C02B,C027,C023}`, 36780 B unchanged, data sha256 36cf169e…), keyex trampoline/cave
+maps C02F/C02B -> key 0x2f -> Byte(1)=id1 and preserves all stock keys; live methods and CBC
+paths byte-exact, dormant GCM, crypto execution-validated. Mirrored artifacts synced.
+
+**No further offline M2 work is requested; M2 offline phase is COMPLETE.** Main owns the
+device loop (Stage A dormant on M1 CBC :8464/:8465 + public probes, then Stage B opt-in GCM).
+Stop here; do not arm a watcher. If device results require handler/splice fixes Main will send
+a new MAIN UPDATE with traces/logs.

@@ -409,3 +409,44 @@ def build_read_splice_cave(base=READ_SPLICE_CAVE):
     a.iload(3); a.istore(7)                                               # l7 := ctlen (device hypothesis)
     _gotow(a, READ_GCM_REJOIN)
     return a.resolve()
+
+
+# ---------------------------------------------------------------------------
+# M2 correction (MAIN UPDATE 7): add 0xC02F/0xC02B -> map key 0x2f in
+# TLSCipherSuites.getKeyExchangeAlgorithm @0x70d5, mirroring M1's get_keyex_patch
+# (which maps C027/C023/003C -> 0x2f). 342 stock KEY_EXCHANGE_MAP[0x2f]=1 (verified
+# by dumping the 44 inline <clinit> puts @0x768b..0x79c4; M1 makes no map edit), so
+# map.get(0x2f)=Byte(1) = the same ECDHE keyex-id the device-verified C027/C023 use.
+# No header change (stack depth and locals identical to M1's inline path).
+KEYEX_METHOD_GETSTATIC = 0x70d6   # getstatic MAP (6d 1b 70 00); trampoline overwrites 6d1b70, orphan 0x70d9(00)
+KEYEX_M1_CASES         = 0x70da   # M1's C027/C023/003C if-chain start (expects [MAP] on stack)
+KEYEX_MAPGET_TAIL      = 0x7103   # invokevirtual MAP.get (01 0c 00 02); checkcast Byte; areturn (PRESERVED)
+KEYEX_CAVE             = 0x7425   # 48B nop padding after getPriority's areturn (P7, same page as 0x70d6)
+
+def build_keyex_gcm_cave(base=KEYEX_CAVE, norm_key=0x2f):
+    """P7 cave reached by goto_w from 0x70d6 (replacing the getstatic). Reproduces
+    getstatic MAP, then for C02F/C02B pushes normalized key `norm_key` and jumps to the
+    live map.get tail @0x7103; for any other suite jumps back into M1's live C027/C023/003C
+    if-chain @0x70da (so M1's suites stay byte-identical in behavior). 35 bytes.
+
+    BASE ASSUMPTION (342-specific): norm_key=0x2f because 342's stock KEY_EXCHANGE_MAP has
+    MAP[0x2f]=Byte(1) (=the ECDHE keyex-id M1's C027/C023 already borrow; verified by
+    dumping the 44 <clinit> puts @0x768b..0x79c4, M1 makes no map edit). On a DIFFERENT base
+    whose stock map lacks key 0x2f (e.g. the '1098' build, keys 0x00..0x1b only), MAP.get(0x2f)
+    would be null -> set norm_key to any key that maps to id 1 there (e.g. 0x01), identical
+    result id, no map-population patch. Keep 0x2f for 342."""
+    a = Asm(base)
+    a.b += bytes([0x6d, 0x1b, 0x70, 0x00])                 # getstatic KEY_EXCHANGE_MAP  -> [MAP]
+    for lo in (0x2f, 0x2b):                                 # i2s(0xC02F)/i2s(0xC02B) low byte of 0xffffC0xx
+        # iload_0; i2s; iipush 0xffffC0xx; if_icmpne +5 (skip bipush+goto_w); bipush norm_key; goto_w 0x7103
+        assert 0 <= norm_key <= 0x7f, "norm_key must fit bipush (342 uses 0x2f)"
+        a.b += bytes([0x37, 0x72, 0x26, lo, 0xc0, 0xff, 0xff, 0x94, 0x05, 0x24, norm_key])
+        _gotow(a, KEYEX_MAPGET_TAIL)                        # normalized -> map.get(norm_key)
+    _gotow(a, KEYEX_M1_CASES)                               # not GCM -> M1's live cases (MAP still on stack)
+    return a.resolve()
+
+def build_keyex_trampoline(at=KEYEX_METHOD_GETSTATIC, cave=KEYEX_CAVE):
+    """3-byte goto_w overwriting the getstatic opcode+index at 0x70d6 (orphans 0x70d9=00)."""
+    a = Asm(at)
+    _gotow(a, cave)
+    return a.resolve()
