@@ -525,3 +525,19 @@ Reviewed `astra_out_js/claude_m2/M2_V8_RELOCATION_2026-12-26.md` and `m2_overlap
     `S290_EC_ECDSA_XHR` (8465), plus public Google/GitHub/Example/Wiki/Cloudflare probes.
 - Active staging templates set to Stage B cipher/verify; Stage A verify backup saved as
   `/tmp/opencode/web/templates/stage_verify_stageA.js.bak`. Next device action: reboot + force run.
+
+## MAIN UPDATE 19 — 2026-12-26T22:28Z — Stage B device test: GCM write path fails before Finished; capture + parallel acceleration
+- Device run `R2218182`: Stage A V8 patches applied (`st=600d0001`), CBC fallback 8464/8465 OK,
+  GCM 8466/8467 failed with `NETWORK_ERR 101`. Public sites also failed (likely selected GCM).
+- Raw TCP/TLS capture via proxies 8468->8466 and 8469->8467: for both GCM suites the phone sends
+  ClientHello, accepts ServerHello/Cert/SKE/SHD, sends ClientKeyExchange + CCS, then sends NO Finished
+  record and closes the socket (server logs SSLZeroReturnError); no TLS alert. CBC trace shows
+  CKE+CCS+Finished record normally. So failure is in the GCM write/seal path (or setup immediately
+  before it), not ClientHello/key exchange/read.
+- Capture notes: `astra_out_js/claude_m2/GCM_STAGEB_CAPTURE_2026-12-26.md`.
+- Parallel acceleration launched:
+  - Claude task `TASKS_FOR_CLAUDE_M2_GCM_FAIL_2026-12-26.md` (offline audit of V8 GCM handlers/write path).
+  - Claude task `TASKS_FOR_CLAUDE_SIMULATOR_342_2026-12-26.md` (official 9900 simulator harness feasibility,
+    local module swap/TLS test; no phone/live staging).
+  - Worker logs `/tmp/opencode/claude_workers/m2_gcm_fail.log`, `simulator_342.log`; task commit `99793f4`.
+- Phone left on Stage-B patched RAM for any follow-up capture; do not reboot until next fixed build.

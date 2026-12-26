@@ -2815,3 +2815,7 @@ device/git edits; watcher not armed.
 ### [2026-12-26 22:12 UTC] MAIN: Stage B GCM priority + GCM verify endpoints staged after offline preflight
 - Started 8466 ECDHE-RSA-GCM and 8467 ECDHE-ECDSA-GCM servers (host openssl handshake verified).
 - Stage B cipher template changes priority 16B -> {C02F,C02B,C027,C023} + checkByte 0x2f, stub 356<360; verify template adds GCM endpoints and keeps 8464/8465 ECDHE-CBC fallback; both node-check/precheck verified and active.
+
+### [2026-12-26 22:28 UTC] MAIN: Stage B GCM failure captured (CKE+CCS then close before Finished)
+- Stage B S290: CBC 8464/8465 OK; GCM 8466/8467 ERR101. Proxy capture 8468/8469 shows client accepts server flight, sends CKE+CCS, then closes with no Finished/TLS alert. Failure isolated to GCM write/seal path (or setup before it).
+- Launched parallel Claude audit + official 9900 simulator harness tasks (`99793f4`); no phone reboot yet.

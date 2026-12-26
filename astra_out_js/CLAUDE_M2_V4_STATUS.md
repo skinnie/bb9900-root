@@ -217,3 +217,9 @@ validator/offline template segments. Phone paused until fixed full-GCM candidate
 - Stage B priority template `stage_cipher_v8_stageB.js` (priority bytes `2fc000002bc0000027c0000023c00000`)
   and GCM verify `stage_verify_stageB.js` (new local 8466 RSA-GCM / 8467 ECDSA-GCM endpoints + 8464/8465
   ECDHE CBC fallback) created, render-checked, prechecks verified; both active. GCM servers running.
+
+## MAIN UPDATE 19 — 2026-12-26T22:28Z — Stage B GCM failure captured
+- S290 Stage B: CBC fallback OK; GCM probes fail. Capture shows client sends CKE+CCS then closes
+  before any Finished record (no alert) => GCM write/seal path or pre-write setup exception.
+- Offline Claude audit + 9900 simulator harness launched in parallel; capture in
+  `astra_out_js/claude_m2/GCM_STAGEB_CAPTURE_2026-12-26.md`.
