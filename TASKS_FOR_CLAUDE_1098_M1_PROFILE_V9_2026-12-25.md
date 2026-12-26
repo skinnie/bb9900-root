@@ -455,3 +455,19 @@ into the baseline RE pieces without waiting for Main** (only stop for a genuine 
    `validate_m1_1098_v9.py`; then mark READY only if the full profile validates.
 
 Note: M2 is now offline-complete; ignore M2 messages unless device results arrive. Watcher armed.
+
+## MAIN NOTE — 2026-12-26T05:42Z (pre-resume checkpoint, session rate-limited until 06:40 WET)
+
+1098 hit its 5-hour limit at ~05:39 WET; Claude Code session 32572 reports it will continue
+automatically at 06:40 WET with MAIN UPDATE 11 pending. Preserving intermediate progress:
+
+Source method headers found (class #1 table; offsets confirmed by known ranges):
+- clientHello @0x1d9d: maxStack@co-1=0x06, maxLocals@co-3=13
+- serverKeyExchange @0x2460: maxStack=0x07, maxLocals=21
+- clientKeyExchange @0x6fab: maxStack=0x02, maxLocals=5
+- checkCipherSuite @0x42ce: maxStack=0x02, maxLocals=4
+
+Work in progress: `cave_stack_1098.py` (198 lines) written at ~04:31 UTC to compute each
+cave's peak stack (CFI/underflow/merge) so maxStack/maxLocals bumps can be finalized. Next on
+resume: finish stack analyzer, apply bumps, then MAIN UPDATE 11 items (existing-handlers
+artifact + SNI cave_ext + baseline/profile patches).
