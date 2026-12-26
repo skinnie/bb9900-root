@@ -2351,3 +2351,40 @@ Technical:
 Both crypto methods byte-final in code_candidate_v4.bin (16 patches, dormant, M1 intact).
 Status: V4_CRYPTO_METHODS_BYTE_FINAL+WRITE_HANDLER_ASSEMBLED_418B__NEEDS_2CAVE_SPLIT+DEVICE;
 READ_HANDLER_DEFERRED. NOT READY. Mirrors synced. No live/device/git edits. Watcher NOT armed.
+
+### [2026-12-26 04:05 UTC] CLAUDE: 1098 M1 V9 UPDATE-3 cont — CKE tokens resolved; cave_ske byte-final stands
+- DataBuffer mod1 ord26=0x1a, <init>() rout 0x4B89. Slots 0x58(generatePremaster)/0x75(this.write) from 1098
+  RSA path. All EC/String/CKE tokens now in cave_ske_tokens_1098.json.
+- OPEN: CKE DataBuffer.write needs dead 'write' member repoint sites (scan WTLS cave 0xbe69 region next).
+- Done this turn: all tokens verified; cave_ske emitted byte-final (116B) + decode/branch validated.
+- Remaining: CKE emit, SNI cave_ext, repack 5 handlers (465B), data repoint apply (31784B), validator, READY.
+  Watcher re-armed. No device edits.
+
+### [2026-12-26 UTC] CLAUDE: M2 GCM V5 — WRITE handler emitted byte-final (MAIN UPDATE 3)
+
+2-cave split approved + extra dead regions given. Emitted GCM WRITE handler into
+code_candidate_v5.bin (20 patches, dormant): trampoline @0x5df9 (41 3a 33 → goto_w 0x54be;
+resume 0x5dfd intact), Region C part1 324B (crypto: GCM-test/CBC-reproduce, CTR 07 0d 90 27,
+H, E(J0), GHASH 07 12 30 51, tag) → goto_w → Region B part2 97B (out=seq8|ct|tag, record
+len, 2x fld24.write, return). write header maxLocals 14->28 / maxStack 6->8. Both halves
+decode clean (175+50 insns, 0 undecodable). Dormant (getIVLength!=4 → CBC byte-exact).
+NIST/TLS-record validator green. Traced read @0x5870 fully (monitor-locked on fld7,
+body buf l8=new[len], fld23.read, decrypt @0x596f aload_6.decrypt(l8)->istore_3, MAC-verify
+@0x59c4, bad_record_mac @0x5aaf). READ handler designed (splice @0x596f; callable
+readGcmOpen in P2 0x2605 via 07 0d 05 26; getDecryptorEngine de80). Emission waits on ONE
+device fact: CBC decryptor.processBytes plaintext-placement + istore_3 return contract
+(so GCM matches read's return path) — plus MAC-skip/monitor/alert/AAD-seq device risks.
+Status: V5_WRITE_HANDLER_EMITTED_BYTE_FINAL+CRYPTO_METHODS_BYTE_FINAL;READ_TRACED_DESIGN_
+READY__PENDING_DEVICE_DECRYPT_CONTRACT. NOT READY. Mirrors synced. No live/device/git.
+Watcher not armed (arm only on user's direct word).
+
+### [2026-12-26 04:30 UTC] CLAUDE: 1098 M1 V9 UPDATE-3 — CKE size-neutral design complete
+- Key constraint proven: DataBuffer.write members 52/53 have no dead sites in WTLS cave -> cannot repoint;
+  full-method cave replacement would grow dataSize. Size-neutral solution: body write via crypto-10 STATIC
+  writeByteArray(DataBuffer,byte[]) @rout 0x2998 (relocatable); 1-byte len via DataBuffer.writeByte de-slot;
+  EC compute all relocatable (EC/String/ECKeyPair/ECDH/getPublicKeyData tokens resolved).
+- de-slot is vtable index, not OR (generatePremasterSecret OR14/slot22; this.write slot29 - both match 342).
+- Remaining: read writeByteArray invokestatic token + writeByte de-slot from real call sites -> emit cke ->
+  SNI cave_ext -> repack 5 handlers (465B) -> read-site repoint (member58/59, 31784B) -> validator -> image.
+- cave_ske BYTE-FINAL (116B) + validated stands. Docs: emit_ske_1098.py, cave_ske_1098.json,
+  cke_design_1098.md, cave_ske_tokens_1098.json. Watcher re-armed. No device edits.

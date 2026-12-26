@@ -200,3 +200,28 @@ size-neutral). EC256R1 data patch is eliminated; dataSize stays 31784.
    mirror all dirs, update status.
 5. Mark READY only if all emitted and validated; list only genuine device-staging tokens
    (scan bases etc.) as device-dependent. Re-arm watcher after finishing.
+
+## MAIN UPDATE 4 — 2026-12-26T02:15Z
+
+V9 Update-3 accepted (`cave_ske` 116 B byte-final/validated; CKE size-neutral design with
+`writeByteArray @0x2998` + DataBuffer constructor tokens). **Proceed through emission now;
+do not pause at another sub-milestone unless a genuine Main decision is required.**
+
+1. Read the two call-site operands from real 1098 crypto-10 sites: `writeByteArray`
+   invokestatic encoding/token (@0x2998 or actual call), and `DataBuffer.writeByte`
+   invokevirtual_short slot (confirm 1098 actual call site). Then emit byte-final CKE EC
+   path (WTLS cave `0xbe69`, RSA preserved) using the size-neutral design.
+2. Emit SNI-preserving `cave_ext` using relocatable writers + one registered/repointed
+   getter read (or relocatable helper); preserve existing validated extension fields and
+   return `0x1fe4`.
+3. Repack all 5 handlers inside `0x3f71..0x4142` (465 B; move/repack as needed, preserve
+   clientHello splice and all return targets), recompute all goto_w/read-site offsets and
+   final clientHello splice operands.
+4. Apply the size-neutral member58/59 dead-site repoint via `data_roundtrip_1098.py`
+   (dataSize stays 31784; no re-sign); verify patched data reparses/decodes.
+5. Complete `m1_assemble_1098_v9.py` (or v10), `patch_image_1098.py` (code+data patches
+   with exact original-byte prechecks), `validate_m1_1098_v9.py` (all handlers
+   stack/CF/branch/cave fit, data re-parse, NIST/TLS-record logic, M1 33/33), full patch
+   table/report, mirrors/status.
+6. Mark READY only if all bytes/patches validate; list only genuine device-staging tokens
+   (scan bases etc.). Re-arm watcher.

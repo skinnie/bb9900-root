@@ -1,0 +1,177 @@
+{
+  "base": "code_patched_cur.bin",
+  "note": "V3 DEVICE-TEST CANDIDATE: P7 routing + P2 conn-state GCM engine caves + trampolines + verifyCert caller-skip + M1 checkCipherSuite cave relocation. GCM NOT advertised (dormant); conn-state falls back to CBC for non-GCM. Record handlers + crypto method NOT included yet (pending). Corrections: write site 0x23ef (not 0x23f0). V4: + GHASH @0x5130 (238B, verifyCert) + CTR @0x2790 (112B, removeCipherSuite), both 3-arg/void repurposed + header-patched. Record handlers @0x539d/0x54be still pending (device-bound I/O). V5: + GCM WRITE handler (inline, trampoline @0x5df9; crypto half 324B @Region C 0x54be, output half 97B @Region B 0x539d, goto_w-chained). write header maxLocals->28/maxStack->8. Dormant (getIVLength!=4 for CBC). READ handler pending device.",
+  "page_tokens": {
+    "7792": "P2B",
+    "11888": "CHB",
+    "15984": "VSC",
+    "20080": "P5B",
+    "24176": "P6B",
+    "28272": "P7B",
+    "32368": "P8B"
+  },
+  "patches": [
+    {
+      "off": 28310,
+      "tag": "routing:gcm_params",
+      "page_token": "P7B",
+      "orig": "4122de414123de654123de45412cde514123de494123de4da2ec004128d430de41",
+      "new": "4128cc30de41412410de65412402de454123de51412410de49412404de4da2e600",
+      "len": 33
+    },
+    {
+      "off": 28343,
+      "tag": "routing:cave1",
+      "page_token": "P7B",
+      "orig": "4123de65412cde45412cde51412405de49412410",
+      "new": "4072252fc0910b4072252bc09104a28a00a2cdff",
+      "len": 20
+    },
+    {
+      "off": 28363,
+      "tag": "routing:cave2",
+      "page_token": "P7B",
+      "orig": "de4da2cd004128d430de414123de65412cde4541",
+      "new": "4072252fc0910b4072252bc09104a28101a27401",
+      "len": 20
+    },
+    {
+      "off": 28308,
+      "tag": "switch-default",
+      "page_token": "P7B",
+      "orig": "bc00",
+      "new": "2300",
+      "len": 2
+    },
+    {
+      "off": 28751,
+      "tag": "switch-default",
+      "page_token": "P7B",
+      "orig": "0c00",
+      "new": "7cfe",
+      "len": 2
+    },
+    {
+      "off": 9985,
+      "tag": "connstate:write-cave",
+      "page_token": "P2B",
+      "orig": "9b2d21591f576b001900010502050e37db0d3a29930bb91a28cf061aff6101bc37db0d9027dc032df86e574104038f6e0158389c063842a79d144242a7",
+      "new": "40de302404943140b90303cf3f6300dec0910641de0ca10441de1006038f0802de8d403f6300dec0910641de1ca10441de20de89a28cfd40de10a2b6fc",
+      "len": 61
+    },
+    {
+      "off": 10046,
+      "tag": "connstate:read-cave",
+      "page_token": "P2B",
+      "orig": "2c7adc270123004242a72c7c37b5a1254242a72c7adc2701230042a72c7c513b389d0e423b423b2c7cafb57804ffa1f0423837b5414204039a6e021fa3",
+      "new": "40de302404943140b90303cf3f6300dec0910641de10a10441de0c06038f0802de91403f6300dec0910641de20a10441de1cde89a23bfc40de10a263fb",
+      "len": 61
+    },
+    {
+      "off": 9199,
+      "tag": "connstate:write-tramp",
+      "page_token": "P2B",
+      "orig": "40de10",
+      "new": "a21103",
+      "len": 3
+    },
+    {
+      "off": 8921,
+      "tag": "connstate:read-tramp",
+      "page_token": "P2B",
+      "orig": "40de10",
+      "new": "a26404",
+      "len": 3
+    },
+    {
+      "off": 13683,
+      "tag": "verifyCert-caller-skip",
+      "page_token": "CHB",
+      "orig": "07123051",
+      "new": "cdcdcdcc",
+      "len": 4
+    },
+    {
+      "off": 21184,
+      "tag": "ccs-cave-reloc",
+      "page_token": "P5B",
+      "orig": "51de51e0510e38e451eb51ed510e3807520e5210520e382752",
+      "new": "3fa74f23503a39990f3f3aaf723894032c18780301a1ef2318",
+      "len": 25
+    },
+    {
+      "off": 21647,
+      "tag": "ccs-trampoline",
+      "page_token": "P5B",
+      "orig": "0ea2affc",
+      "new": "0ea22ffe",
+      "len": 4
+    },
+    {
+      "off": 20770,
+      "tag": "verifyCert-header(GHASH:3arg/void,ml12,ms6)",
+      "page_token": "P5B",
+      "orig": "3f2ad75f1f577f01590009070303",
+      "new": "3f2ad75f1f57ee001900000c0306",
+      "len": 14
+    },
+    {
+      "off": 20784,
+      "tag": "crypto-method:GHASH@0x5130",
+      "page_token": "P5B",
+      "orig": "0e1fde885842de2c51225a3b2f1200003fa74f23503a39990f3f3aaf723894032c18780301a1ef23183f01f200ca00fd00370117011f013f040350a9015a44025a680126000262680127002500049d0e41de54243c0805419271a1025b44a00b3f040350a9015aa1025b44c00437930f3f2404740403f5ab039304a2020141de54242e0805419271a2f5003f040350a9015a44025a680126000262680127002500049d0e41de54243c0805419271a1025b44a00b3f040350a9015aa1025b44c0041c9304a2b90041de54242e0805419271a2ac0044a00b3f040350a9015aa1025b44c004169304a2960041de5424",
+      "new": "0e40a7502352413c23b27805013c24109bf523513b3a9b04a2d4002352413c413cac403b3c7aac88b27805013c24109bed2410a502490623470933063109413109acb2780901310924109bef2410a50249072347083f310824038cac25ff0084240731082407847c8c2c84931d2347093307310933073109ac33063109ac88b2780901310924109be823470a23470933063109ac25ff0084470b33063109310b2c8c310a24078a86b2310b2c84470a780901310924109bd8310a930d330623330623ac25e10088b278080131082580009b8423470941310933073109acb2780901310924109bef780410a229ff1f",
+      "len": 238
+    },
+    {
+      "off": 10114,
+      "tag": "removeCipherSuite-header(CTR:3arg/void,ml10,ms5)",
+      "page_token": "P2B",
+      "orig": "870e23571f574b00190002060104",
+      "new": "870ed75f1f5770001900000a0305",
+      "len": 14
+    },
+    {
+      "off": 10128,
+      "tag": "crypto-method:CTR@0x2790",
+      "page_token": "P2B",
+      "orig": "0edc032df86e564004038f6e015741a75023513b3a992d413baf3794223b2c7a523c3a990f413b413cafb5780501780401a1ef413a2c7cdc27012300a106780401a1d1404104039a6e021f1f571f571319440e12dddc032df86e553f23a50504039a6e021f2928ffff5828ffff082921",
+      "new": "0e41a7502410a5025923523c3a9b04a25f003f40233304230403e606053a3c7c533d24109d0424105323543e3d9915413c3e7a413c3e7aac33043eac88b2780701a1e9240f4708403108ac25ff00842c7a47094031083109b231092500019b0a7808ff3108240c99df780510a29eff1f",
+      "len": 112
+    },
+    {
+      "off": 23815,
+      "tag": "write-header(maxLocals28,maxStack8)",
+      "page_token": "P5B",
+      "orig": "172dcf621f57dc014100020e0506",
+      "new": "172dcf621f57dc014100021c0508",
+      "len": 14
+    },
+    {
+      "off": 24057,
+      "tag": "write-trampoline->RegionC(goto_w)",
+      "page_token": "P5B",
+      "orig": "413a33",
+      "new": "a2c4f6",
+      "len": 3
+    },
+    {
+      "off": 21694,
+      "tag": "write-handler-crypto-half@RegionC",
+      "page_token": "P5B",
+      "orig": "0edc080fc4195640b90738cf0607fd6301027a68022c00cd23a904145723a9014c5823514027bbd77aa1a386c08b028268032d005a44024268012e00936f44024a68012f00c203275b45028a6801300093e44502ca680131005c46c0041693d6463fdb12e35393ce41a751413b2c7adc27012300423b2c7adc27012300413bb90414cf46c20416452202b268023200c2041506048c1803b6423b4502ba68013300b6a1924908a18e4908a18a41a79603221b41a72c94054123b01b6d124d00240d01080002422cdc1c01e80953413db01b2655605562551a08265560556655101dffffcc55ffff192def5a1f5757001900010702030e3f230805416a71234f40a72c9d0740a72c7ca1022c5023513b3a9927403bb002d2680134005a44a753393d24037a7a4f3f3d0805416a713f4401320002780401a1d73f011300013f240401070002",
+      "new": "3f631cde3024049108413a3309a231093f631cde7c490b3f631cde78de10490c2410a502490d330c23330d232404081a5234a6330923330d24042408081a5234a6330d240f2402b23ba502490e413a330e233b081a5234a6330b330d330e070d90272410a50249162410a5024910330b3316233310230403e606052410a5024913330d233313232410081a5234a63313240f2cb22410a5024914330b3313233314230403e606053b240f7a24048e4717241031177e24107a24107a47183118a5024911330923331123240d081a5234a6330e23331124103b081a5234a63311311824097c2468b23311311824037c3b24038a24108e71b23311311824027c3b24038a24088e71b2331131182c7c3b24038a71b22410a50249123310331133120712305123471a311a241099163312311a3312311aac3314311aac88b2781a01a1e6a29dfd",
+      "len": 324
+    },
+    {
+      "off": 21405,
+      "tag": "write-handler-output-half@RegionB",
+      "page_token": "P5B",
+      "orig": "0e41de2c503a2403940b3a240494063a240591032c183f025268012a0040db12e35318592318b353bf53c053101dffff4654405f4954405fa02b0e5b205768005900020402020e3fc00416960323183f025a68012b00c204115740c00416960323",
+      "new": "3b24187a47193119a50249153309233315232408081a5234a6330e23331524083b081a5234a6331223331524083b7a2410081a5234a63309240b311924088e71b23309240c311971b267183309240824050105000467183315233119010500041f",
+      "len": 97
+    }
+  ],
+  "sha256": "0f9be9a3f94d91e511d3c33d7ff3735782ae379116423d302c66e70848ab0e63",
+  "size": 53512
+}

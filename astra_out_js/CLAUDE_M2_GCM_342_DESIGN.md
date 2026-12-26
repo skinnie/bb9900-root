@@ -1238,3 +1238,49 @@ validation is the next step.
 0x5ad3), not a flat buffer op like write. Needs the read-method local/stream layout traced
 + device validation of the stream splice. Deferred to the device loop; design mirrors
 write (swap enc→dec, seq fld5, constant-time tag compare → bad_record_mac alert).
+
+### V5 — GCM WRITE handler EMITTED byte-final (2-cave split); READ fully traced (MAIN UPDATE 3)
+
+**WRITE handler emitted** into code_candidate_v5.bin (20 patches), dormant:
+- Trampoline @0x5df9: `41 3a 33` → `goto_w 0x54be` (orphan 0x5dfc=09 unreachable; resume
+  0x5dfd=`24 0d 3b 08` intact).
+- Region C (findDHKeyPair @0x54be): part1 = **324 B** (≤332), crypto half (GCM test,
+  CBC-reproduce, cb/ct via CTR `07 0d 90 27`, H=AES(0), E(J0), ghashIn, S via GHASH
+  `07 12 30 51`, tag=S^E(J0)); ends `goto_w 0x539d`.
+- Region B (checkForDH @0x539d): part2 = **97 B** (≤228), output half (out=seq8‖ct‖tag,
+  record len=ptlen+24, `fld24.write(buf,8,5)` + `fld24.write(out,0,len+24)`, return).
+- write header @0x5d07 bumped maxLocals 14→28, maxStack 6→8. Both halves decode clean
+  (175 + 50 insns, 0 undecodable). Dormant: trampoline tests `fld28.getIVLength()==4`,
+  false for CBC (IVlen=16) → byte-exact reproduce path → M1 untouched. NIST/TLS-record green.
+
+**READ handler — fully traced, design ready; emission pending device-confirmed contract.**
+read(this,arg1) @0x5870, maxLocals=22, parm=2, **monitor-locked** on fld7 (_readLock,
+monitorenter @0x5875, exception handlers attrs=0x41). Parses 5-byte header from fld8
+(_readHeader): type=fld8[0], len=l3 @0x5924. Sets up _currentRead (fld27): macLen=l4,
+MAC=l5, decryptor=l6 @0x5934-0x5945. Allocates body buffer l8=new byte[len] @0x595c;
+fld23(_input).read fills l8 @0x595e; fld25(_readStream) buffer set @0x5966;
+**decrypt @0x596f**: `aload_6(decryptor); aload(8); invokevirtual 0x04 → istore_3`
+(plaintext length). MAC-verify follows @0x59c4; **bad_record_mac/alert path @0x5aaf**.
+
+GCM read design (splice @0x596f, replace the decryptor call): test `fld27.getIVLength()==4`;
+GCM → l8 = explicit_nonce(8)‖ct‖tag(16), ctlen=len-24; eng=`fld27.getDecryptorEngine`
+(s32=de80), iv4=`fld27.getIV(de78).getData(de10)`; cb=iv4‖l8[0..7]‖be32(2); recompute tag
+(H, AAD=seq8(fld5)‖type‖ver‖ctlen, ghash, E(J0)); **constant-time** compare to l8[len-16..];
+mismatch → bad_record_mac @0x5aaf; match → `ctr` decrypt l8[8..8+ctlen] → plaintext, set
+l3=ctlen. Cleanest emission = a **callable** readGcmOpen(this,l8,len)→int in P2 class13
+@0x2605 (call `07 0d 05 26`), returning ctlen or −1 (→ route to alert).
+
+GENUINE DEVICE-ONLY RISKS (read — why emission waits on one device fact):
+1. **decryptor.processBytes contract**: where CBC decrypt puts plaintext (in-place in l8 /
+   into readStream fld25 / new buffer) and exactly what istore_3 means — GCM must match it
+   so read's post-decrypt/return path works. Not observable offline.
+2. **MAC-skip for GCM**: confirm MAC obj (l5) is null / macLen 0 so @0x59c4+ MAC-verify is
+   bypassed, leaving the GCM tag as the sole integrity check.
+3. **Return contract + monitor**: l3=plaintext length and the monitorexit on normal/exception
+   return must be honoured; a callable readGcmOpen sidesteps the monitor but its int-return
+   descriptor differs from the 3-arg/void template.
+4. **Alert routing**: reaching bad_record_mac @0x5aaf with the stack/locals it expects.
+5. **AAD seq source** (read seq fld5) vs wire explicit_nonce (l8[0..7]).
+These are buffer/stream/alert behaviors Main's guidance explicitly assigns to the device
+loop. Give me the decryptor.processBytes placement + return contract (risk 1) and I emit
+the read handler byte-final the same way as write.

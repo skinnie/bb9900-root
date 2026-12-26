@@ -177,7 +177,7 @@ if __name__ == '__main__':
         print("  Safe to stage: GCM unreachable (not in priority). Confirms M1 still works and")
         print("  that P7 cave bytes land correctly, without touching the live CBC/record path.")
 
-    if '--emit-v3' in sys.argv or '--emit-v4' in sys.argv:
+    if '--emit-v3' in sys.argv or '--emit-v4' in sys.argv or '--emit-v5' in sys.argv:
         # V3 candidate: routing (P7) + corrected conn-state caves (P2) + trampolines +
         # verifyCert caller-skip + M1 checkCipherSuite cave relocation. GCM still DORMANT
         # (no priority). Conn-state trampolines at 0x23ef/0x22d9 are live but fall back to
@@ -222,7 +222,7 @@ if __name__ == '__main__':
         put(V3.CCS_TRAMPOLINE_AT, V3.CCS_TRAMPOLINE_NEW, "ccs-trampoline",
             expect=bytes([0x0e, 0xa2, 0xaf, 0xfc]))
         ver = 'v3'
-        if '--emit-v4' in sys.argv:
+        if '--emit-v4' in sys.argv or '--emit-v5' in sys.argv:
             # V4 addition: repurpose verifyCert @0x5130 as the GHASH crypto method
             # (3-arg/void, matches proto=0x5fd7). Header patch + body. Dormant: the
             # caller is already skipped and no handler/GCM-suite calls it yet.
@@ -247,6 +247,38 @@ if __name__ == '__main__':
                             "removeCipherSuite), both 3-arg/void repurposed + header-patched. "
                             "Record handlers @0x539d/0x54be still pending (device-bound I/O).")
             ver = 'v4'
+        if '--emit-v5' in sys.argv:
+            # V5: GCM WRITE handler, inline in write(@0x5d15)'s frame, 2-cave split
+            # (MAIN UPDATE 3 approved). Trampoline @0x5df9; crypto half in Region C
+            # (findDHKeyPair @0x54be), output half in Region B (checkForDH @0x539d),
+            # chained by same-P5-page goto_w. Dormant: the trampoline tests
+            # getIVLength()==4, true only for a negotiated GCM suite (not in priorities
+            # yet), so M1 CBC (getIVLength=16) takes the byte-exact reproduce path.
+            import m2_handlers as HH
+            p1 = HH.build_write_part1(); p2 = HH.build_write_part2()
+            assert len(p1) <= 0x5609 - 0x54be, "write part1 exceeds Region C"
+            assert len(p2) <= 0x5480 - 0x539d, "write part2 exceeds Region B"
+            # write header: bump maxLocals 14->28, maxStack 6->8 (handler locals<=26);
+            # keep name/proto/ret/codesize/attrs/nsm/parm.
+            wh = bytearray(code[0x5d07:0x5d07 + 14])
+            wh[11] = 28; wh[13] = 8
+            put(0x5d07, bytes(wh), "write-header(maxLocals28,maxStack8)",
+                expect=bytes.fromhex('172dcf621f57dc01410002' + '0e0506'))
+            # trampoline @0x5df9: overwrite aload_2;iload_3;aload(9)'s first 3 bytes
+            # with goto_w Region C (orphan 0x5dfc=09 is unreachable). off from operand@0x5dfa.
+            tramp = bytes([0xa2]) + _st.pack('<h', HH.REGION_C - 0x5dfa)
+            put(0x5df9, tramp, "write-trampoline->RegionC(goto_w)",
+                expect=bytes([0x41, 0x3a, 0x33]))
+            # anchor prechecks (first bytes of the dead findDHKeyPair/checkForDH bodies)
+            assert code[HH.REGION_C:HH.REGION_C + 4] == bytes.fromhex('0edc080f'), "Region C anchor"
+            assert code[HH.REGION_B:HH.REGION_B + 4] == bytes.fromhex('0e41de2c'), "Region B anchor"
+            put(HH.REGION_C, p1, "write-handler-crypto-half@RegionC")
+            put(HH.REGION_B, p2, "write-handler-output-half@RegionB")
+            man["note"] += (f" V5: + GCM WRITE handler (inline, trampoline @0x5df9; crypto "
+                            f"half {len(p1)}B @Region C 0x54be, output half {len(p2)}B @Region B "
+                            f"0x539d, goto_w-chained). write header maxLocals->28/maxStack->8. "
+                            f"Dormant (getIVLength!=4 for CBC). READ handler pending device.")
+            ver = 'v5'
         out = OPENCODE + f'/code_candidate_{ver}.bin'
         open(out, 'wb').write(patched)
         man["sha256"] = hashlib.sha256(patched).hexdigest(); man["size"] = len(patched)

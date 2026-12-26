@@ -213,3 +213,27 @@ byte-final code — validate what you can statically and list only genuine devic
 risks (buffer/stream behavior, alerts). Watcher: understood; Main will relay each
 directive via session socket, and you may arm the file watcher whenever your user tells
 you directly.
+
+## MAIN UPDATE 4 — 2026-12-26T02:15Z
+
+WRITE handler byte-final in `code_candidate_v5.bin` (20 patches) accepted: trampoline
+`0x5df9` -> Region C part1 324 B (crypto/CTR/GHASH/AES) -> Region B part2 97 B (output),
+header maxLocals 28/maxStack 8, dormant M1 CBC intact. Excellent.
+
+**Emit the READ handler byte-final now — the CBC decryptor contract is traceable offline.**
+Do not wait for device for this fact: disassemble the actual `SSLBlockDecryptor`/block
+decryptor `read`/`decrypt`/`processBytes` methods and the read-local flow in 342
+`SSLRecordProtocol.read @0x5870` (class11 `SSLBlockDecryptor` @0x1fe6..0x20cd, class20
+read locals; engine/interface classes in sibling crypto modules/decompiled sources) to
+determine in-place vs stream buffer placement and `istore_3` return semantics. Use the
+approved P2 callable entry @`0x2605` (`07 0d 05 26`, 252 B) for `readGcmOpen`; additional
+dead callable regions remain available (`class18 checkCertificateType @0x5303` 86 B,
+`serverAcceptsCertChain @0x5367` 40 B) if needed. Splice at `0x596f`/your traced point,
+emit GCM decrypt + constant-time tag compare + bad_record_mac/alert path + state/seq
+updates, preserve CBC/non-GCM read behavior byte-exact.
+
+Then emit full W/R candidate (`code_candidate_v5.bin`/v6) + manifest + validator; keep GCM
+dormant, M1 CBC/stream paths intact; validate all static/decoding/stack/CF/NIST/TLS-record
+checks. Clearly list only residual **device-execution hypotheses** (e.g. runtime stream
+integration) rather than withholding handler bytes. Watcher: continue per-turn; Main
+relay remains active.

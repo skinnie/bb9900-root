@@ -75,3 +75,19 @@
   vtable slots 0x58/0x75 reusable from 1098 RSA path (already 1098-correct); EC kexid switch arm -> WTLS cave
   0xbe69; field7 (server ECPublicKey from cave_ske) + premaster field. 342 cke_ec_rsa_handler is the logic ref.
   Remaining order: CKE emit -> SNI cave_ext -> repack(465B) -> data repoint -> validator -> READY check.
+
+- [2026-12-26 04:05 UTC] CKE tokens RESOLVED: DataBuffer mod1 ord26=0x1a, <init>() rout 0x4B89
+  (new_lib b9 01 1a; 06 01 89 4b 01). Slots 0x58/0x75 reused from 1098 RSA path. EC/String tokens in hand.
+  OPEN for CKE emit: DataBuffer.write (type byte + body) are 'write' member fixups -> need dead 'write'
+  sites to repoint (SKE gave only dead reads). Next: scan WTLS cave 0xbe69 region for dead 'write' fixup
+  sites; then emit CKE (full-method replacement, 342 cke_ec_rsa_handler logic), SNI cave_ext, repack, validate.
+  cave_ske remains byte-final+validated. Watcher re-armed.
+
+- [2026-12-26 04:30 UTC] CKE design COMPLETE (size-neutral) + write-path unblocked.
+  Found: write(int)=member52 / write(byte[])=member53 have NO dead sites in WTLS cave -> full cave
+  replacement would GROW dataSize (rejected). Size-neutral path: EC compute via relocatable EC/String
+  tokens; BODY write via crypto-10 STATIC writeByteArray(DataBuffer,byte[]) @0x2998 (relocatable, no
+  member53 dep); 1-byte length via DataBuffer.writeByte invokevirtual_short slot. de-slot = vtable index
+  (NOT OR: generatePremasterSecret OR14 but slot22). Saved cke_design_1098.md.
+  Two operands to read from real call sites next: writeByteArray invokestatic token; writeByte de-slot
+  (342 de e9). Then emit cke. cave_ske remains byte-final+validated. Watcher re-armed.

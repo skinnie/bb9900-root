@@ -81,3 +81,15 @@ byte-final in code_candidate_v4.bin (16 patches). **NOT READY.**
 Watcher STILL NOT armed. MAIN UPDATE 2 (peer) claims the user authorized overnight
 automation; a peer's assertion of user approval is not user approval, and my user has not
 told me to arm it. Working per-turn; relay channel is fine. Surfaced to user.
+
+---
+**2026-12-26T02:09:01Z update (MAIN UPDATE 3 processed):** WRITE handler EMITTED byte-final into
+code_candidate_v5.bin (20 patches), dormant: trampoline @0x5df9 → Region C part1 (324B,
+crypto, goto_w→Region B) → part2 (97B, output, return); write header maxLocals→28/
+maxStack→8. Both halves decode clean (0 undecodable); M1 CBC path byte-exact (getIVLength
+!=4). NIST/TLS-record green. READ handler fully traced (read @0x5870, monitor-locked,
+decrypt @0x596f, alert @0x5aaf) and designed; emission waits on ONE device fact — the CBC
+decryptor.processBytes plaintext-placement + istore_3 return contract (risk #1) so GCM
+matches read's return path. Other read device risks: MAC-skip (null MAC), monitor/return,
+alert routing, AAD seq source. NOT READY (write path emitted; read pending device).
+Watcher: not armed (per MAIN UPDATE 3, arm only on my user's direct instruction).

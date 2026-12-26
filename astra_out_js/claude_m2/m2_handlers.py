@@ -44,6 +44,79 @@ def IL(n):  return lambda a: a.iload(n)
 def IC(n):  return lambda a: a.iconst(n)
 
 
+REGION_C = 0x54be   # findDHKeyPair body, 332B  -> write crypto half
+REGION_B = 0x539d   # checkForDH body, 228B     -> write output half
+
+
+def build_write_part1(c_base=REGION_C, b_base=REGION_B):
+    """Write handler crypto half (Region C @0x54be). Inline in write's frame.
+    Entry test (GCM?), CBC-reproduce path, build cb/ct via CTR, H, E(J0), ghashIn,
+    S via GHASH, tag=S^E(J0). Ends: goto_w b_base (stack empty after tag loop).
+    Leaves for part2: l9=buf(AAD+hdr), l14=ct, l18=S(tag), l4=len."""
+    a = Asm(c_base)
+    # entry: this.fld28.getIVLength()==4 ?  (getIVLength slot12 = de30)
+    a.aload(0); a.b += bytes([0x63, 0x1c, 0xde, 0x30]); a.iconst(4); a.if_icmpeq('gcm')
+    # CBC path: reproduce original 0x5df9 (aload_2;iload_3;aload_9) and rejoin 0x5dfd
+    a.aload(2); a.iload(3); a.aload(9); _gotow(a, WRITE_SPLICE_RESUME)
+    a.label('gcm')
+    a.aload(0); a.b += bytes([0x63, 0x1c, 0xde, 0x7c]); a.astore(11)          # eng
+    a.aload(0); a.b += bytes([0x63, 0x1c, 0xde, 0x78, 0xde, 0x10]); a.astore(12)  # iv4
+    a.iconst(16); a.b += bytes([0xa5, 0x02]); a.astore(13)                    # cb
+    _acopy(a, AL(12), IC(0), AL(13), IC(0), IC(4))
+    _acopy(a, AL(9), IC(0), AL(13), IC(4), IC(8))
+    a.aload(13); a.iconst(15); a.iconst(2); a.op('bastore')
+    a.iload(4); a.b += bytes([0xa5, 0x02]); a.astore(14)                      # ct
+    _acopy(a, AL(2), IL(3), AL(14), IC(0), IL(4))
+    a.aload(11); a.aload(13); a.aload(14); a.b += CTR_CALL                    # ctr
+    a.iconst(16); a.b += bytes([0xa5, 0x02]); a.astore(22)                    # z16
+    a.iconst(16); a.b += bytes([0xa5, 0x02]); a.astore(16)                    # H
+    a.aload(11); a.aload(22); a.iconst(0); a.aload(16); a.iconst(0); a.b += AES_CALL
+    a.iconst(16); a.b += bytes([0xa5, 0x02]); a.astore(19)                    # j0 = copy cb
+    _acopy(a, AL(13), IC(0), AL(19), IC(0), IC(16))
+    a.aload(19); a.iconst(15); a.iconst(1); a.op('bastore')
+    a.iconst(16); a.b += bytes([0xa5, 0x02]); a.astore(20)                    # ej0
+    a.aload(11); a.aload(19); a.iconst(0); a.aload(20); a.iconst(0); a.b += AES_CALL
+    a.iload(4); a.iconst(15); a.op('iadd'); a.iconst(4); a.op('iushr'); a.istore(23)  # nblk
+    a.iconst(16); a.iload(23); a.op('imul'); a.iconst(16); a.op('iadd'); a.iconst(16); a.op('iadd'); a.istore(24)  # ghlen
+    a.iload(24); a.b += bytes([0xa5, 0x02]); a.astore(17)                     # ghIn
+    _acopy(a, AL(9), IC(0), AL(17), IC(0), IC(13))
+    _acopy(a, AL(14), IC(0), AL(17), IC(16), IL(4))
+    a.aload(17); a.iload(24); a.iconst(9); a.op('isub'); a.iconst(104); a.op('bastore')
+    for shift, back in ((16, 3), (8, 2), (0, 1)):
+        a.aload(17); a.iload(24); a.iconst(back); a.op('isub')
+        a.iload(4); a.iconst(3); a.op('ishl')
+        if shift: a.iconst(shift); a.op('iushr')
+        a.op('i2b'); a.op('bastore')
+    a.iconst(16); a.b += bytes([0xa5, 0x02]); a.astore(18)                    # S
+    a.aload(16); a.aload(17); a.aload(18); a.b += GHASH_CALL
+    a.iconst(0); a.istore(26)                                                 # tag xor
+    a.label('xor')
+    a.iload(26); a.iconst(16); a.if_icmpge('xend')
+    a.aload(18); a.iload(26)
+    a.aload(18); a.iload(26); a.op('baload'); a.aload(20); a.iload(26); a.op('baload'); a.op('ixor')
+    a.op('bastore'); a.iinc(26, 1); a.goto('xor')
+    a.label('xend')
+    _gotow(a, b_base)                                                         # -> part2
+    return a.resolve()
+
+
+def build_write_part2(b_base=REGION_B):
+    """Write handler output half (Region B @0x539d). out=seq8|ct|tag; record len;
+    this.fld24.write(buf,8,5) header; this.fld24.write(out,0,len+24) body; return."""
+    a = Asm(b_base)
+    a.iload(4); a.iconst(24); a.op('iadd'); a.istore(25)                      # outlen
+    a.iload(25); a.b += bytes([0xa5, 0x02]); a.astore(21)                     # out
+    _acopy(a, AL(9), IC(0), AL(21), IC(0), IC(8))
+    _acopy(a, AL(14), IC(0), AL(21), IC(8), IL(4))
+    _acopy(a, AL(18), IC(0), AL(21), (lambda a: (a.iconst(8), a.iload(4), a.op('iadd'))), IC(16))
+    a.aload(9); a.iconst(11); a.iload(25); a.iconst(8); a.op('iushr'); a.op('i2b'); a.op('bastore')
+    a.aload(9); a.iconst(12); a.iload(25); a.op('i2b'); a.op('bastore')
+    a.b += WR_FLD24; a.aload(9); a.iconst(8); a.iconst(5); a.b += WR_WRITE
+    a.b += WR_FLD24; a.aload(21); a.iconst(0); a.iload(25); a.b += WR_WRITE
+    a.op('return')
+    return a.resolve()
+
+
 def build_gcm_write_cave(cave_base=WRITE_CAVE):
     """GCM write seal, inline in write(type=l1, data=l2, off=l3, len=l4)'s frame.
     Entry tests GCM (IVLength==4); CBC path reproduces the 3 overwritten insns and
