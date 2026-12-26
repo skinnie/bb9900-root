@@ -38,3 +38,10 @@
   - NEXT: route(b) -> extract java.lang.String/StringBuffer rout tokens from net_rim_cldc, emit cave_ske
     (reads via repointed mem59/58 + TLSUtilities 2-byte + runtime-built curve name), then CKE/SNI + validator.
   - Watcher RE-ARMED on V9 task file.
+
+- [2026-12-26 02:30 UTC] MAIN UPDATE 2 (route b) — String token VERIFIED.
+  java.lang.String = net_rim_cldc class#79 (ordinal 0x79). <init>(char[]) rout = 0xB962 (47458).
+  Mechanism confirmed: coddec getOffset()==_lib rout (keystone net_rim_crypto RSAPublicKey.<init>
+  STAT OF23911=0x5d67 == verified crypto-10 call rout). Tokens: new_lib String=b9 01 79;
+  invokespecial_lib String.<init>(char[])=06 01 62 b9 02 (parm2). Building cave_ske next;
+  extracting newarray(char) + TLSUtilities(crypto-9) readIntegerTwoBytes tokens.

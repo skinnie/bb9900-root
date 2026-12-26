@@ -234,9 +234,18 @@ if __name__ == '__main__':
             put(0x5122, newhdr, "verifyCert-header(GHASH:3arg/void,ml12,ms6)",
                 expect=bytes.fromhex('3f2ad75f1f577f01590009070303'))
             put(0x5130, gh, "crypto-method:GHASH@0x5130")
-            man["note"] += (" V4: + GHASH crypto method @0x5130 (238B, verifyCert repurposed, "
-                            "header patched 3-arg/void). CTR + record handlers still pending "
-                            "(need a 2nd dead callable entry for CTR + read-side record fields).")
+            # CTR crypto method: repurpose class13 removeCipherSuite @0x2790 (MAIN UPDATE 1).
+            # header @0x2782..0x278f; body 0x2790..0x27ff (112B) < verifyPriorities 0x2879.
+            ct = R.build_ctr_method()
+            assert 0x2790 + len(ct) - 1 < 0x2879, "ctr method exceeds 0x2790..0x2878 budget"
+            # keep original name=0x0e87; 3-arg/void
+            ctrhdr = _st.pack('<HHHH', 0x0e87, 0x5fd7, 0x571f, len(ct)) + _st.pack('<H', 0x0019) + bytes([0x00, 10, 3, 5])
+            put(0x2782, ctrhdr, "removeCipherSuite-header(CTR:3arg/void,ml10,ms5)",
+                expect=bytes.fromhex('870e23571f574b00190002060104'))
+            put(0x2790, ct, "crypto-method:CTR@0x2790")
+            man["note"] += (" V4: + GHASH @0x5130 (238B, verifyCert) + CTR @0x2790 (112B, "
+                            "removeCipherSuite), both 3-arg/void repurposed + header-patched. "
+                            "Record handlers @0x539d/0x54be still pending (device-bound I/O).")
             ver = 'v4'
         out = OPENCODE + f'/code_candidate_{ver}.bin'
         open(out, 'wb').write(patched)

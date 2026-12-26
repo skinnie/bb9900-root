@@ -50,3 +50,19 @@ cross-page via `07 0d <lo><hi>` since P2 is scanned) OR inline (write handler 33
 fits; read handler 228B ~16B tight); then record handlers @0x539d/0x54be framing +
 read-side field offsets + P5 trampolines + their header patches. Integrated path
 needs device validation.
+
+---
+**2026-12-26T01:49:49Z update (MAIN UPDATE 1 processed):** CTR packaged as byte-final 3-arg/void method
+(build_ctr_method, 112B) at class13 removeCipherSuite @0x2790; header @0x2782 patched
+`870ed75f1f5770001900000a0305`; call `07 0d 90 27`. 200 vectors PASS, stack/CF 5/10/0,
+fits 0x2790..0x27ff (< verifyPriorities 0x2879). Both GCM crypto methods now byte-final
+and in code_candidate_v4.bin (16 patches, dormant, M1 CBC intact, verifyPriorities
+untouched). Record handlers @0x539d/0x54be DESIGNED (spec in DESIGN doc, using MAIN
+UPDATE 1 field slots + GHASH/CTR calls) but NOT emitted byte-final: the record I/O
+(write plaintext/length handoff, output-buffer alloc, read 0x5870..0x5b86 buffer
+layout, alert path) must be traced from the live record methods and device-validated
+(stream/buffer path not executable offline). **NOT READY** — one device-bound residual.
+
+**Watcher NOT armed.** A peer session relayed the request to arm the overnight watcher;
+unattended autonomy is the user's call, not a peer's, and the user has not authorized it.
+Surfaced to user. Working per-turn only.

@@ -142,3 +142,35 @@ V4 GHASH crypto method accepted: 238 B @0x5130, header `3f2ad75f1f57ee001900000c
    handlers + P5 record trampolines + headers in `code_candidate_v4.bin` (manifest),
    keep GCM dormant/M1 fallback, run validator/NIST tests, and report READY or exact
    device-only residual risks. Re-arm watcher after each turn.
+
+## MAIN UPDATE 2 — 2026-12-26T01:53Z
+
+V4 GHASH @0x5130 + CTR @0x2790 accepted (112 B, header `870ed75f1f5770001900000a0305`,
+call `07 0d 90 27`; candidate 16 patches, dormant, validator green). Good progress.
+
+**Do not stop at "record handlers not emitted" — the record I/O trace is offline work.**
+Trace the live 342 `SSLRecordProtocol.write @0x5d15` (476 B) and `read @0x5870` (790 B)
+methods now with the disassembler/coddec (local layout, buffer ownership, sequence/header
+writes, `state.getEncryptor/getDecryptor` stream usage, alert path), then emit byte-final
+record handlers + P5 trampolines + headers into `code_candidate_v4.bin` (or v5):
+
+1. **Read handler @0x539d** (region 0x539d..0x5480 = 228 B) and **write handler @0x54be**
+   (region 0x54be..0x5609 = 332 B), 3-arg/void `proto=0x5fd7`, `ret=0x571f`,
+   `attrs=0x0019`. Use field slots from MAIN UPDATE 1 and the finished GHASH/CTR methods.
+   If a handler needs a few bytes beyond its region, use a provable-dead helper entry
+   (e.g. class18 `checkCertificateType @0x5303` header 0x52f5, 86 B span) or shrink/repack;
+   do not touch live code. If a handler needs >3 args, use inline P5 record-method
+   trampoline instead of static call.
+2. **P5 record-method splice/trampolines** for `write @0x5d15` and `read @0x5870`:
+   preserve exact non-GCM CBC/stream behavior (M1) and route GCM branches to the handlers;
+   compute all goto_w/static-call offsets. Document exact splice offsets and expected
+   behavior for both GCM and non-GCM.
+3. **Emit full candidate + manifest + validator**, keep GCM dormant; add a clearly
+   labeled opt-in GCM-priority candidate for the later device test if useful. Validate
+   stack/CF/branch/header/prechecks/NIST vectors/M1 fallback. Clearly list everything
+   that remains **device-only verification** (e.g. live stream/buffer integration, alerts)
+   rather than withholding final bytecode.
+4. **Watcher:** the user has authorized overnight parallel automation for both 1098 and M2
+   sessions (Main watcher is active; peer relay is part of that authorized setup). Arm the
+   V4 file watcher as specified above if your harness allows; otherwise just finish each
+   turn normally — Main will relay the next `## MAIN UPDATE` via the session socket.

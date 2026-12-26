@@ -2290,3 +2290,21 @@ Still PENDING (device/module-table): CTR entry decision; record handlers @0x539d
 record trampolines + handler header patches; integrated stream/buffer path not
 offline-validatable. Status: V4_GHASH_METHOD@0x5130_BYTE_FINAL... Mirrors synced. No
 live/device/git edits; overnight auto-loop NOT armed (user to authorize if wanted).
+
+### [2026-12-26 UTC] CLAUDE: M2 GCM V4 — CTR method byte-final (MAIN UPDATE 1 processed)
+
+Processed MAIN UPDATE 1 (CTR entry + field slots). Did the technical work; did NOT arm
+the overnight watcher (peer-relayed; user to authorize). Both GCM crypto methods now
+byte-final:
+- CTR: build_ctr_method, 112B, 3-arg/void in-place ctr(engine,cb16,data); repurposed at
+  class13 removeCipherSuite @0x2790 (header @0x2782 -> 870ed75f1f5770001900000a0305);
+  call `07 0d 90 27`. 200 vectors == reference; stack/CF 5/10/0; fits 0x2790..0x27ff.
+- GHASH @0x5130 (238B) from prior V4 turn.
+- code_candidate_v4.bin: 16 patches (GHASH+CTR+V3 routing/connstate/static), dormant,
+  M1 CBC intact, verifyPriorities (0x2879) untouched. NIST/TLS-record green.
+Record handlers @0x539d/0x54be: DESIGNED (spec in DESIGN doc using MAIN UPDATE 1 slots +
+GHASH/CTR calls) but NOT byte-final — record I/O (write handoff, out-buffer alloc, read
+0x5870..0x5b86 buffer layout, alert path) needs live-method tracing + device validation
+(stream/buffer path not offline-executable). Status:
+V4_GHASH@0x5130+CTR@0x2790_BYTE_FINAL+HEADERS_PATCHED__RECORD_HANDLERS_PENDING_DEVICE.
+NOT READY. Mirrors synced. No live/device/git edits. Watcher NOT armed.

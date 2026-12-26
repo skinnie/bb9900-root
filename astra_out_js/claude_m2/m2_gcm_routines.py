@@ -321,3 +321,50 @@ def build_ghash_method():
     a.label('done')
     a.op('return')
     return a.resolve()
+
+
+def build_ctr_method():
+    """AES-CTR as a 3-arg/void method: ctr(engine, cb[16], data[]).
+    cb = counter block, pre-set by caller to IV(12)||be32(initialCounter) (GCM: 2).
+    Encrypts/decrypts data IN PLACE (XOR keystream), incrementing cb's trailing be32
+    each 16-byte block. dlen = data.length. For repurpose at class13 removeCipherSuite
+    @0x2790 (proto=0x5fd7 3-arg/void); callable via `07 0d 90 27`.
+    locals: 0=eng 1=cb 2=data 3=dlen 4=ks 5=off 6=n 7=k 8=i 9=t"""
+    import struct as _st
+    a = Asm(0)
+    def sipush(v): a.b.append(0x25); a.b += _st.pack('<h', v)
+    a.op('enter')
+    a.aload(2); a.op('arraylength'); a.istore(3)        # dlen
+    a.iconst(16); a.newarray_byte(); a.astore(4)        # ks
+    a.iconst(0); a.istore(5)                            # off=0
+    a.label('blk')
+    a.iload(5); a.iload(3); a.if_icmplt('body'); a.goto_w('done')
+    a.label('body')
+    # ks = AES(cb): engine.encrypt(cb,0,ks,0)
+    a.aload(0); a.aload(1); a.iconst(0); a.aload(4); a.iconst(0)
+    a.invokenonvirtual_lib(AES_MOD, AES_ENC_ROUT, AES_ENC_PARM)
+    # n = min(16, dlen-off)
+    a.iload(3); a.iload(5); a.op('isub'); a.istore(6)
+    a.iload(6); a.iconst(16); a.if_icmple('haveN'); a.iconst(16); a.istore(6)
+    a.label('haveN')
+    a.iconst(0); a.istore(7)                            # k=0
+    a.label('x')
+    a.iload(7); a.iload(6); a.if_icmpge('endx')
+    a.aload(2); a.iload(5); a.iload(7); a.op('iadd')
+    a.aload(2); a.iload(5); a.iload(7); a.op('iadd'); a.op('baload')
+    a.aload(4); a.iload(7); a.op('baload')
+    a.op('ixor'); a.op('bastore')
+    a.iinc(7, 1); a.goto('x')
+    a.label('endx')
+    # increment cb trailing be32: i=15; t=(cb[i]&0xff)+1; cb[i]=t; if t<256 stop else i--,repeat>=12
+    a.iconst(15); a.istore(8)
+    a.label('inc')
+    a.aload(1); a.iload(8); a.op('baload'); sipush(0x00ff); a.op('iand'); a.iconst(1); a.op('iadd'); a.istore(9)
+    a.aload(1); a.iload(8); a.iload(9); a.op('bastore')
+    a.iload(9); sipush(0x0100); a.if_icmplt('incdone')
+    a.iinc(8, -1); a.iload(8); a.iconst(12); a.if_icmpge('inc')
+    a.label('incdone')
+    a.iinc(5, 16); a.goto_w('blk')
+    a.label('done')
+    a.op('return')
+    return a.resolve()

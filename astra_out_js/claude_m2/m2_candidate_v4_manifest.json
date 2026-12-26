@@ -1,6 +1,6 @@
 {
   "base": "code_patched_cur.bin",
-  "note": "V3 DEVICE-TEST CANDIDATE: P7 routing + P2 conn-state GCM engine caves + trampolines + verifyCert caller-skip + M1 checkCipherSuite cave relocation. GCM NOT advertised (dormant); conn-state falls back to CBC for non-GCM. Record handlers + crypto method NOT included yet (pending). Corrections: write site 0x23ef (not 0x23f0). V4: + GHASH crypto method @0x5130 (238B, verifyCert repurposed, header patched 3-arg/void). CTR + record handlers still pending (need a 2nd dead callable entry for CTR + read-side record fields).",
+  "note": "V3 DEVICE-TEST CANDIDATE: P7 routing + P2 conn-state GCM engine caves + trampolines + verifyCert caller-skip + M1 checkCipherSuite cave relocation. GCM NOT advertised (dormant); conn-state falls back to CBC for non-GCM. Record handlers + crypto method NOT included yet (pending). Corrections: write site 0x23ef (not 0x23f0). V4: + GHASH @0x5130 (238B, verifyCert) + CTR @0x2790 (112B, removeCipherSuite), both 3-arg/void repurposed + header-patched. Record handlers @0x539d/0x54be still pending (device-bound I/O).",
   "page_tokens": {
     "7792": "P2B",
     "11888": "CHB",
@@ -122,8 +122,24 @@
       "orig": "0e1fde885842de2c51225a3b2f1200003fa74f23503a39990f3f3aaf723894032c18780301a1ef23183f01f200ca00fd00370117011f013f040350a9015a44025a680126000262680127002500049d0e41de54243c0805419271a1025b44a00b3f040350a9015aa1025b44c00437930f3f2404740403f5ab039304a2020141de54242e0805419271a2f5003f040350a9015a44025a680126000262680127002500049d0e41de54243c0805419271a1025b44a00b3f040350a9015aa1025b44c0041c9304a2b90041de54242e0805419271a2ac0044a00b3f040350a9015aa1025b44c004169304a2960041de5424",
       "new": "0e40a7502352413c23b27805013c24109bf523513b3a9b04a2d4002352413c413cac403b3c7aac88b27805013c24109bed2410a502490623470933063109413109acb2780901310924109bef2410a50249072347083f310824038cac25ff0084240731082407847c8c2c84931d2347093307310933073109ac33063109ac88b2780901310924109be823470a23470933063109ac25ff0084470b33063109310b2c8c310a24078a86b2310b2c84470a780901310924109bd8310a930d330623330623ac25e10088b278080131082580009b8423470941310933073109acb2780901310924109bef780410a229ff1f",
       "len": 238
+    },
+    {
+      "off": 10114,
+      "tag": "removeCipherSuite-header(CTR:3arg/void,ml10,ms5)",
+      "page_token": "P2B",
+      "orig": "870e23571f574b00190002060104",
+      "new": "870ed75f1f5770001900000a0305",
+      "len": 14
+    },
+    {
+      "off": 10128,
+      "tag": "crypto-method:CTR@0x2790",
+      "page_token": "P2B",
+      "orig": "0edc032df86e564004038f6e015741a75023513b3a992d413baf3794223b2c7a523c3a990f413b413cafb5780501780401a1ef413a2c7cdc27012300a106780401a1d1404104039a6e021f1f571f571319440e12dddc032df86e553f23a50504039a6e021f2928ffff5828ffff082921",
+      "new": "0e41a7502410a5025923523c3a9b04a25f003f40233304230403e606053a3c7c533d24109d0424105323543e3d9915413c3e7a413c3e7aac33043eac88b2780701a1e9240f4708403108ac25ff00842c7a47094031083109b231092500019b0a7808ff3108240c99df780510a29eff1f",
+      "len": 112
     }
   ],
-  "sha256": "d6a951bd43c8a3188222ad812c83e555ce4f51944ef85fdcf25a304b0098d699",
+  "sha256": "3df9fa0c327be4b0f328f668b5024b9c0387e523bfe38c309a897e99da67002e",
   "size": 53512
 }

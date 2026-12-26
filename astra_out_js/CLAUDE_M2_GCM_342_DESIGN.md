@@ -1168,3 +1168,41 @@ cross-page via `07 0d <lo><hi>` (P2 is a scanned page, so static invoke resolves
 goto_w, module static calls relocate across pages). This keeps both handlers framing-only
 and sidesteps the read-region tightness. Pending Main confirming the exact dead entry
 (code offset + 0-ref) — or an explicit OK to inline CTR (write handler fits; read ~16 B tight).
+
+### V4 — CTR crypto method emitted; both GCM primitives now byte-final (MAIN UPDATE 1)
+
+- **CTR** packaged as `build_ctr_method` (112 B): `ctr(engine, cb[16], data[])` —
+  in-place XOR, `cb` pre-set to IV(12)||be32(initialCtr) (GCM data: 2), increments the
+  trailing be32 per block, `dlen=data.length`. 3-arg/void (proto=0x5fd7). Repurposed
+  at class13 `removeCipherSuite` **@0x2790** (header @0x2782 patched
+  `870ed75f1f5770001900000a0305`: codesize=112, attrs=0x0019, nsm=0, maxLocals=10,
+  parm=3, maxStack=5). Fits 0x2790..0x27ff (< live verifyPriorities 0x2879; no overlap
+  with conn-state caves ending 0x277b). Call via `07 0d 90 27`. Validated 200 vectors
+  == reference CTR; stack/CF 5/10/0.
+- Emitted dormant in code_candidate_v4.bin (16 patches; GHASH @0x5130 + CTR @0x2790 +
+  V3). verifyPriorities and all live code unchanged; M1 CBC fallback intact.
+
+### Record-handler DESIGN (the remaining device-bound piece)
+
+Both handlers are class18 static entries, 3-arg/void (proto=0x5fd7), calling the two
+crypto methods. Using MAIN UPDATE 1 field slots (SSLRecordProtocol `this`):
+engine = `this.fld14(_state).getEncryptorEngine(s31)` (write) / `getDecryptorEngine(s32)`
+(read); IV4 = `state.getIV(s30).getData(s4)`; write seq = fld4, read seq = fld5;
+output = fld24.write(buf,off,len) slot5; input/readStream = fld23/fld25; H = AES(0^16)
+via `engine.encrypt(zeros,0,H,0)` (`04 03 e6 06 05`).
+
+**Write seal** (`writeHandler`): cb = IV4||seq8||be32(2); copy plaintext to out[8..];
+`ctr(engine, cb, out[8..8+ptlen])` (`07 0d 90 27`); AAD = seq8||type||ver||ptlen;
+build ghashIn = AAD|pad16 || ct|pad16 || lenblock(16); `ghash(H, ghashIn, S)`
+(`07 12 30 51`); E(J0)=encrypt(IV4||seq8||be32(1)); tag = S^E(J0); out = seq8||ct||tag;
+record length = ptlen+24; fld24.write; seq++ (fld4).
+**Read open** (`readHandler`): split explicit_nonce(8)||ct||tag(16); cb = IV4||en||be32(2);
+rebuild AAD (len = payload-24); ghash+E(J0) → expected tag; constant-time compare to
+received tag, on mismatch route to bad_record_mac alert; else `ctr` to decrypt; seq++ (fld5).
+
+**Why not emitted byte-final yet:** the exact record I/O — where `write @0x5d15` hands
+the plaintext/length to the splice, output-buffer allocation size, the `read @0x5870`
+(0x5870..0x5b86) local/buffer layout, and the alert path — must be traced from the live
+record methods and then **device-validated** (the stream/buffer path is not executable in
+the offline BBVM). The transform math itself is validated (test_tls_record). This is the
+genuine device-loop residual; both crypto primitives it calls are byte-final and callable.
