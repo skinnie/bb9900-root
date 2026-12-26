@@ -3,8 +3,8 @@
 ## verifyCert cave layout (host SSLHandshakeUtilities.verifyCertificateCapabilities 0x3f71..0x4142, 465 B)
   cave_ext        @0x3f71..0x4005 (148 B)   [MUST stay: clientHello splice target; returns goto_w 0x1fe4 (verified)]
   cave_ske        @0x4005..0x4079 (116 B)   [goto_w 0x289d; reads member58/59 + String classref]
-  cave_keyex_tls  @0x4079..0x40a9 (48 B)    [normalization-only; goto_w 0x5f1a (live tail); NO fixups]
-  cave_keyex_ssl  @0x40a9..0x40d9 (48 B)    [normalization-only; goto_w 0x13e6 (live tail); NO fixups]
+  cave_keyex_tls  @0x4079..0x40a9 (48 B)    [normalize EC->key 0x01; goto_w 0x5f1a (live tail); NO fixups]
+  cave_keyex_ssl  @0x40a9..0x40d9 (48 B)    [normalize EC->key 0x01; goto_w 0x13e6 (live tail); NO fixups]
   cave_ccs        @0x40d9..0x40f2 (25 B)    [position-independent; no fixups]
   used 385 B <= 465 B ; free 0x40f2..0x4142 (80 B)
 ## WTLS cave
@@ -18,9 +18,13 @@
   entry   0x13e1   -> a2c72c                (getKeyExchangeAlgorithm SSL -> cave_keyex_ssl 0x40a9; keep dd@0x13e0; maxStack->3)
   entry   0x42cf   -> a209fe                (checkCipherSuite -> cave_ccs 0x40d9; keep 0e@0x42ce)
   entry   0x701c   -> a24c4e                (clientKeyExchange EC arm -> cave_cke 0xbe69; over b9ffff..athrow)
-  entry   SKE EC arm -> cave_ske 0x4005     [PENDING: keyex-internal-id consistency; SKE switch@0x2477
-                                             arms idx2=RSA(0x24a2) idx5-9,11=DH(0x25d0) idx1,3,4=fail(0x2496)
-                                             idx0,10=0x2894. ECDHE id-> which arm = the consistency item.]
+  switch  0x2480   16 00 -> 85 1b          (SKE tableswitch@0x2477 targets[1]/id1 -> cave_ske 0x4005;
+                                             size-neutral disp edit. id1 reached by EC suites normalized to
+                                             key 0x01->Byte(1); real RSA=id1 sends no SKE so arm is EC-only.
+                                             Do NOT patch 0x2496 in place: ids 3,4 also target it.)
+  switch  0x6fc8   18 00 -> 54 00          (CKE lookupswitch@0x6fc3 key1 -> EC arm 0x701c -> cave_cke;
+                                             size-neutral disp edit. DEVICE-DEPENDENT: real RSA(id1) CKE also
+                                             routes here; 342 device-verified acceptable. See key_exchange_map_1098.md.)
 
 ## data patch (combined, PROVEN net-zero, dataSize 31784) -- see combined_data_patch_1098.md
   virtualRoutineFixups: reads member59x4/member58x1 (dead DH) + writes member52x2/member53x1 (dead WTLS)  delta 0

@@ -376,3 +376,41 @@ Main decoded the 342 stock `SSLCipherSuites.<clinit>` (0x75ee..0x7b48) directly.
    mirrors/status, READY if all validate. Update `keyex_id_blocker_1098.md` with this resolution.
 
 For context: Main also relayed the 342 ground truth to M2 so the shared notes are corrected.
+
+## MAIN UPDATE 10 — 2026-12-26T03:18Z — keyex accepted; map correction; finish FULL profile patch list
+
+Keyex resolution accepted: normalize C027/C023/003C -> key `0x01` -> `Byte(1)` = keyex-id 1; SKE
+tableswitch targets[1] @0x2480 `16 00 -> 85 1b` (cave_ske 0x4005); CKE lookupswitch key1 @0x6fc8
+`18 00 -> 54 00` (EC arm 0x701c -> cave_cke). Keep key `0x01`: it exists in BOTH 1098 suite
+classes' maps, so it is more portable than `0x2f`.
+
+**Map correction (for accurate docs):** Main decoded both 1098 suite-class static initializers:
+- class 21 **TLSCipherSuites** (`clinit @0x642d`, TLS keyex `0x5f14`): **45 map puts**, includes
+  **`0x2f -> Byte(1)`** and EC entries (`0x48/49/4a -> 0x0c`, `0x56/57/58 -> 0x10`,
+  `0x59/0x5a -> 0x11`) — identical to 342's map.
+- class 7 **SSLCipherSuites (SSL30)** (`clinit @0x181c`, keyex `0x13e0`): 22 map puts, no `0x2f`,
+  no EC entries (but `0x01 -> Byte(1)` exists).
+So "1098 lacks 0x2f" was true only for the SSL30 class; TLS10 stock already has `0x2f -> Byte(1)`.
+Normalizing to `0x01` remains valid for both classes; no change to the emitted switch repoints.
+
+**Now finish the complete profile — do not omit the remaining V6 §5 baseline/profile pieces.**
+Verify each of these is either already included in the final patch list (with exact bytes/precheck)
+or implemented now, and validate them in `validate_m1_1098_v9.py`:
+1. **Priority advertisement:** the live TLS path's `getPriority` (TLSCipherSuites @0x625c; also
+   SSL30 @0x1715 if applicable) must offer the unsigned C027/C023/003C list. Determine current
+   priority array/format, patch size-neutrally (e.g., repurpose an existing int[] data slot +
+   patch getPriority to return it, or equivalent) and include exact bytes in patch_image_1098.
+2. **getConnectionState** TLS (`0x5bf8..0x5ecf`) / SSL30 (`0x0f1a..0x10f8`): ensure the arms /
+   default routing selected for C027/C023/003C produce AES-128-CBC + SHA-256 MAC (key16/IV16/
+   MAClen32/SHA256 digest), following the 342 M1 model. Document path and exact patch bytes if
+   needed; if stock already returns correct params for these suites, prove it from disassembly.
+3. **getPublicKeyAlgorithm** (`0x635e`): confirm C027/C023/003C land on RSA/ECDSA public-key
+   algorithm arms (not null) and patch if needed.
+4. **SHA256 digest/MAC setup** (`"SHA256"` literal/classref or existing digest class): verify
+   the SHA-256 MAC path resolves on 1098; include any required literal/classref/data patch.
+5. Finish: maxStack/maxLocals bumps (cave_ske/cave_cke/keyex hosts), `cave_ext` SNI-preservation
+   final check, integrated `m1_assemble_1098_v9.py` (or v10), `patch_image_1098.py` with exact
+   prechecks for ALL code+data patches (including the net-zero fixup/classRef patch and priority/
+   baseline patches), `validate_m1_1098_v9.py` (all handlers stack/CF/branch, cave fit, SKE/CKE
+   switch repoints, data reparse 31784, NIST/TLS/record logic, M1 33/33 + full profile patch
+   set), final patch table/report/mirrors/status/AGENT_SYNC. Mark READY only if all validate.

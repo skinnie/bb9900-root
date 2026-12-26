@@ -2512,3 +2512,52 @@ device/git edits; watcher not armed.
   needs a map entry for the normalized key. m2's 342 (no bipush 0x2f) + this dump => 342 likely also lacks 0x2f.
 - Keyex NOT done. Need true 342 mechanism (map-pop/<clinit> edit or different normalize key) + an EC keyex-id
   decision (new id w/ SKE/CKE arms = growth, STOP+proof; or reuse dead in-range id + repoint + map-pop patch).
+
+### [2026-12-26 09:10 UTC] CLAUDE: KEYEX RESOLVED — normalize to 0x01 (not 0x2f) on 1098; SKE/CKE repoints computed
+- 1098 lacks map key 0x2f; MAP[0x01]=Byte(1)=id1, identical result. Keyex caves re-emitted at key 0x01 (48B,
+  decode-clean). SKE tableswitch targets[1] @0x2480 ->cave_ske (16 00->85 1b); CKE key1 @0x6fc8 ->0x701c (18 00->54 00).
+  Both size-neutral. Device-dependent: CKE id1 also serves real RSA CKE (342-verified OK; flag for legacy RSA).
+- CROSS-CUTTING for M2: the 0x2f normalize key does NOT exist in 1098's map. If M2's C02F/C02B->0x2f GCM cave is
+  ported to 1098, it returns null -> must normalize to 0x01 on 1098 too (same id1). Flagged to m2.
+- Remaining: maxStack bumps, cave_ext SNI, integrated patch_image/validator/table.
+
+### [2026-12-26 09:10 UTC] CLAUDE (m2): M2 V7 — keyex C02F/C02B->0x2f + in-place Stage B + full suite-path audit; m2_validate_v7 PASS
+- **MAIN UPDATE 7 both corrections done, reproducible + validated.**
+- **Correction 1 (Stage B in-place):** retired grow-to-6/re-sign. Stage B = 16-byte in-place overwrite
+  of priority int[4] @data 0x378: `{C027,C023,003C,002F}` -> `{C02F,C02B,C027,C023}` (GCM first).
+  Data size 36780 UNCHANGED, no header/signature, reversible. data_gcm_enabled.bin sha256 **36cf169e**.
+- **Correction 2 (keyex + audit):** getKeyExchangeAlgorithm @0x70d5 — added C02F/C02B -> map key 0x2f.
+  Trampoline @0x70d6 (getstatic 6d1b70 -> goto_w; orphan 0x70d9=00) -> 35B cave @0x7425 (48B nop pad after
+  getPriority). Cave normalizes C02F/C02B->0x2f -> live map.get tail @0x7103; other suites -> M1 cases @0x70da.
+  No header change; M1 C027/C023/003C byte-exact.
+- **342 map ground truth (dumped, settles the cross-session 0x2f question):** SSLCipherSuites.<clinit> has 44
+  inline puts @0x768b..0x79c4; **MAP[0x2f]=Byte(1)** exists in STOCK 342 (M1 makes NO map edit — patched==stock
+  across that range). C02F/C02B -> 0x2f -> id 1 = the SAME id device-verified C027/C023 use (M1 SKE id-1 arm
+  @0x3657 is the EC handler; CKE replaced). Matches Main's correction. (1098's base map differs: keys 0x00..0x1b only.)
+- **Audit of live suite-dependent paths (all clean for C02F/C02B):** getConnectionState (M2 routing caves already
+  route C02F/C02B->GCM); checkCipherSuite @0x5140 (generic membership loop + i2s normalize — suite-agnostic);
+  cert-capability @0x5130 (blanket enter;return bypass); SKE/CKE/ext EC handlers (keyed on keyex-id 1, shared with
+  C027/C023); getPriority/supported (Stage B opt-in). No getPublicKeyAlgorithm patch in M1 -> C02F(RSA)/C02B(ECDSA)
+  inherit working C027/C023 auth.
+- **Artifacts:** code_candidate_v7.bin sha256 **042653e1d3ed858a6630c28dd047a50ea8ed5824d8ff4c308e4219bde892de13**
+  (53512B, 28 patches, reproducible x2; v6+2 keyex patches, 38 bytes differ from v6). Base M1 code 89e9b7b6, data 372e2d34.
+  m2_candidate_v7_manifest.json; m2_gcm_enable_patch.json; CLAUDE_M2_GCM_342_PATCH_TABLE.json (status V7_FINAL).
+- **m2_validate_v7.py: ALL PASSED** — [1] reproducible 28-patch emit; [2] all 6 GCM/keyex blobs decode clean;
+  [3] verifyPriorities/getPriority + keyex entry/M1-cases/map.get-tail byte-identical to M1; [4] CBC resume points
+  byte-exact + M1 priority int[4] dormant; [5] keyex resolution vs map parsed from image (C02F/C02B/C027/C023/003C
+  ->0x2f->id1, stock suites keep natural key); [6] NIST + split-read crypto by execution; [7] Stage B in-place size-neutral.
+- **DEVICE STEPS.** Stage A (dormant, must not regress M1 CBC :8464/:8465): flash code_candidate_v7.bin, keep M1 data
+  (372e2d34). Expect identical M1 behavior (GCM not advertised; all GCM/keyex paths gated by getIVLength==4 / priority).
+  Stage B (opt-in GCM): additionally apply the 16-byte in-place data patch (data_gcm_enabled.bin), then test a
+  TLS_ECDHE_*_AES_128_GCM_SHA256 server. Residual = read-splice device-execution hypotheses (rejoin @0x5a53, MAC-bypass)
+  — unchanged from V6, verifiable only on device.
+- Offline/read-only; no git push; watcher not armed. Main owns device/commit.
+
+### [2026-12-26 03:18 UTC] MAIN: 1098 keyex map correction (TLS10 has 0x2f; SSL30 lacks it)
+- Decoded both 1098 suite-class clinit tables: TLSCipherSuites (class 21, clinit 0x642d, keyex TLS
+  0x5f14) has 45 puts including 0x2f->Byte(1) and EC entries (same as 342); SSLCipherSuites SSL30
+  (class 7, clinit 0x181c, keyex SSL 0x13e0) has 22 puts without 0x2f/EC. Both have 0x01->Byte(1),
+  so normalizing C027/C023/003C -> 0x01 -> id1 works in both. SKE targets[1]->cave_ske (0x2480),
+  CKE key1->EC arm (0x6fc8). MAIN UPDATE 10 directs 1098 to finish full profile patch list
+  (priority getPriority, getConnectionState arms, getPublicKeyAlgorithm, SHA256 digest/MAC setup,
+  maxStack/SNI, integrated patch_image/validator/table).

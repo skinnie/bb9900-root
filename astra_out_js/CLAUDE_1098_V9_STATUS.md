@@ -158,3 +158,16 @@
   (c) SKE default-vs-arm repoint for that id; (d) 342's all-3-suites->0x2f simplification validity on 1098.
   NEXT: trace 1098 KEY_EXCHANGE_MAP <clinit> + 342 cross-check -> then SKE repoint, maxStack, validator, table.
   All handler bodies + repack + data patch remain byte-final/net-zero. NOT READY. Watcher re-armed.
+
+- [2026-12-26 09:10 UTC] MAIN UPDATE 9 — KEYEX FULLY RESOLVED (map mechanism pinned, switch repoints computed).
+  342 stock map has MAP[0x2f]=Byte(1); 1098 lacks 0x2f but MAP[0x01]=Byte(1) (key_exchange_map_1098.md). The
+  lookup RESULT (Byte(1)=keyex-id 1) is all that matters -> normalize EC suites C027/C023/003C to key 0x01,
+  NO map-population patch, NO new keyex-id. id1 chosen: has arms in BOTH switches (proper EC ids 12/16/17 have
+  CKE arms but NO SKE arm; SKE table only covers 0..11).
+  Keyex caves re-emitted at key 0x01 (48B each, decode-clean, goto_w->0x5f1a/0x13e6). Companion size-neutral
+  switch repoints: SKE tableswitch@0x2477 targets[1] @0x2480 16 00->85 1b (->cave_ske 0x4005; safe, RSA id1 sends
+  no SKE); CKE lookupswitch@0x6fc3 key1 @0x6fc8 18 00->54 00 (->EC arm 0x701c->cave_cke). FLAGGED device-dependent:
+  real RSA(id1) CKE also routes to cave_cke; 342 device-verified acceptable; legacy RSA CBC interop would need a
+  suite-discriminating branch in cave_cke.
+  REMAINING to READY: maxStack/maxLocals bumps (cave_ske/cke EC object build; keyex entries ->3 per v9); cave_ext
+  SNI final check; integrated patch_image + validator + patch table. All handler bodies + data patch stay byte-final/net-zero.

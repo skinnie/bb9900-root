@@ -1,10 +1,27 @@
 #!/usr/bin/env python3
 """Assemble 1098 getKeyExchangeAlgorithm normalization caves (TLS + SSL), byte-final.
 
-MAIN UPDATE 7 approach: do NOT give the cave its own map.get/checkcast (which would need new
+MAIN UPDATE 7/9 approach: do NOT give the cave its own map.get/checkcast (which would need new
 fixup registration). Instead the cave only NORMALIZES the lookup key for the M1 ECDHE suites
-(C027/C023/003C -> key 0x2f) and then `goto_w` back to the ORIGINAL method's live
+(C027/C023/003C -> key 0x01) and then `goto_w` back to the ORIGINAL method's live
 `map.get; checkcast; areturn` tail, reusing the already-registered fixup sites unchanged.
+
+KEY CHOICE (MAIN UPDATE 9, verified): 342's stock map has MAP[0x2f]=Byte(1) so 342-M1 normalizes
+to 0x2f -> keyex-id 1. 1098's stock map LACKS 0x2f (keys 0x00..0x1b only) but has MAP[0x01]=Byte(1)
+(key_exchange_map_1098.md). Since the lookup RESULT (Byte(1)) is all that matters, normalizing to
+0x01 yields the identical keyex-id 1 with NO map-population patch. id 1 is chosen because it has
+arms in BOTH switches (SKE tableswitch id1 @0x2496, CKE lookupswitch key1); the "proper" EC ids
+12/16/17 have CKE arms but NO SKE arm (SKE table only covers 0..11).
+
+Companion CODE patches (size-neutral, NOT in this file -- see repack_codepatch_1098.md):
+  SKE tableswitch @0x2477: repoint targets[1] (id1) disp -> cave_ske. (Do NOT patch arm 0x2496 in
+    place: ids 3,4 also target it.) Safe: id1=RSA sends no ServerKeyExchange, so the id1 SKE arm is
+    only reached by the normalized EC suites.
+  CKE lookupswitch @0x6fc3: repoint key1 disp -> EC arm 0x701c (-> cave_cke).
+  NOTE/device-dependent: real RSA-keyex (id1) suites also send ClientKeyExchange; repointing CKE
+    key1 -> cave_cke routes their CKE to the EC handler. Device-verified acceptable on 342 (device
+    negotiates the EC suites). If legacy RSA CBC must still interoperate, cave_cke needs a
+    suite-discriminating branch -- flagged, not silently assumed.
 
 getKeyExchangeAlgorithm is tiny (TLS 0x5f14..0x5f21, SSL 0x13e0..0x13ed):
     enter_narrow ; getstatic MAP ; iload_0 ; map.get(01 ff ff 02) ; checkcast(c2 ff ff) ; areturn
@@ -13,8 +30,7 @@ with `goto_w CAVE` (3 B). The cave re-does getstatic (direct, 6d.. not a fixup) 
 normalization, leaving [MAP, key] on the stack, then `goto_w TAIL` (the original map.get).
 
 getstatic bytes are copied verbatim from the original (direct classref-offset operand, verified
-NOT in any fixup table). The normalized key 0x2f (ECDHE) and the MAP having a 0x2f->ECDHE entry
-are runtime/device-dependent (KEY_EXCHANGE_MAP contents) -> listed as device-dependent.
+NOT in any fixup table). The normalized key 0x01 maps (stock 1098) to Byte(1) = keyex-id 1; see key_exchange_map_1098.md.
 
 C027/C023/003C are compared as i2s sign-extended shorts (iipush of the signed value), exactly
 as the base method compares suite ids.
@@ -44,7 +60,7 @@ def asm(variant, cave_base):
         for x in xs: b.append(x)
 
     e(*V['getstatic'])                 # getstatic MAP   (direct)
-    # three suite checks: if suite==Cxxx -> key=0x2f ; goto END
+    # three suite checks: if suite==Cxxx -> key=0x01 ; goto END
     # layout mirrors the verified v9 cave but END is a goto_w back to the live tail
     # We assemble forward and patch the short gotos to END, and the final goto_w to TAIL.
     goto_fixups = []                   # (pos_of_goto_operand, 'END')
@@ -52,8 +68,8 @@ def asm(variant, cave_base):
         e(0x37, 0x72)                  # iload_0 ; i2s
         # iipush <suite as the base method encodes it>
         b.extend(_iipush_short(suite))
-        e(0x94, 0x05)                  # if_icmpne +5  (skip bipush0x2f + goto)  -> next check
-        e(0x24, 0x2f)                  # bipush 0x2f   (normalized ECDHE key)
+        e(0x94, 0x05)                  # if_icmpne +5  (skip bipush0x01 + goto)  -> next check
+        e(0x24, 0x01)                  # bipush 0x01   (1098 id-1 map key; map[0x01]=Byte(1))
         gp = len(b); e(0xa1, 0x00)     # goto END (s8, patched)
         goto_fixups.append(gp)
     e(0x37, 0x72)                      # default: iload_0 ; i2s   (key = suite)
