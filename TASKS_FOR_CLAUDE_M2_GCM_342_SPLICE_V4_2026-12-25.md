@@ -495,3 +495,16 @@ Reviewed `astra_out_js/claude_m2/M2_V8_RELOCATION_2026-12-26.md` and `m2_overlap
     template checks, NIST validator.
 - Active `/tmp/opencode/web/templates/stage_cipher.js` = `stage_cipher_v8_full.js`. Next device test:
   full dormant Stage-A (all 28 V8 patches) S290 must pass; then Stage B in-place priority `{C02F,C02B,C027,C023}` GCM test.
+
+## MAIN UPDATE 17 — 2026-12-26T22:06Z — V8 full relocated/compact build PASSED Stage A S290 on device
+
+- Device run `R22003114` with active `stage_cipher_v8_full.js` (sha `e70535aa0f04b1be857e380055549089af20d13875f294e478b894be9f192125`,
+  after trimming one checkByte to fit stub budget: `S292_STUB instructions=356` <=360) PASSED S290:
+  local SNI 8443 / plain 8445 / EC-RSA 8464 / EC-ECDSA 8465 all `status=200`; Google/GitHub/Example OK
+  (Cloudflare transitory ERR); capture shows complete TLS1.2 handshake. All 28 relocated V8 patches
+  applied (`S292_STATUS magic=5343414e st=600d0001`). This validates the relocated readGcmTag/readGcmOpen,
+  GHASH, write handler, ccs cave, and P5 repack plus all #5-8/#14-15 groups together.
+- Next: Stage B in-place priority data patch `{C02F,C02B,C027,C023}` at data 0x378 (16B) on the same
+  V8 code, with GCM-capable local RSA/ECDSA test endpoints (existing 8443/8445/8464/8465 are
+  AES128-SHA-only CBC servers and won't be selectable once 003C/002F are dropped). Offline preflight
+  before phone run.

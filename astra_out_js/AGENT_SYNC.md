@@ -2808,3 +2808,6 @@ device/git edits; watcher not armed.
 ### [2026-12-26 21:18 UTC] MAIN: M2 V8 relocated/compact build + template ready; all offline checks PASS
 - Implemented P5 repack: GHASH 0x50fe/0x510c, readGcmOpen 0x51fa/0x5208, readGcmTag compact 314B 0x52ba/0x52c8, write-output 0x5402, ccs cave 0x5463, write-crypto 0x5493, read-splice 0x55d7; tokens/tramps updated; checkCipherSuite live header/stackmap + class18 clinit preserved.
 - Candidate sha256 82f71c632ede09d8abc0c3b996565cb55740838d96ce4c6a1985612ff695dd2e; validator m2_validate_v8.py ALL PASS; template stage_cipher_v8_full.js staged as active stage_cipher.js. Ready for full Stage-A device test.
+
+### [2026-12-26 22:06 UTC] MAIN: V8 relocated full build PASSED device Stage A S290
+- `stage_cipher_v8_full.js` (stub 356/360) applied all 28 V8 patches; S290 local SNI/plain/EC-RSA/EC-ECDSA all 200, Google/GitHub/Example OK, full TLS1.2 capture. Stage B GCM priority prep next.

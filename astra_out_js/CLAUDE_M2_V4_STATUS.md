@@ -207,3 +207,8 @@ validator/offline template segments. Phone paused until fixed full-GCM candidate
   updated tokens/trampolines, preserved checkCipherSuite header/stackmap + class18 clinit.
 - `m2_validate_v8.py` ALL PASS (8 checks incl. relocated read oracle 30/30 + 30/30, NIST validation).
 - Active template `stage_cipher.js` = `stage_cipher_v8_full.js`; ready for full Stage-A device test.
+
+## MAIN UPDATE 17 — 2026-12-26T22:06Z — V8 full relocated build PASSED device Stage A S290
+- Active `stage_cipher_v8_full.js` (sha256 `e70535aa…192125`; stub 356/360) cleanly applied all 28 V8
+  patches and passed S290: local SNI/PLAIN/EC-RSA/EC-ECDSA all 200, Google/GitHub/Example OK, full
+  TLS1.2 capture. Next: Stage B priority `{C02F,C02B,C027,C023}` + GCM-capable local test endpoints.
