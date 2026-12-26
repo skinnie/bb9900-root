@@ -2804,3 +2804,7 @@ device/git edits; watcher not armed.
 ### [2026-12-26 20:55 UTC] MAIN: plus_connstate (#5-8) PASSED S290; bisection complete, only readGcmTag #20-21 culprit
 - Device run on stage_cipher_m2_plus_connstate.js: all local HTTPS probes status 200, public Google/GitHub/Example OK, full TLS1.2 capture.
 - Combined with plus_ctr pass: only M2 #20-21 (readGcmTag overwriting TLSCipherSuites live methods) reproduces pre-ClientHello abort. Next offline task: relocate readGcmTag/readGcmOpen into safe space and rebuild.
+
+### [2026-12-26 21:18 UTC] MAIN: M2 V8 relocated/compact build + template ready; all offline checks PASS
+- Implemented P5 repack: GHASH 0x50fe/0x510c, readGcmOpen 0x51fa/0x5208, readGcmTag compact 314B 0x52ba/0x52c8, write-output 0x5402, ccs cave 0x5463, write-crypto 0x5493, read-splice 0x55d7; tokens/tramps updated; checkCipherSuite live header/stackmap + class18 clinit preserved.
+- Candidate sha256 82f71c632ede09d8abc0c3b996565cb55740838d96ce4c6a1985612ff695dd2e; validator m2_validate_v8.py ALL PASS; template stage_cipher_v8_full.js staged as active stage_cipher.js. Ready for full Stage-A device test.

@@ -474,3 +474,24 @@ Reviewed `astra_out_js/claude_m2/M2_V8_RELOCATION_2026-12-26.md` and `m2_overlap
   for final GCM build. #14-15/#5-8 remain latent live-method overwrite debt (not pre-ClientHello fatal).
 - Next: offline relocation of readGcmTag (#20-21) and readGcmOpen (#22-23) into safe space with updated
   call tokens + validator; then rebuild/retest full dormant Stage A and finally Stage B GCM.
+
+## MAIN UPDATE 16 — 2026-12-26T21:18Z — M2 V8 relocated/compact build emitted; offline validation ALL PASS; staged for full Stage-A device test
+
+- Main implemented V8 relocation (no worker; prior worker safeguard-aborted):
+  - `m2_handlers.py`: added compact `build_read_gcm_tag_compact` (314B vs 341B; arraycopy type/ver +
+    short locals) and token-override parameters on write/read builders (defaults preserve v7).
+  - `m2_patch_image.py`: added `--emit-v8` with P5 repack:
+    `GHASH hdr/body 0x50fe/0x510c`; `readGcmOpen hdr/body 0x51fa/0x5208`; `readGcmTag hdr/body
+    0x52ba/0x52c8`; `write-output 0x5402`; `ccs cave 0x5463`; `write-crypto 0x5493`;
+    `read-splice 0x55d7`. Tokens: GHASH `07 12 0c 51`, readTag `07 12 c8 52`, readOpen `07 12 08 52`;
+    trampolines write `0x5df9->0x5493`, read `0x596f->0x55d7`, ccs `0x548f->0x5463`.
+  - Preserved live `checkCipherSuite` stackmap/header + class18 `<clinit>`; full diff coverage audited.
+  - Candidate: `code_candidate_v8.bin` sha256 `82f71c632ede09d8abc0c3b996565cb55740838d96ce4c6a1985612ff695dd2e`
+    (53512B, 28 patches); manifest `astra_out_js/claude_m2/m2_candidate_v8_manifest.json`.
+  - Template: `astra_out_js/claude_m2/stage_cipher_v8_full.js` (28 M2 segments, updated prechecks;
+    render syntax PASS; all 19 new code-page checkBytes match candidate; stub est <360).
+  - `m2_validate_v8.py`: ALL PASS — reproducible emit, diff coverage, decode+branch targets, headers/P5
+    non-overlap, protected regions, relocated read split execution 30/30 decrypt+seq++ & 30/30 tamper,
+    template checks, NIST validator.
+- Active `/tmp/opencode/web/templates/stage_cipher.js` = `stage_cipher_v8_full.js`. Next device test:
+  full dormant Stage-A (all 28 V8 patches) S290 must pass; then Stage B in-place priority `{C02F,C02B,C027,C023}` GCM test.

@@ -48,12 +48,13 @@ REGION_C = 0x54be   # findDHKeyPair body, 332B  -> write crypto half
 REGION_B = 0x539d   # checkForDH body, 228B     -> write output half
 
 
-def build_write_part1(c_base=REGION_C, b_base=REGION_B):
+def build_write_part1(c_base=REGION_C, b_base=REGION_B, ghash_call=None):
     """Write handler crypto half (Region C @0x54be). Inline in write's frame.
     Entry test (GCM?), CBC-reproduce path, build cb/ct via CTR, H, E(J0), ghashIn,
     S via GHASH, tag=S^E(J0). Ends: goto_w b_base (stack empty after tag loop).
     Leaves for part2: l9=buf(AAD+hdr), l14=ct, l18=S(tag), l4=len."""
     a = Asm(c_base)
+    ghash_call = ghash_call or GHASH_CALL
     # entry: this.fld28.getIVLength()==4 ?  (getIVLength slot12 = de30)
     a.aload(0); a.b += bytes([0x63, 0x1c, 0xde, 0x30]); a.iconst(4); a.if_icmpeq('gcm')
     # CBC path: reproduce original 0x5df9 (aload_2;iload_3;aload_9) and rejoin 0x5dfd
@@ -88,7 +89,7 @@ def build_write_part1(c_base=REGION_C, b_base=REGION_B):
         if shift: a.iconst(shift); a.op('iushr')
         a.op('i2b'); a.op('bastore')
     a.iconst(16); a.b += bytes([0xa5, 0x02]); a.astore(18)                    # S
-    a.aload(16); a.aload(17); a.aload(18); a.b += GHASH_CALL
+    a.aload(16); a.aload(17); a.aload(18); a.b += ghash_call
     a.iconst(0); a.istore(26)                                                 # tag xor
     a.label('xor')
     a.iload(26); a.iconst(16); a.if_icmpge('xend')
@@ -347,18 +348,71 @@ def build_read_gcm_tag(base=READGCM_TAG_ENTRY):
     return a.resolve()
 
 
-def build_read_gcm_open_core(base=READGCM_ENTRY):
+
+def build_read_gcm_tag_compact(base, ghash_call=None):
+    """Compact readGcmTag (same math/contract as build_read_gcm_tag) for relocation:
+    arraycopy type/ver from fld8[0..2] and pack int locals into short slots 6/7/8."""
+    a = Asm(base)
+    ghash_call = ghash_call or GHASH_CALL
+    a.op('enter')
+    a.aload(1); a.op('arraylength'); a.istore(3)
+    a.iload(3); a.iconst(24); a.op('isub'); a.istore(4)
+    a.aload(0); a.b += bytes([0x63,0x1b,0xde,0x80]); a.astore(5)
+    a.aload(0); a.b += bytes([0x63,0x1b,0xde,0x78,0xde,0x10]); a.astore(6)
+    a.iconst(16); a.b += bytes([0xa5,0x02]); a.astore(10)
+    a.iconst(16); a.b += bytes([0xa5,0x02]); a.astore(9)
+    a.aload(5); a.aload(10); a.iconst(0); a.aload(9); a.iconst(0); a.b += AES_CALL
+    a.iconst(16); a.b += bytes([0xa5,0x02]); a.astore(13)
+    _acopy(a, AL(6), IC(0), AL(13), IC(0), IC(4))
+    _acopy(a, AL(1), IC(0), AL(13), IC(4), IC(8))
+    a.aload(13); a.iconst(15); a.iconst(1); a.op('bastore')
+    a.iconst(16); a.b += bytes([0xa5,0x02]); a.astore(14)
+    a.aload(5); a.aload(13); a.iconst(0); a.aload(14); a.iconst(0); a.b += AES_CALL
+    # nblk -> l8 (short-lived), ghlen -> l7
+    a.iload(4); a.iconst(15); a.op('iadd'); a.iconst(4); a.op('iushr'); a.istore(8)
+    a.iconst(16); a.iload(8); a.op('imul'); a.iconst(16); a.op('iadd'); a.iconst(16); a.op('iadd'); a.istore(7)
+    a.iload(7); a.b += bytes([0xa5,0x02]); a.astore(11)
+    a.aload(0); a.b += bytes([0x63,0x05]); a.istore(8)   # seq -> l8 (nblk dead)
+    for i, sh in ((4, 24), (5, 16), (6, 8), (7, 0)):
+        a.aload(11); a.iconst(i); a.iload(8)
+        if sh: a.iconst(sh); a.op('iushr')
+        a.op('i2b'); a.op('bastore')
+    # type/ver from fld8[0..2] via arraycopy -> ghIn[8..10]
+    _acopy(a, lambda a: (a.aload(0), a.b.extend(bytes([0x63,0x08]))), IC(0), AL(11), IC(8), IC(3))
+    a.aload(11); a.iconst(11); a.iload(4); a.iconst(8); a.op('iushr'); a.op('i2b'); a.op('bastore')
+    a.aload(11); a.iconst(12); a.iload(4); a.op('i2b'); a.op('bastore')
+    _acopy(a, AL(1), IC(8), AL(11), IC(16), IL(4))
+    a.aload(11); a.iload(7); a.iconst(9); a.op('isub'); a.iconst(104); a.op('bastore')
+    for shift, back in ((16, 3), (8, 2), (0, 1)):
+        a.aload(11); a.iload(7); a.iconst(back); a.op('isub')
+        a.iload(4); a.iconst(3); a.op('ishl')
+        if shift: a.iconst(shift); a.op('iushr')
+        a.op('i2b'); a.op('bastore')
+    a.iconst(16); a.b += bytes([0xa5,0x02]); a.astore(12)
+    a.aload(9); a.aload(11); a.aload(12); a.b += ghash_call
+    # k -> l6 (iv4 l6 dead after initial copy)
+    a.iconst(0); a.istore(6)
+    a.label('t'); a.iload(6); a.iconst(16); a.if_icmpge('te')
+    a.aload(2); a.iload(6)
+    a.aload(12); a.iload(6); a.op('baload'); a.aload(14); a.iload(6); a.op('baload'); a.op('ixor')
+    a.op('bastore'); a.iinc(6, 1); a.goto('t')
+    a.label('te')
+    a.op('return')
+    return a.resolve()
+
+def build_read_gcm_open_core(base=READGCM_ENTRY, tag_call=None):
     """int readGcmOpen(this=l0, body=l1, _dummy=l2): ctlen=len-24; call readGcmTag; constant-
     time compare to body[len-16..]; on fail -1; else CTR-decrypt in place to body[0..ctlen];
     seq++ (fld5); return ctlen. Core half; callable 07 0d 05 26 (class13 @0x2605, 252B).
     locals: 3 len,4 ctlen,5 eng,6 iv4,7 cb,8 ct,17 diff,18 k,20 tag16."""
     a = Asm(base)
+    tag_call = tag_call or READGCM_TAG_CALL
     a.op('enter')
     a.aload(1); a.op('arraylength'); a.istore(3)
     a.iload(3); a.iconst(24); a.op('isub'); a.istore(4)
     a.iload(4); a.ifge('ck1'); a.goto_w('fail'); a.label('ck1')
     a.iconst(16); a.b += bytes([0xa5, 0x02]); a.astore(20)                           # tag16
-    a.aload(0); a.aload(1); a.aload(20); a.b += READGCM_TAG_CALL                     # readGcmTag(this,body,tag16)
+    a.aload(0); a.aload(1); a.aload(20); a.b += tag_call                     # readGcmTag(this,body,tag16)
     a.iconst(0); a.istore(17); a.iconst(0); a.istore(18)
     a.label('cmp'); a.iload(18); a.iconst(16); a.if_icmpge('cmpend')
     a.iload(17)
@@ -390,20 +444,21 @@ READ_SPLICE_CAVE = 0x5303         # checkCertificateType body (86B, P5, same pag
 READ_GCM_REJOIN  = 0x5a53         # DEVICE HYPOTHESIS: post-MAC finalize (stream-push + return)
 READ_BADMAC      = 0x5aaf         # bad_record_mac athrow
 
-def build_read_splice_cave(base=READ_SPLICE_CAVE):
+def build_read_splice_cave(base=READ_SPLICE_CAVE, open_call=None):
     """Inline test cave for the read splice (reached by goto_w from 0x596f, read's frame).
     CBC/non-GCM: reproduce the original decryptor call and rejoin 0x5977 (byte-exact).
     GCM: call readGcmOpen(this,body,dummy) -> l3; on -1 route to bad_record_mac; else set
     l7:=ctlen and rejoin read's finalize past the MAC-verify block.
     DEVICE HYPOTHESES (see design doc): rejoin @0x5a53, MAC-block bypass, l7 contract, alert state."""
     a = Asm(base)
+    open_call = open_call or READGCM_CALL
     # test: this.fld27.getIVLength()==4 ?  (getIVLength slot12 = de30)
     a.aload(0); a.b += bytes([0x63, 0x1b, 0xde, 0x30]); a.iconst(4); a.if_icmpeq('rgcm')
     # CBC: reproduce original 0x596f (aload_6; aload(8); invokevirtual 01 04 00 02; istore_3)
     a.b += bytes([0x45]); a.aload(8); a.b += bytes([0x01, 0x04, 0x00, 0x02]); a.istore(3)
     _gotow(a, READ_SPLICE_RESUME)
     a.label('rgcm')
-    a.aload(0); a.aload(8); a.aload(0); a.b += READGCM_CALL; a.istore(3)   # readGcmOpen(this,body,dummy)->l3
+    a.aload(0); a.aload(8); a.aload(0); a.b += open_call; a.istore(3)   # readGcmOpen(this,body,dummy)->l3
     a.iload(3); a.ifge('rok'); _gotow(a, READ_BADMAC)                      # -1 -> bad_record_mac
     a.label('rok')
     a.iload(3); a.istore(7)                                               # l7 := ctlen (device hypothesis)

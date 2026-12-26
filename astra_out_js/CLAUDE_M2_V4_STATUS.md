@@ -200,3 +200,10 @@ validator/offline template segments. Phone paused until fixed full-GCM candidate
   full TLS1.2 capture). Bisection complete: only M2 #20-21 (readGcmTag) is pre-ClientHello fatal;
   #14-15 and #5-8 pass. Next offline work: relocate readGcmTag #20-21 and readGcmOpen #22-23 off live
   methods, rebuild full candidate/validator/template segments.
+
+## MAIN UPDATE 16 — 2026-12-26T21:18Z — V8 relocated/compact candidate + template ready; all offline checks PASS
+- `code_candidate_v8.bin` sha256 `82f71c632ede09d8abc0c3b996565cb55740838d96ce4c6a1985612ff695dd2e` (28 patches);
+  relocated GHASH/readGcmOpen/readGcmTag/write/ccs/read-splice into P5 dead spans, compact readTag 314B,
+  updated tokens/trampolines, preserved checkCipherSuite header/stackmap + class18 clinit.
+- `m2_validate_v8.py` ALL PASS (8 checks incl. relocated read oracle 30/30 + 30/30, NIST validation).
+- Active template `stage_cipher.js` = `stage_cipher_v8_full.js`; ready for full Stage-A device test.
