@@ -110,7 +110,8 @@ def routing_default_patches(code, comp):
 
 if __name__ == '__main__':
     code = open(CUR_CODE, 'rb').read()
-    V9 = ('--emit-v9' in sys.argv)
+    V10 = ('--emit-v10' in sys.argv)
+    V9 = ('--emit-v9' in sys.argv) or V10
     V8 = ('--emit-v8' in sys.argv) or V9
     print("== M2 staging on current M1 image ==")
     print(f"  {CUR_CODE} ({len(code)} B)")
@@ -179,7 +180,7 @@ if __name__ == '__main__':
         print("  Safe to stage: GCM unreachable (not in priority). Confirms M1 still works and")
         print("  that P7 cave bytes land correctly, without touching the live CBC/record path.")
 
-    if any(f in sys.argv for f in ('--emit-v3', '--emit-v4', '--emit-v5', '--emit-v6', '--emit-v7', '--emit-v8', '--emit-v9')):
+    if any(f in sys.argv for f in ('--emit-v3', '--emit-v4', '--emit-v5', '--emit-v6', '--emit-v7', '--emit-v8', '--emit-v9', '--emit-v10')):
         # V3 candidate: routing (P7) + corrected conn-state caves (P2) + trampolines +
         # verifyCert caller-skip + M1 checkCipherSuite cave relocation. GCM still DORMANT
         # (no priority). Conn-state trampolines at 0x23ef/0x22d9 are live but fall back to
@@ -227,7 +228,7 @@ if __name__ == '__main__':
         put(V3.CCS_TRAMPOLINE_AT, ccs_tramp, "ccs-trampoline",
             expect=bytes([0x0e, 0xa2, 0xaf, 0xfc]))
         ver = 'v3'
-        if any(f in sys.argv for f in ('--emit-v4', '--emit-v5', '--emit-v6', '--emit-v7', '--emit-v8', '--emit-v9')):
+        if any(f in sys.argv for f in ('--emit-v4', '--emit-v5', '--emit-v6', '--emit-v7', '--emit-v8', '--emit-v9', '--emit-v10')):
             # V4 addition: repurpose verifyCert @0x5130 as the GHASH crypto method
             # (3-arg/void, matches proto=0x5fd7). Header patch + body. Dormant: the
             # caller is already skipped and no handler/GCM-suite calls it yet.
@@ -261,7 +262,7 @@ if __name__ == '__main__':
                             "removeCipherSuite), both 3-arg/void repurposed + header-patched. "
                             "Record handlers @0x539d/0x54be still pending (device-bound I/O).")
             ver = 'v4'
-        if any(f in sys.argv for f in ('--emit-v5', '--emit-v6', '--emit-v7', '--emit-v8', '--emit-v9')):
+        if any(f in sys.argv for f in ('--emit-v5', '--emit-v6', '--emit-v7', '--emit-v8', '--emit-v9', '--emit-v10')):
             # V5: GCM WRITE handler, inline in write(@0x5d15)'s frame, 2-cave split
             # (MAIN UPDATE 3 approved). Trampoline @0x5df9; crypto half in Region C
             # (findDHKeyPair @0x54be), output half in Region B (checkForDH @0x539d),
@@ -301,7 +302,7 @@ if __name__ == '__main__':
                             f"0x539d, goto_w-chained). write header maxLocals->28/maxStack->8. "
                             f"Dormant (getIVLength!=4 for CBC). READ handler pending device.")
             ver = 'v5'
-        if any(f in sys.argv for f in ('--emit-v6', '--emit-v7', '--emit-v8', '--emit-v9')):
+        if any(f in sys.argv for f in ('--emit-v6', '--emit-v7', '--emit-v8', '--emit-v9', '--emit-v10')):
             # V6: GCM READ handler, 2-callable split (MAIN UPDATE 5 regions) + read splice.
             #   readGcmTag  @0x7243 (class27 addCipherSuite, 395B) call 07 1b 43 72 -- void
             #   readGcmOpen @0x2605 (class13 getSupported, 252B)  call 07 0d 05 26 -- int
@@ -357,7 +358,7 @@ if __name__ == '__main__':
                             f"execution-validated; read splice {len(spl)}B @0x5303 trampoline @0x596f. "
                             f"Dormant. GCM rejoin @0x5a53 + MAC-bypass are device-execution hypotheses.")
             ver = 'v6'
-        if any(f in sys.argv for f in ('--emit-v7', '--emit-v8', '--emit-v9')):
+        if any(f in sys.argv for f in ('--emit-v7', '--emit-v8', '--emit-v9', '--emit-v10')):
             # V7 (MAIN UPDATE 7): add 0xC02F/0xC02B -> map key 0x2f in
             # TLSCipherSuites.getKeyExchangeAlgorithm @0x70d5, so the GCM suites resolve to
             # keyex-id 1 (342 MAP[0x2f]=Byte(1), verified by dumping the 44 inline <clinit>
@@ -403,7 +404,13 @@ if __name__ == '__main__':
                 man["note"] += (" V9: GCM-safe generateEncryptor (MAClen==0->NullEncryptor) + "
                                 "generateDecryptor (MAClen==0->NullDecryptor); j0 counter-carry fix in "
                                 "write-seal (copy 12 bytes then set j0[15]=1).")
-                ver = 'v9'
+                if V10:
+                    man["note"] += (" V10: GCM cipher-param block corrected: slot25=setIVSize(4) and "
+                                    "slot19=setKeyMaterialLength(16); V9 had those swapped, so "
+                                    "getIVSize stayed 16 and GCM record/kex paths did not activate.")
+                    ver = 'v10'
+                else:
+                    ver = 'v9'
             else:
                 ver = 'v8' if V8 else 'v7'
         out = OPENCODE + f'/code_candidate_{ver}.bin'

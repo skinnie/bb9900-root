@@ -12,11 +12,11 @@ TLSCipherSuiteFactory.getConnectionState @0x6db9
 SSLConnectionState-base setter slots (invokevirtual_short, argc=2) and meaning,
 decoded from the CBC/RC4/DES case blocks:
   slot16 (de41) setCipherAlgorithm(obj)   -- ldc algorithm constant (AES = ldc cc30)
-  slot25 (de65) setBlockSize(int)         -- AES=16, DES/3DES=8, RC4/NULL=0
+  slot25 (de65) setIVSize(int)            -- AES=16, DES/3DES=8, RC4/NULL=0; **GCM: 4**
   slot17 (de45) setCipherType(int)        -- 0=null 1=stream 2=block
   slot20 (de51) setExportable(int)        -- 1 weak/export, 0 strong
-  slot18 (de49) setKeyLength(int)         -- AES128=16 AES256=32 3DES=24 DES=8
-  slot19 (de4d) setIVLength(int)          -- CBC: = block size; **GCM: 4 (implicit IV)**
+  slot18 (de49) setKeySize(int)           -- AES128=16 AES256=32 3DES=24 DES=8
+  slot19 (de4d) setKeyMaterialLength(int) -- AES128=16 AES256=32; export expands 5->16/8; **GCM: 16**
   slot22 (de59) setMACLength(int)         -- NULL=0 MD5=16 SHA1=20; **GCM: 0**
   slot21 (de55) setMACAlgorithm(obj)      -- null for NULL/GCM; ldc for MD5/SHA1
 
@@ -52,11 +52,11 @@ def build_gcm_cipher_params(base=0, merge_addr=0x6f9b):
     Ends with goto_w to the switch2 merge point (0x6f9b in situ)."""
     a = Asm(base)
     a.aload(2); _ldc(a, AES_ALGO_LDC); _ivs(a, 16, 2)   # setCipherAlgorithm(AES)
-    a.aload(2); a.iconst(16); _ivs(a, 25, 2)            # setBlockSize(16)
+    a.aload(2); a.iconst(4);  _ivs(a, 25, 2)            # setIVSize(4) <-- GCM implicit IV
     a.aload(2); a.iconst(2);  _ivs(a, 17, 2)            # setCipherType(block)
     a.aload(2); a.iconst(0);  _ivs(a, 20, 2)            # setExportable(0)
-    a.aload(2); a.iconst(16); _ivs(a, 18, 2)            # setKeyLength(16)
-    a.aload(2); a.iconst(4);  _ivs(a, 19, 2)            # setIVLength(4)  <-- GCM
+    a.aload(2); a.iconst(16); _ivs(a, 18, 2)            # setKeySize(16)
+    a.aload(2); a.iconst(16); _ivs(a, 19, 2)            # setKeyMaterialLength(16)
     _gotow_abs(a, merge_addr)                           # goto_w 0x6f9b (switch2)
     return a.resolve()
 

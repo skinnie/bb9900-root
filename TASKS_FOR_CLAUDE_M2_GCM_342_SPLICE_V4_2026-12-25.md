@@ -566,3 +566,15 @@ Reviewed `astra_out_js/claude_m2/M2_V8_RELOCATION_2026-12-26.md` and `m2_overlap
   `astra_out_js/claude_m2/M2_V9_GCM_FIX_2026-12-26.md`.
 - Staging restored at `/tmp/opencode/web` (repo `src/tls_patch/web` + v9 cipher + Stage-B verify);
   local endpoints restarted. Ready for clean reboot + `/reentry?force=1` device run.
+
+## MAIN UPDATE 21 — 2026-12-26T23:55Z — V10: fix GCM IVSize/keyMaterial slots + connstate ifeq branches
+
+- V9 device test still failed at GCM probes with client stopping after CKE+CCS. Root cause review:
+  - M2 gcm_params set slot19 (setKeyMaterialLength) to4 and left slot25 (setIVSize) at16;
+    corrected to slot25=4, slot19=16 (`m2_record.py`). Without this, getIVSize()==4 is false
+    and GCM writer/conn-key paths never enter (plus key derivation wrong).
+  - `m2_splice_v3.py` conn-state caves used if_icmpeq (0x91) instead of ifeq (0x93) at four
+    single-int getClientMode branches; latent until IVSize=4 activates GCM branch. Fixed.
+- V10 candidate sha256 `eb4f289c67d382fa…` (30 patches, 53512B), template
+  `stage_cipher_v10_stageB.js` stub 314<=360; `m2_validate_v10.py` ALL PASS.
+- Active staging template updated to V10; endpoints already restarted. Ready for `/reentry?force=1`.

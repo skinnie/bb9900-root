@@ -230,3 +230,10 @@ validator/offline template segments. Phone paused until fixed full-GCM candidate
 - V9 candidate `d0c395bb…c3f58b7` (30 patches) + `stage_cipher_v9_stageB.js`; `m2_validate_v9.py`
   ALL PASS; write-seal oracle passes sizes through 4080 incl. 4064; report `M2_V9_GCM_FIX_2026-12-26.md`.
 - Staging server/local endpoints restored; next action: reboot phone + `/reentry?force=1` Stage B run.
+
+## MAIN UPDATE 21 — 2026-12-26T23:55Z — V10 GCM IV size + connstate branch fixes (offline PASS)
+- V9 device test still failed GCM. Found two more latent bugs: gcm_params modified wrong setter
+  (slot19 keyMaterialLength instead of slot25 IVSize; corrected IVSize=4/keyMaterialLength=16),
+  and connstate caves used if_icmpeq instead of ifeq at four single-int clientMode branches.
+- V10 candidate `eb4f289c67d382fa…` + template `stage_cipher_v10_stageB.js`; stub 314<=360;
+  `m2_validate_v10.py` ALL PASS. Active staging/cipher=v10; next: phone `/reentry?force=1`.

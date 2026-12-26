@@ -2829,3 +2829,6 @@ device/git edits; watcher not armed.
 ### [2026-12-26 23:35 UTC] MAIN: V9 GCM fix built offline (wrapper guards + J0 carry), device test ready
 - Root cause: M1 explicit-IV generateEncryptor called slot4 setIV(IV) on raw AESEncryptorEngine installed for GCM before write splice; generateDecryptor similarly wrapped raw engine. Astra also flagged J0 built after CTR mutation; fixed by copying 12 bytes to zeroed j0.
 - V9 candidate sha d0c395bb…c3f58b7 (30 patches), template stage_cipher_v9_stageB.js stub 314<=360; m2_validate_v9 ALL PASS; check_writer oracle passes sizes through 4080 incl. 4064/4080. Report M2_V9_GCM_FIX_2026-12-26.md; staging endpoints restored from src/tls_patch/web + repo tls12.
+
+### [2026-12-26 23:55 UTC] MAIN: V10 fixes GCM IV-size setter slot and connstate ifeq branches
+- V9 failed GCM because m2 gcm_params changed slot19 (keyMaterialLength) instead of slot25 (IVSize), leaving IVSize16 and breaking all GCM entry checks/key sizes; m2_splice_v3 four clientMode branches used if_icmpeq (0x91) instead of ifeq (0x93), latent until GCM branch active. Fixed both; V10 candidate eb4f289c…, validator ALL PASS, template v10 active (stub 314).

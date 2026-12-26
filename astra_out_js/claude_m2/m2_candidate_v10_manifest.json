@@ -1,0 +1,258 @@
+{
+  "base": "code_patched_cur.bin",
+  "base_code_sha256": "89e9b7b64ee680b1f32847c2f64fa19b519ea93dddbb7717d340730c132cf674",
+  "note": "V3 DEVICE-TEST CANDIDATE: P7 routing + P2 conn-state GCM engine caves + trampolines + verifyCert caller-skip + M1 checkCipherSuite cave relocation. GCM NOT advertised (dormant); conn-state falls back to CBC for non-GCM. Record handlers + crypto method NOT included yet (pending). Corrections: write site 0x23ef (not 0x23f0). V4: + GHASH @0x5130 (238B, verifyCert) + CTR @0x2790 (112B, removeCipherSuite), both 3-arg/void repurposed + header-patched. Record handlers @0x539d/0x54be still pending (device-bound I/O). V5: + GCM WRITE handler (inline, trampoline @0x5df9; crypto half 324B @Region C 0x54be, output half 97B @Region B 0x539d, goto_w-chained). write header maxLocals->28/maxStack->8. Dormant (getIVLength!=4 for CBC). READ handler pending device. V6: + GCM READ handler 2-callable split: readGcmTag 314B @0x7243 (07 1b 43 72) + readGcmOpen 178B @0x2605 (07 0d 05 26), execution-validated; read splice 40B @0x5303 trampoline @0x596f. Dormant. GCM rejoin @0x5a53 + MAC-bypass are device-execution hypotheses. V7: + getKeyExchangeAlgorithm C02F/C02B -> map key 0x2f (keyex-id 1): trampoline @0x70d6 -> 35B cave @0x7425, which reaches the live map.get tail @0x7103 (normalized) or M1's cases @0x70da (other suites). 342 MAP[0x2f]=Byte(1) verified; reuses M1 ECDHE SKE/CKE (id 1). M1 suites byte-exact. AUDIT of live suite-dependent paths: getConnectionState (M2 routing caves already C02F/C02B-aware), checkCipherSuite @0x5140 (generic membership loop + i2s normalize, suite-agnostic), cert-capability @0x5130 (blanket enter;return bypass), SKE/CKE/ext EC (keyed on keyex-id 1, shared with C027/C023), getPriority/supported (Stage B, separate opt-in). No getPublicKeyAlgorithm patch exists in M1, so C02F(RSA)/C02B(ECDSA) inherit the working C027/C023 auth. Dormant: GCM still not advertised until Stage B. V9: GCM-safe generateEncryptor (MAClen==0->NullEncryptor) + generateDecryptor (MAClen==0->NullDecryptor); j0 counter-carry fix in write-seal (copy 12 bytes then set j0[15]=1). V10: GCM cipher-param block corrected: slot25=setIVSize(4) and slot19=setKeyMaterialLength(16); V9 had those swapped, so getIVSize stayed 16 and GCM record/kex paths did not activate.",
+  "page_tokens": {
+    "7792": "P2B",
+    "11888": "CHB",
+    "15984": "VSC",
+    "20080": "P5B",
+    "24176": "P6B",
+    "28272": "P7B",
+    "32368": "P8B"
+  },
+  "patches": [
+    {
+      "off": 28310,
+      "tag": "routing:gcm_params",
+      "page_token": "P7B",
+      "orig": "4122de414123de654123de45412cde514123de494123de4da2ec004128d430de41",
+      "new": "4128cc30de41412404de65412402de454123de51412410de49412410de4da2e600",
+      "len": 33
+    },
+    {
+      "off": 28343,
+      "tag": "routing:cave1",
+      "page_token": "P7B",
+      "orig": "4123de65412cde45412cde51412405de49412410",
+      "new": "4072252fc0910b4072252bc09104a28a00a2cdff",
+      "len": 20
+    },
+    {
+      "off": 28363,
+      "tag": "routing:cave2",
+      "page_token": "P7B",
+      "orig": "de4da2cd004128d430de414123de65412cde4541",
+      "new": "4072252fc0910b4072252bc09104a28101a27401",
+      "len": 20
+    },
+    {
+      "off": 28308,
+      "tag": "switch-default",
+      "page_token": "P7B",
+      "orig": "bc00",
+      "new": "2300",
+      "len": 2
+    },
+    {
+      "off": 28751,
+      "tag": "switch-default",
+      "page_token": "P7B",
+      "orig": "0c00",
+      "new": "7cfe",
+      "len": 2
+    },
+    {
+      "off": 9985,
+      "tag": "connstate:write-cave",
+      "page_token": "P2B",
+      "orig": "9b2d21591f576b001900010502050e37db0d3a29930bb91a28cf061aff6101bc37db0d9027dc032df86e574104038f6e0158389c063842a79d144242a7",
+      "new": "40de302404943140b90303cf3f6300dec0930641de0ca10441de1006038f0802de8d403f6300dec0930641de1ca10441de20de89a28cfd40de10a2b6fc",
+      "len": 61
+    },
+    {
+      "off": 10046,
+      "tag": "connstate:read-cave",
+      "page_token": "P2B",
+      "orig": "2c7adc270123004242a72c7c37b5a1254242a72c7adc2701230042a72c7c513b389d0e423b423b2c7cafb57804ffa1f0423837b5414204039a6e021fa3",
+      "new": "40de302404943140b90303cf3f6300dec0930641de10a10441de0c06038f0802de91403f6300dec0930641de20a10441de1cde89a23bfc40de10a263fb",
+      "len": 61
+    },
+    {
+      "off": 9199,
+      "tag": "connstate:write-tramp",
+      "page_token": "P2B",
+      "orig": "40de10",
+      "new": "a21103",
+      "len": 3
+    },
+    {
+      "off": 8921,
+      "tag": "connstate:read-tramp",
+      "page_token": "P2B",
+      "orig": "40de10",
+      "new": "a26404",
+      "len": 3
+    },
+    {
+      "off": 13683,
+      "tag": "verifyCert-caller-skip",
+      "page_token": "CHB",
+      "orig": "07123051",
+      "new": "cdcdcdcc",
+      "len": 4
+    },
+    {
+      "off": 21603,
+      "tag": "ccs-cave-reloc",
+      "page_token": "P5B",
+      "orig": "e353eb534854101dec53fe534854101dff5344544854101dff",
+      "new": "3fa74f23503a39990f3f3aaf723894032c18780301a1ef2318",
+      "len": 25
+    },
+    {
+      "off": 21647,
+      "tag": "ccs-trampoline",
+      "page_token": "P5B",
+      "orig": "0ea2affc",
+      "new": "0ea2d2ff",
+      "len": 4
+    },
+    {
+      "off": 20734,
+      "tag": "crypto-header:GHASH@0x50fe(3arg/void,ml12,ms6)",
+      "page_token": "P5B",
+      "orig": "8c5176658d515464e0517665e151",
+      "new": "3f2ad75f1f57ee001900000c0306",
+      "len": 14
+    },
+    {
+      "off": 20748,
+      "tag": "crypto-method:GHASH@0x510c",
+      "page_token": "P5B",
+      "orig": "5464115254644c5276654d525464a252a262ae52a2623f2ad75f1f577f015900090703030e1fde885842de2c51225a3b2f1200003fa74f23503a39990f3f3aaf723894032c18780301a1ef23183f01f200ca00fd00370117011f013f040350a9015a44025a680126000262680127002500049d0e41de54243c0805419271a1025b44a00b3f040350a9015aa1025b44c00437930f3f2404740403f5ab039304a2020141de54242e0805419271a2f5003f040350a9015a44025a680126000262680127002500049d0e41de54243c0805419271a1025b44a00b3f040350a9015aa1025b44c0041c9304a2b90041de54",
+      "new": "0e40a7502352413c23b27805013c24109bf523513b3a9b04a2d4002352413c413cac403b3c7aac88b27805013c24109bed2410a502490623470933063109413109acb2780901310924109bef2410a50249072347083f310824038cac25ff0084240731082407847c8c2c84931d2347093307310933073109ac33063109ac88b2780901310924109be823470a23470933063109ac25ff0084470b33063109310b2c8c310a24078a86b2310b2c84470a780901310924109bd8310a930d330623330623ac25e10088b278080131082580009b8423470941310933073109acb2780901310924109bef780410a229ff1f",
+      "len": 238
+    },
+    {
+      "off": 10114,
+      "tag": "removeCipherSuite-header(CTR:3arg/void,ml10,ms5)",
+      "page_token": "P2B",
+      "orig": "870e23571f574b00190002060104",
+      "new": "870ed75f1f5770001900000a0305",
+      "len": 14
+    },
+    {
+      "off": 10128,
+      "tag": "crypto-method:CTR@0x2790",
+      "page_token": "P2B",
+      "orig": "0edc032df86e564004038f6e015741a75023513b3a992d413baf3794223b2c7a523c3a990f413b413cafb5780501780401a1ef413a2c7cdc27012300a106780401a1d1404104039a6e021f1f571f571319440e12dddc032df86e553f23a50504039a6e021f2928ffff5828ffff082921",
+      "new": "0e41a7502410a5025923523c3a9b04a25f003f40233304230403e606053a3c7c533d24109d0424105323543e3d9915413c3e7a413c3e7aac33043eac88b2780701a1e9240f4708403108ac25ff00842c7a47094031083109b231092500019b0a7808ff3108240c99df780510a29eff1f",
+      "len": 112
+    },
+    {
+      "off": 23815,
+      "tag": "write-header(maxLocals28,maxStack8)",
+      "page_token": "P5B",
+      "orig": "172dcf621f57dc014100020e0506",
+      "new": "172dcf621f57dc014100021c0508",
+      "len": 14
+    },
+    {
+      "off": 24057,
+      "tag": "write-trampoline->RegionC(goto_w)",
+      "page_token": "P5B",
+      "orig": "413a33",
+      "new": "a299f6",
+      "len": 3
+    },
+    {
+      "off": 21651,
+      "tag": "write-handler-crypto-half@RegionC",
+      "page_token": "P5B",
+      "orig": "23503a39990e3f3aaf3894032c18780301a1f02318f354ffff6855b364d32673577057d1005900020901070edc080fc4195640b90738cf0607fd6301027a68022c00cd23a904145723a9014c5823514027bbd77aa1a386c08b028268032d005a44024268012e00936f44024a68012f00c203275b45028a6801300093e44502ca680131005c46c0041693d6463fdb12e35393ce41a751413b2c7adc27012300423b2c7adc27012300413bb90414cf46c20416452202b268023200c2041506048c1803b6423b4502ba68013300b6a1924908a18e4908a18a41a79603221b41a72c94054123b01b6d124d00240d01080002422cdc1c01e80953413db01b2655605562551a08265560556655101dffffcc55ffff192def5a1f5757001900010702030e3f230805416a71234f40a72c9d0740a72c7ca1022c5023513b3a9927403bb002d26801",
+      "new": "3f631cde3024049108413a3309a25c093f631cde7c490b3f631cde78de10490c2410a502490d330c23330d232404081a5234a6330923330d24042408081a5234a6330d240f2402b23ba502490e413a330e233b081a5234a6330b330d330e070d90272410a50249162410a5024910330b3316233310230403e606052410a5024913330d23331323240c081a5234a63313240f2cb22410a5024914330b3313233314230403e606053b240f7a24048e4717241031177e24107a24107a47183118a5024911330923331123240d081a5234a6330e23331124103b081a5234a63311311824097c2468b23311311824037c3b24038a24108e71b23311311824027c3b24038a24088e71b2331131182c7c3b24038a71b22410a502491233103311331207120c5123471a311a241099163312311a3312311aac3314311aac88b2781a01a1e6a22dfe",
+      "len": 324
+    },
+    {
+      "off": 21506,
+      "tag": "write-handler-output-half@RegionB",
+      "page_token": "P5B",
+      "orig": "68012b00c20411584104049a0f014204049a0f01dc1e01f306932d410404870f01420404870f01dc1e01f306931a410404740f01420404740f01dc1e01f30693072c18572318572318e353eb5345541a08ec53fe5345541a08ff53445445541a08",
+      "new": "3b24187a47193119a50249153309233315232408081a5234a6330e23331524083b081a5234a6331223331524083b7a2410081a5234a63309240b311924088e71b23309240c311971b267183309240824050105000467183315233119010500041f",
+      "len": 97
+    },
+    {
+      "off": 21178,
+      "tag": "readTag-header(3arg/void,ml20,ms8)",
+      "page_token": "P5B",
+      "orig": "5199510e38bb51de51e0510e38e4",
+      "new": "9b2dd75f1f573a01190000140308",
+      "len": 14
+    },
+    {
+      "off": 21192,
+      "tag": "read-handler:readGcmTag_compact",
+      "page_token": "P5B",
+      "orig": "51eb51ed510e3807520e5210520e3827524a524c520e385052575259520e383051a252a352101dffff2053ffff792be95a205748005900010502020e3f0805419d6e9303231822573f02526801280057a1025840a75023513b3a9926403bac2f030000000000160004000a0041c0043793032c1841c0041c93032c18780401a1d82318105318531a530e38ffff7053ffff86299c5d205728001900010502030e40a74f3fa75023513b39991a3f3a2c7cb002c268012900403bb0de0593032c18780401a1e42318a02bde5e205726005900000503020e41de2c503a2403940b3a240494063a240591032c183f025268012a0040db12e35318592318b353bf53c053101dffff4654405f4954405fa02b0e5b205768005900020402020e3fc00416960323183f025a68012b00c204115740c004169603231840025a",
+      "new": "0e40a7503a24187c513f631bde805a3f631bde78de1049062410a502490a2410a50249093305330a233309230403e606052410a502490d330623330d232404081a5234a64023330d24042408081a5234a6330d240f2cb22410a502490e3305330d23330e230403e606053b240f7a24048e4708241031087e24107a24107a543ea502490b3f63054708330b2404310824188e71b2330b2405310824108e71b2330b2406310824088e71b2330b2407310871b23f630823330b24082403081a5234a6330b240b3b24088e71b2330b240c3b71b2402408330b24103b081a5234a6330b3e24097c2468b2330b3e24037c3b24038a24108e71b2330b3e24027c3b24038a24088e71b2330b3e2c7c3b24038a71b22410a502490c3309330b330c07120c5123533d24109912413d330c3dac330e3dac88b2780601a1eb1f",
+      "len": 314
+    },
+    {
+      "off": 20986,
+      "tag": "readOpen-header(3arg/int,ml21,ms8)",
+      "page_token": "P5B",
+      "orig": "242e0805419271a2ac0044a00b3f",
+      "new": "1e01d75f2357b200190000150308",
+      "len": 14
+    },
+    {
+      "off": 21000,
+      "tag": "read-handler:readGcmOpen",
+      "page_token": "P5B",
+      "orig": "040350a9015aa1025b44c004169304a2960041de54242e0805419271a289003f040350a9015a44025a6801260002626801270025a3009d0e41de54243c0805419271a1025b44a05f3f040350a9015aa1565ba15341de542428080541927141de542428080541927141de542428080541927141de542428080541927141de542428080541927141de542428080541927141de54242808054192711f5841de54242808054192711f67518a518c510e38905197",
+      "new": "0e40a7503a24187c513b9a04a2a2002410a50249143f4033140712c85223471123471231122410991a311133143112ac403a24107c31127aac88864711781201a1e231119304a268003f631bde805a3f631bde78de1049062410a50249073306233307232404081a5234a64023330724042408081a5234a63307240f2402b23ba50249084024083308233b081a5234a6330533073308070d902733082340233b081a5234a63f3f63052c7a5f053b1824ff18",
+      "len": 178
+    },
+    {
+      "off": 22895,
+      "tag": "read-trampoline->splice(goto_w)",
+      "page_token": "P5B",
+      "orig": "453308",
+      "new": "a267fc",
+      "len": 3
+    },
+    {
+      "off": 21975,
+      "tag": "read-splice-test-cave@0x5303",
+      "page_token": "P5B",
+      "orig": "34005a44a753393d24037a7a4f3f3d0805416a713f4401320002780401a1d73f011300013f240401",
+      "new": "3f631bde302404910c4533080104000250a28e033f33083f07120852503a9a04a2b7043a54a25604",
+      "len": 40
+    },
+    {
+      "off": 28886,
+      "tag": "keyex-trampoline->cave(goto_w)",
+      "page_token": "P7B",
+      "orig": "6d1b70",
+      "new": "a24e03",
+      "len": 3
+    },
+    {
+      "off": 29733,
+      "tag": "keyex-gcm-cave@0x7425(C02F/C02B->0x2f)",
+      "page_token": "P7B",
+      "orig": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
+      "new": "6d1b70003772262fc0ffff9406242fa2cefc3772262bc0ffff9406242fa2c0fca294fc",
+      "len": 35
+    },
+    {
+      "off": 25511,
+      "tag": "generateEncryptor:GCM-safe(59B; MAClen==0->NullEncryptor)",
+      "page_token": "P6B",
+      "orig": "0e671cde7c5741a00db90e46cf671a060e0663021b671cde78cf41d5de11671ad5de10de11b9030fcfb90529cf4106057b5102671a06030915031b",
+      "new": "0e40de24932a40de7c5740de78cf41d5de11671ad5de10de11b9030fcfb90529cf4106057b5102671a06030915031bb90e46cf671a060e0663021b",
+      "len": 59
+    },
+    {
+      "off": 25423,
+      "tag": "generateDecryptor:GCM-safe(MAClen==0->NullDecryptor)",
+      "page_token": "P6B",
+      "orig": "de0ca00d",
+      "new": "de24960d",
+      "len": 4
+    }
+  ],
+  "sha256": "eb4f289c67d382faf0f1d1f9ba779d13b052c41e18740914701c975f9d7192f7",
+  "size": 53512
+}

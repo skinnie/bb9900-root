@@ -46,22 +46,22 @@ def _clientmode(a):          # push this.field0.getClientMode()
     a.b.append(0x3f); _getfield(a, 0); _vs(a, 48, 1)
 
 def _fetch_key_write(a):     # leave AESKey on stack (client vs server)
-    _clientmode(a); a.if_icmpeq('wks')          # ifeq -> server
+    _clientmode(a); a.ifeq('wks')               # ifeq(clientMode==0) -> server
     a.b.append(0x41); _vs(a, 3, 1); a.goto('wkd')   # client getClientCipher
     a.label('wks'); a.b.append(0x41); _vs(a, 4, 1)  # server getServerCipher
     a.label('wkd')
 def _fetch_iv_write(a):
-    _clientmode(a); a.if_icmpeq('wvs')
+    _clientmode(a); a.ifeq('wvs')
     a.b.append(0x41); _vs(a, 7, 1); a.goto('wvd')   # client getClientIV
     a.label('wvs'); a.b.append(0x41); _vs(a, 8, 1)  # server getServerIV
     a.label('wvd')
 def _fetch_key_read(a):      # read: clientMode!=0 -> server ; else client
-    _clientmode(a); a.if_icmpeq('rkc')          # ifeq(clientMode==0) -> client
+    _clientmode(a); a.ifeq('rkc')               # ifeq(clientMode==0) -> client
     a.b.append(0x41); _vs(a, 4, 1); a.goto('rkd')   # server getServerCipher
     a.label('rkc'); a.b.append(0x41); _vs(a, 3, 1)  # client getClientCipher
     a.label('rkd')
 def _fetch_iv_read(a):
-    _clientmode(a); a.if_icmpeq('rvc')
+    _clientmode(a); a.ifeq('rvc')
     a.b.append(0x41); _vs(a, 8, 1); a.goto('rvd')   # server getServerIV
     a.label('rvc'); a.b.append(0x41); _vs(a, 7, 1)  # client getClientIV
     a.label('rvd')
