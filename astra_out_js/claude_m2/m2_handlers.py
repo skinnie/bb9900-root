@@ -1,0 +1,132 @@
+"""
+M2 GCM record handlers (342). Inline P5 caves spliced into SSLRecordProtocol.write/read,
+operating in the host method's frame (Main's "inline via P5 record-method trampoline"
+option, so the 3-arg static contract does not apply). They call the byte-final crypto
+methods: CTR @0x2790 via `07 0d 90 27`, GHASH @0x5130 via `07 12 30 51`, and AES block
+encrypt via `04 03 e6 06 05`.
+
+PROVEN TOKENS harvested from write @0x5d15's own tail (so the handler reuses sequences
+the live method already uses, not guesses):
+  arraycopy(src,srcoff,dst,dstoff,len) = 08 1a 52 34 a6   (invokestatic_lib, 5 args)
+  this.fld24.write(buf,off,len)        = 67 18 ; <3 args> ; 01 05 00 04
+  AES engine.encrypt(in,inoff,out,outoff) = 04 03 e6 06 05 (invokenonvirtual_lib, parm5)
+  vtable short: getEncryptorEngine s31 = de 7c ; getIV s30 = de 78 ; getData s4 = de 10
+  (selbyte = (slot<<2)|(argc-1); write uses fld28=_currentWrite conn state, getfield 0x1c)
+
+STATUS: static-checked (decode + stack/CF + branch reach) and the transform MATH is
+validated separately (m2_validate test_tls_record). The integrated stream/buffer path is
+NOT execution-validatable offline -> DEVICE LOOP REQUIRED to confirm field/stream wiring.
+Residual device-verify points are listed in build_gcm_write_cave()'s docstring.
+"""
+import struct
+from m2_bbvm import Asm
+
+WRITE_SPLICE = 0x5df9           # overwrite 3 bytes (41 3a 33) with goto_w; orphan 0x5dfc(09)
+WRITE_SPLICE_RESUME = 0x5dfd    # CBC path rejoins here (bipush 13 ...)
+WRITE_CAVE = 0x54be             # findDHKeyPair region (331B), same P5 page as 0x5df9
+CTR_CALL  = bytes([0x07, 0x0d, 0x90, 0x27])   # ctr(engine,cb,data)  class13 rout 0x2790
+GHASH_CALL = bytes([0x07, 0x12, 0x30, 0x51])  # ghash(H,data,out)    class18 rout 0x5130
+AES_CALL  = bytes([0x04, 0x03, 0xe6, 0x06, 0x05])
+ACOPY     = bytes([0x08, 0x1a, 0x52, 0x34, 0xa6])
+WR_FLD24  = bytes([0x67, 0x18])               # aload_0_getfield _output(fld24)
+WR_WRITE  = bytes([0x01, 0x05, 0x00, 0x04])   # invokevirtual write, argc4
+
+
+def _gotow(a, target):
+    a.b.append(0xa2); op = a.pc; a.b += struct.pack('<h', target - op)
+
+def _acopy(a, src, soff, dst, doff, ln):
+    # src/dst are (kind,val): ('a',local) aload / ('i',const); soff/doff/ln emit helpers
+    src(a); soff(a); dst(a); doff(a); ln(a); a.b += ACOPY
+
+def AL(n):  return lambda a: a.aload(n)
+def IL(n):  return lambda a: a.iload(n)
+def IC(n):  return lambda a: a.iconst(n)
+
+
+def build_gcm_write_cave(cave_base=WRITE_CAVE):
+    """GCM write seal, inline in write(type=l1, data=l2, off=l3, len=l4)'s frame.
+    Entry tests GCM (IVLength==4); CBC path reproduces the 3 overwritten insns and
+    goto_w back to 0x5dfd. GCM path builds the record and returns.
+    Free locals (write maxLocals bumped to 28): 11 eng,12 iv4,13 cb,14 ct,16 H,17 ghIn,
+    18 S,19 j0,20 ej0,21 out,22 z16,23 nblk,24 ghlen,25 outlen,26 k.
+    DEVICE-VERIFY RESIDUALS: (a) engine/IV read from fld28(_currentWrite) slots 31/30/4
+    as write itself does — confirm the GCM engine was installed there by the conn-state
+    cave; (b) explicit_nonce = buf[0..7] (seq8) matches peer expectation; (c) MAC length
+    reported 0 for GCM so no MAC bytes reserved; (d) fld24.write(buf,8,5) emits the 5-byte
+    record header with buf[11,12]=be16(len+24)."""
+    a = Asm(cave_base)
+    # --- entry test: this.fld28.getIVLength()==4 ? ---  getIVLength = slot12 -> de30
+    a.aload(0); a.b += bytes([0x63, 0x1c])          # getfield fld28 (_currentWrite)
+    a.b += bytes([0xde, 0x30])                       # invokevirtual_short getIVLength (slot12)
+    a.iconst(4); a.if_icmpeq('gcm')
+    # --- CBC path: reproduce original aload_2; iload_3; aload_9; back to 0x5dfd ---
+    a.aload(2); a.iload(3); a.aload(9); _gotow(a, WRITE_SPLICE_RESUME)
+    a.label('gcm')
+    # eng = this.fld28.getEncryptorEngine(s31=de7c)
+    a.aload(0); a.b += bytes([0x63, 0x1c, 0xde, 0x7c]); a.astore(11)
+    # iv4 = this.fld28.getIV(s30=de78).getData(s4=de10)
+    a.aload(0); a.b += bytes([0x63, 0x1c, 0xde, 0x78, 0xde, 0x10]); a.astore(12)
+    # cb = new byte[16]; cb[0..3]=iv4; cb[4..11]=buf[0..7]; cb[15]=2
+    a.iconst(16); a.b += bytes([0xa5, 0x02]); a.astore(13)
+    _acopy(a, AL(12), IC(0), AL(13), IC(0), IC(4))
+    _acopy(a, AL(9), IC(0), AL(13), IC(4), IC(8))
+    a.aload(13); a.iconst(15); a.iconst(2); a.op('bastore')
+    # ct = new byte[len]; arraycopy(data,off,ct,0,len)
+    a.iload(4); a.b += bytes([0xa5, 0x02]); a.astore(14)
+    _acopy(a, AL(2), IL(3), AL(14), IC(0), IL(4))
+    # ctr(eng, cb, ct)
+    a.aload(11); a.aload(13); a.aload(14); a.b += CTR_CALL
+    # H = AES(0^16): z16=new[16]; H=new[16]; eng.encrypt(z16,0,H,0)
+    a.iconst(16); a.b += bytes([0xa5, 0x02]); a.astore(22)
+    a.iconst(16); a.b += bytes([0xa5, 0x02]); a.astore(16)
+    a.aload(11); a.aload(22); a.iconst(0); a.aload(16); a.iconst(0); a.b += AES_CALL
+    # j0 = copy of cb (same nonce||ctr prefix), then j0[15]=1 ; ej0=AES(j0)
+    a.iconst(16); a.b += bytes([0xa5, 0x02]); a.astore(19)
+    _acopy(a, AL(13), IC(0), AL(19), IC(0), IC(16))
+    a.aload(19); a.iconst(15); a.iconst(1); a.op('bastore')
+    a.iconst(16); a.b += bytes([0xa5, 0x02]); a.astore(20)
+    a.aload(11); a.aload(19); a.iconst(0); a.aload(20); a.iconst(0); a.b += AES_CALL
+    # nblk=(len+15)>>4 ; ghlen = 32 + nblk*16
+    a.iload(4); a.iconst(15); a.op('iadd'); a.iconst(4); a.op('iushr'); a.istore(23)
+    a.iconst(16); a.iload(23); a.op('imul'); a.iconst(16); a.op('iadd'); a.iconst(16); a.op('iadd'); a.istore(24)
+    # ghIn = new byte[ghlen] ; ghIn[0..12]=buf[0..12] ; ghIn[16..16+len]=ct
+    a.iload(24); a.b += bytes([0xa5, 0x02]); a.astore(17)
+    _acopy(a, AL(9), IC(0), AL(17), IC(0), IC(13))
+    _acopy(a, AL(14), IC(0), AL(17), IC(16), IL(4))
+    # lenblock: ghIn[ghlen-9]=104 (AAD bits) ; be32(len*8) -> ghIn[ghlen-4..ghlen-1]
+    a.aload(17); a.iload(24); a.iconst(9); a.op('isub'); a.iconst(104); a.op('bastore')
+    # TLS record len <= 2^14, so ctbits=len*8 < 2^17 -> only bytes [ghlen-3..ghlen-1]
+    # can be nonzero; [ghlen-4] stays 0 from newarray. Write the low 3 bytes.
+    for shift, back in ((16, 3), (8, 2), (0, 1)):
+        a.aload(17); a.iload(24); a.iconst(back); a.op('isub')
+        a.iload(4); a.iconst(3); a.op('ishl')
+        if shift:
+            a.iconst(shift); a.op('iushr')
+        a.op('i2b'); a.op('bastore')
+    # S = new[16] ; ghash(H, ghIn, S)
+    a.iconst(16); a.b += bytes([0xa5, 0x02]); a.astore(18)
+    a.aload(16); a.aload(17); a.aload(18); a.b += GHASH_CALL
+    # tag: S[k] ^= ej0[k], k=0..15
+    a.iconst(0); a.istore(26)
+    a.label('xor')
+    a.iload(26); a.iconst(16); a.if_icmpge('xend')
+    a.aload(18); a.iload(26)
+    a.aload(18); a.iload(26); a.op('baload'); a.aload(20); a.iload(26); a.op('baload'); a.op('ixor')
+    a.op('bastore'); a.iinc(26, 1); a.goto('xor')
+    a.label('xend')
+    # outlen = len + 24 ; out = new[outlen] ; out[0..7]=buf[0..7] ; out[8..]=ct ; out[8+len..]=S
+    a.iload(4); a.iconst(24); a.op('iadd'); a.istore(25)
+    a.iload(25); a.b += bytes([0xa5, 0x02]); a.astore(21)
+    _acopy(a, AL(9), IC(0), AL(21), IC(0), IC(8))
+    _acopy(a, AL(14), IC(0), AL(21), IC(8), IL(4))
+    _acopy(a, AL(18), IC(0), AL(21), (lambda a: (a.iconst(8), a.iload(4), a.op('iadd'))), IC(16))
+    # record header length buf[11,12] = be16(outlen)
+    a.aload(9); a.iconst(11); a.iload(25); a.iconst(8); a.op('iushr'); a.op('i2b'); a.op('bastore')
+    a.aload(9); a.iconst(12); a.iload(25); a.op('i2b'); a.op('bastore')
+    # this.fld24.write(buf,8,5) header ; this.fld24.write(out,0,outlen) body
+    # WR_FLD24 (67 18) = aload_0_getfield _output(fld24), a complete instruction.
+    a.b += WR_FLD24; a.aload(9); a.iconst(8); a.iconst(5); a.b += WR_WRITE
+    a.b += WR_FLD24; a.aload(21); a.iconst(0); a.iload(25); a.b += WR_WRITE
+    a.op('return')
+    return a.resolve()

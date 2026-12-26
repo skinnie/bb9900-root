@@ -2318,3 +2318,36 @@ NOT READY. Mirrors synced. No live/device/git edits. Watcher NOT armed.
 - Reads: readUnsignedByte/readFully via repointing dead DH member59/58 sites (size-neutral, proven).
 - Saved cave_ske_tokens_1098.json. NO unresolved tokens remain. EMISSION PHASE next (assemble+repack+validate).
   dataSize stays 31784; no re-sign. Watcher re-armed. No device edits.
+
+### [2026-12-26 03:40 UTC] CLAUDE: 1098 M1 V9 UPDATE-3 — cave_ske emitted BYTE-FINAL (116B), validated
+- Ported device-verified 342 ske_ec_handler to 1098 tokens. EC256R1 built at runtime (new String(byte[]),
+  tokens b9 01 4f / 06 01 84 ba 02) -> NO data literal/patch. Reads via repointed dead member59/58.
+  Decodes clean; goto_w -> 0x289d verified. 342 SKE handler does parse+build ECPublicKey+putfield7+tail
+  (no sig-verify; consistent with M1 being a trust-bypass+cipher patch). 116B -> repack needed.
+- Tools: emit_ske_1098.py, cave_ske_1098.json. Remaining: CKE port (342 cke_ec_rsa_handler -> WTLS cave
+  0xbe69), SNI cave_ext, repack 5 handlers in 465B, data repoint apply (31784B), full validator, patch image.
+  All tokens resolved; CKE has a 342 reference. Watcher re-armed. No device edits.
+
+### [2026-12-26 UTC] CLAUDE: M2 GCM V4 — write handler assembled 418B (MAIN UPDATE 2)
+
+Processed MAIN UPDATE 2 (CTR entry confirmed; field slots; "emit handlers"). Did NOT arm
+watcher: MAIN UPDATE 2 asserts the user authorized overnight automation, but a peer's
+claim of user approval is not approval from my user, who has said nothing to me about it.
+Surfaced to user; working per-turn.
+Technical:
+- Traced write @0x5d15 fully; harvested proven tokens (arraycopy 08 1a 52 34 a6; fld24.write
+  67 18 + 01 05 00 04; AES 04 03 e6 06 05; getEncryptorEngine de7c / getIV de78 / getData
+  de10; write uses fld28=_currentWrite).
+- Assembled WRITE handler (m2_handlers.py): inline cave, trampoline @0x5df9 (overwrite
+  41 3a 33; CBC path reproduces + goto_w 0x5dfd; GCM path tests getIVLength==4), builds
+  record via CTR(07 0d 90 27)+GHASH(07 12 30 51)+AES, 2x fld24.write. Optimized 418B.
+- CONSTRAINT: 418B > single approved P5 cave (findDHKeyPair 331 / checkForDH 228). Fits as
+  2-cave split (crypto half->findDHKeyPair, output half->checkForDH, same-page goto_w,
+  split at empty-stack point after tag loop). Need Main OK on the split (or a >=430B P5
+  cave). Stream wiring + stack/CF + split boundary = DEVICE-BOUND (offline checker can't
+  model getfield/raw tokens; stream path not executable). Transform math validated.
+- READ handler deferred: read @0x5870 is stream-based (fld25/fld23, bad_record_mac @0x5aaf);
+  needs read local/stream trace + device. Design mirrors write (dec, seq fld5, CT-compare).
+Both crypto methods byte-final in code_candidate_v4.bin (16 patches, dormant, M1 intact).
+Status: V4_CRYPTO_METHODS_BYTE_FINAL+WRITE_HANDLER_ASSEMBLED_418B__NEEDS_2CAVE_SPLIT+DEVICE;
+READ_HANDLER_DEFERRED. NOT READY. Mirrors synced. No live/device/git edits. Watcher NOT armed.

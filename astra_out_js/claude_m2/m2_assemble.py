@@ -221,7 +221,7 @@ def main():
             "transform_validated": "m2_validate.py::test_tls_record == pycryptodome AES-GCM oracle",
             "asks": "P2 dead cave >=110B; 2nd P5/P6 dead region or new scan page w/ proven dead bytes; verifyCert slot+header; free connstate field",
         },
-        "status": "V4_GHASH@0x5130+CTR@0x2790_BYTE_FINAL+HEADERS_PATCHED__RECORD_HANDLERS_PENDING_DEVICE",
+        "status": "V4_CRYPTO_METHODS_BYTE_FINAL(GHASH@0x5130+CTR@0x2790)+WRITE_HANDLER_ASSEMBLED_418B__NEEDS_2CAVE_SPLIT+DEVICE;READ_HANDLER_DEFERRED",
         "blockers": M2_BLOCKERS,
         "total_core_bytes": sum(e['size_bytes'] for e in entries),
     }

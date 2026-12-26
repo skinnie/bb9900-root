@@ -54,3 +54,24 @@
   No @@EC256R1_LDC@@ remains. EMISSION PHASE unblocked (zero unknown tokens): assemble cave_ske (ECDHE
   parse + runtime "EC256R1" String + client ECDH) + CKE + SNI, repack 5 handlers in 0x3f71..0x4142,
   apply dead-site repoint (size-neutral, dataSize 31784), full validator. Watcher re-armed.
+
+- [2026-12-26 03:40 UTC] MAIN UPDATE 3 (emission) — cave_ske BYTE-FINAL + validated.
+  cave_ske = 116 bytes (port of device-verified 342 ske_ec_handler to 1098 tokens; EC256R1 built at
+  RUNTIME via new String(byte[]) -> no data literal). Decodes clean; goto_w -> tail 0x289d (verified).
+  Reads: 4x readUnsignedByte + 1x readFully -> repoint dead member59/58 (have 8+4 dead; ample).
+  Saved emit_ske_1098.py + cave_ske_1098.json. 116B > 80B reserve -> repack required.
+  REMAINING to READY: (1) port 342 cke_ec_rsa_handler to 1098 (WTLS cave 0xbe69; RSA path intact);
+  (2) SNI-preserving cave_ext; (3) repack 5 handlers in 0x3f71..0x4142 (set final bases, recompute
+  goto_w + read-site offsets, recompute clientHello splice); (4) apply dead-site repoint via
+  data_roundtrip_1098.py (size-neutral, 31784B) + verify parse; (5) m1_assemble/patch_image/validate v9;
+  (6) mark READY iff all validate. Watcher re-armed.
+
+- [2026-12-26 03:55 UTC] CKE grounding (1098 clientKeyExchange @0x6fab traced):
+  enter; guard (getfield10; slot4c; else this.<0x2ccf> return); getfield0x1d; slot84 -> DataBuffer(local1);
+  slot2c -> kexid(local2); lookupswitch_short@0x6fc3. RSA arm @0x6fe0: new DataBuffer (b9ffff/06ffffff01
+  FIXUP), write type 0x10 (01ffff02), TLSUtilities writeByte rout0x712c / writeShort rout0x7112
+  (08 0a 40 ..71 relocatable), generatePremasterSecret = invokevirtual_short slot 0x58, this.write slot 0x75.
+  CKE EC port needs (next): DataBuffer new_lib ordinal (ClsId 0x25df, mod1 net.rim.device.api.util) like String;
+  vtable slots 0x58/0x75 reusable from 1098 RSA path (already 1098-correct); EC kexid switch arm -> WTLS cave
+  0xbe69; field7 (server ECPublicKey from cave_ske) + premaster field. 342 cke_ec_rsa_handler is the logic ref.
+  Remaining order: CKE emit -> SNI cave_ext -> repack(465B) -> data repoint -> validator -> READY check.

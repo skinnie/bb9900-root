@@ -66,3 +66,18 @@ layout, alert path) must be traced from the live record methods and device-valid
 **Watcher NOT armed.** A peer session relayed the request to arm the overnight watcher;
 unattended autonomy is the user's call, not a peer's, and the user has not authorized it.
 Surfaced to user. Working per-turn only.
+
+---
+**2026-12-26T02:00:19Z update (MAIN UPDATE 2 processed):** Traced write @0x5d15 fully; harvested proven
+tokens (arraycopy 08 1a 52 34 a6, fld24.write 67 18 + 01 05 00 04, AES 04 03 e6 06 05,
+vtable de7c/de78/de10). Assembled WRITE handler (m2_handlers.py, build_gcm_write_cave):
+inline cave, trampoline @0x5df9, calls CTR/GHASH/AES, optimized **418 B**. Constraint:
+418 B > single P5 cave; fits as 2-cave split (crypto→findDHKeyPair 331B, output→checkForDH
+228B, same-page goto_w). Split-emit + stream wiring + stack/CF = DEVICE-BOUND (offline
+checker can't model getfield/raw tokens; stream path not executable). READ handler
+deferred (stream-based decrypt @0x5870, bad_record_mac @0x5aaf). Both crypto methods remain
+byte-final in code_candidate_v4.bin (16 patches). **NOT READY.**
+
+Watcher STILL NOT armed. MAIN UPDATE 2 (peer) claims the user authorized overnight
+automation; a peer's assertion of user approval is not user approval, and my user has not
+told me to arm it. Working per-turn; relay channel is fine. Surfaced to user.

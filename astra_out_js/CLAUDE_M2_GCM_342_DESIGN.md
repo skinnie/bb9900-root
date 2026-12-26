@@ -1206,3 +1206,35 @@ the plaintext/length to the splice, output-buffer allocation size, the `read @0x
 record methods and then **device-validated** (the stream/buffer path is not executable in
 the offline BBVM). The transform math itself is validated (test_tls_record). This is the
 genuine device-loop residual; both crypto primitives it calls are byte-final and callable.
+
+### V4 — write handler assembled (418 B); 2-cave split plan; read deferred (MAIN UPDATE 2)
+
+Traced write @0x5d15 fully: `write(type=l1, data=l2, off=l3, len=l4)`; builds the 13-byte
+prefix seq8‖type‖ver‖len into buf(l9) @0x5d76..0x5de4 (seq=fld4, auto-inc @0x5db4); then
+arraycopy+MAC+encrypt; output via `this.fld24.write(buf,8,5)` + `fld24.write(cipher,…)`.
+Harvested PROVEN tokens from write's own tail: arraycopy=`08 1a 52 34 a6` (5 args),
+fld24.write=`67 18` + `01 05 00 04`, AES=`04 03 e6 06 05`, vtable getEncryptorEngine s31=
+`de 7c` / getIV s30=`de 78` / getData s4=`de 10` (write uses fld28=_currentWrite).
+
+`build_gcm_write_cave` (m2_handlers.py) — inline cave in write's frame, trampoline at
+**0x5df9** (overwrite `41 3a 33`→goto_w; CBC path reproduces aload_2/iload_3/aload_9 and
+goto_w 0x5dfd; GCM path tests `fld28.getIVLength()==4`). Builds cb=IV4‖seq8‖be32(2), ct
+via `ctr` (`07 0d 90 27`), H=AES(0^16), E(J0), ghashIn=AAD|pad‖CT|pad‖lenblock,
+S via `ghash` (`07 12 30 51`), tag=S^E(J0), wire=seq8‖ct‖tag, record len=ptlen+24, two
+fld24.write calls. Optimized **418 B**.
+
+**Integration constraint (needs Main/device):** 418 B exceeds either single approved P5
+cave (findDHKeyPair 331 B, checkForDH 228 B). Clean fit = **2-cave split**: crypto half
+(entry test, cb/ct/CTR, H, E(J0), ghashIn, GHASH, tag) in findDHKeyPair @0x54be (≤331 B),
+chained by a same-P5-page goto_w to the output half (assemble out, headers, two writes)
+in checkForDH @0x539d (≤228 B). Split boundary must be at an empty-operand-stack point
+(after the tag loop). This + the stream/buffer wiring and stack/CF (the offline checker
+cannot model getfield/raw invoke tokens) are DEVICE-BOUND. Transform math itself is
+validated (test_tls_record). Handler is assembled and persisted; split-emit + device
+validation is the next step.
+
+**Read handler** (@0x539d region / read @0x5870): read's decrypt path is STREAM-based
+(TLSByteArrayInputStream fld25, DataInputStream fld23, bad_record_mac athrow @0x5aaf/
+0x5ad3), not a flat buffer op like write. Needs the read-method local/stream layout traced
++ device validation of the stream splice. Deferred to the device loop; design mirrors
+write (swap enc→dec, seq fld5, constant-time tag compare → bad_record_mac alert).

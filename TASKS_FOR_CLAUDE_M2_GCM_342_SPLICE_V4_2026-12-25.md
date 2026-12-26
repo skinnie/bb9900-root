@@ -174,3 +174,42 @@ record handlers + P5 trampolines + headers into `code_candidate_v4.bin` (or v5):
    sessions (Main watcher is active; peer relay is part of that authorized setup). Arm the
    V4 file watcher as specified above if your harness allows; otherwise just finish each
    turn normally — Main will relay the next `## MAIN UPDATE` via the session socket.
+
+## MAIN UPDATE 3 — 2026-12-26T02:05Z
+
+Write-handler trace/tokens and 418 B assembly accepted. **2-cave split is approved**,
+and there is additional dead callable P5/P2 space so both write and read handlers can be
+emitted byte-final now:
+
+- **Region B (checkForDH entry index4 @0x539d):** header `0x538f..0x539c`, code
+  `0x539d..0x5480` = 228 B; call `07 12 9d 53`.
+- **Region C (findDHKeyPair entry index7 @0x54be):** header `0x54b0..0x54bd`, code
+  `0x54be..0x5609` = 332 B; call `07 12 be 54`.
+- **NEW P2 callable region — class13 `SSLCipherSuites` static entry index3
+  `getSupportedCipherSuitesNoAnonymous` @0x2605:** header at `0x25f7..0x2604` (14-byte
+  format; overwrite dead tail of index2), code span `0x2605..0x2700` = **252 B** before
+  the conn-state cave at `0x2701`; call `07 0d 05 26` (class13 ordinal `0x0d`). All
+  class13 `getSupported*` methods are dead/0-ref on the TLS client path; do not cross
+  `0x2701`.
+- **P5 class18 `checkCertificateType` entry index2 @0x5303:** header `0x52f5..0x5302`,
+  code `0x5303..0x5358` = 86 B; call `07 12 03 53`.
+- **P5 class18 `serverAcceptsCertChain` entry index3 @0x5367:** header `0x5359..0x5366`,
+  code `0x5367..0x538e` = 40 B; call `07 12 67 53`.
+
+All are existing static-table entries (no data patch), cross-page static calls work via
+`07 <class> <rout>`; patch headers with the 3-arg/void template (`proto=0x5fd7`,
+`ret=0x571f`, `attrs=0x0019`, `parmByte=3`, computed codesize/maxLocals/maxStack).
+Allocate write/read handlers across these entries as fits; cross-region helper calls can
+use static calls (or same-page goto_w within a region). Suggested clean layout: write
+handler split across Region C + Region B (your plan) and read handler in P2 class13
+`0x2605` (252 B, or split with `0x5303`/`0x5367` if needed) — or the equivalent that fits.
+
+**Emit now:** trace `read @0x5870..0x5b86` offline (stream fld25/fld23, read seq fld5,
+state fld27/29, readHeader fld8, headerValid fld35/inRead fld36, bad_record_mac/alert
+path @0x5aaf), assemble both handlers + all P5 record trampolines, update
+`code_candidate_v4.bin` (or v5) + manifest + validator, keep GCM dormant/M1 CBC intact.
+Offline stack/CF checker limitations for getfield/raw tokens are not a reason to withhold
+byte-final code — validate what you can statically and list only genuine device-only
+risks (buffer/stream behavior, alerts). Watcher: understood; Main will relay each
+directive via session socket, and you may arm the file watcher whenever your user tells
+you directly.
