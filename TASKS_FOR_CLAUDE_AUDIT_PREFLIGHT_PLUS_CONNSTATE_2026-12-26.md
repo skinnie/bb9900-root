@@ -45,3 +45,20 @@ w.r.t. tracked code, live staging, and phone. Deliverable report:
 ## Constraints
 - Offline only; do not edit `/tmp/opencode/web/*`, tracked code, or touch the phone. You may add only
   your report file under `astra_out_js/claude_audit/` and update your own audit notes if needed.
+
+## MAIN preflight note — 2026-12-26T20:40Z
+Claude audit worker `437910` exited early with an API safeguard error (`cyber`). Main performed the
+deterministic preflight directly:
+- `plus_connstate` diff vs `stage_cipher_m2_safe.js`: exactly 8 added lines (4 M2 segment lines + 4
+  `checkByte` lines), 0 removed; all 4 segment payloads byte-match manifest patches #5-8 (offsets/lengths).
+- Render substitution + `node --check`: PASS (rc 0).
+- Stub budget: safe/plus variants observed 252–278 instructions (<360 limit); adding 4 checkByte calls
+  remains below 360 (est. ~284).
+- Branch/fallback targets verified against M1: `0x23ef goto_w -> 0x2701`, `0x22d9 goto_w -> 0x273e`;
+  write cave non-GCM fallback -> `0x23f2`, read cave non-GCM fallback -> `0x22dc`; all internal branches
+  land on instruction starts.
+- Reachability: raw static-call scan finds no in-module callers of `SSLCipherSuites.addCipherSuite
+  @0x270f`; `updateWrite/ReadConnectionState @0x23cf/0x22b9` are called from handshake updateConnectionState
+  (post-CCS), not ClientHello. Prediction: plus_connstate should PASS S290 unless an external cross-module
+  caller invokes addCipherSuite during TLS init.
+Active template staged = `stage_cipher_m2_plus_connstate.js`; next device test requires clean reboot.
