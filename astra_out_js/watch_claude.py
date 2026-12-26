@@ -57,6 +57,26 @@ PROFILES = {
         "task_file": "TASKS_FOR_CLAUDE_M2_GCM_342_SPLICE_V4_2026-12-25.md",
         "status_file": "astra_out_js/CLAUDE_M2_V4_STATUS.md",
     },
+    "audit": {
+        "match_names": ("Claude 3 audit", "CLAUDE_3_AUDIT", "AUDIT_CURRENT"),
+        "prefer_pid": 212263,
+        "deliverable_globs": [
+            "astra_out_js/CLAUDE_AUDIT_CURRENT_BYTECODE_2026-12-26.md",
+            "astra_out_js/claude_audit/*",
+        ],
+        "task_file": "TASKS_FOR_CLAUDE_3_AUDIT_2026-12-26.md",
+        "status_file": "astra_out_js/CLAUDE_AUDIT_CURRENT_BYTECODE_2026-12-26.md",
+    },
+    "re4": {
+        "match_names": ("PHASE3_RE", "Claude 4", "PHASE3 RE"),
+        "prefer_pid": 212525,
+        "deliverable_globs": [
+            "astra_out_js/CLAUDE_1098_PHASE3_RE_2026-12-26.md",
+            "astra_out_js/claude_1098_re4/*",
+        ],
+        "task_file": "TASKS_FOR_CLAUDE_4_PHASE3_RE_2026-12-26.md",
+        "status_file": "astra_out_js/CLAUDE_1098_PHASE3_RE_2026-12-26.md",
+    },
 }
 
 
