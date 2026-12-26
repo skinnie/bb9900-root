@@ -2682,3 +2682,11 @@ device/git edits; watcher not armed.
   validate_m1_1098.py = 70/70 PASS. patch table v11. All files mirrored to 3 dirs.
 - NEXT: Phase 3 integration from Claude#4 dossier (getConnectionState 0x5cd3 fc00->bc00 READY; getPublicKeyAlgorithm
   no-op; getPriority pending 16B data slot; SHA256 MAC pending SHA256Digest classref). NOT READY until full profile validates.
+
+### [2026-12-26 09:50 UTC] CLAUDE: MAIN UPDATE 16 — Phase3 item 2a integrated (71/71)
+- getConnectionState cipher default redirect: code 0x5cd3 fc00->bc00 (default 0x5dcf -> AES128-CBC arm 0x5d8f);
+  routes 003C/C027/C023 (cipher-switch non-keys) to AES128-CBC. Byte-exact, size-neutral, matches 342. Prechecked.
+  validate_m1_1098.py now 71/71. No getPublicKeyAlgorithm patch, no SSL30 getConnectionState patch (per dossier+MU16).
+- Holding 2b (MAC arm 0x5eb4, needs SHA256Digest classref/ldc) and item1 (getPriority 0x625c, needs 16B data
+  slot) for #4's relayed exact bytes rather than re-deriving them in parallel (avoids duplicate/conflicting RE;
+  #4 owns those, Main relays). patch_image/validator are structured to drop them in on relay. NOT READY.

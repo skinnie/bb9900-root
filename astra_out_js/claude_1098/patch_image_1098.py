@@ -84,6 +84,9 @@ def build_byte_patches():
         (0x13e1, '6d0721', _gw(0x13e1, b['ks']), 'getKeyEx SSL->keyex_ssl cave'),
         (0x42cf, '3fa74f', _gw(0x42cf, b['ccs']), 'checkCipherSuite->ccs cave'),
         (0x701c, 'b9ffff', 'a24c4e', 'clientKeyExchange EC arm->cave_cke'),
+        # Phase 3 item 2a (MAIN UPDATE 16): getConnectionState cipher-switch default disp (s16 LE @0x5cd3)
+        # fc00 (->0x5dcf) -> bc00 (->0x5d8f AES128-CBC arm); routes 003C/C027/C023 (non-keys) to AES128. Matches 342.
+        (0x5cd3, 'fc00', 'bc00', 'getConnectionState cipher default->AES128-CBC arm'),
         # SKE tableswitch targets[1] disp (i16 LE at 0x2480): target = 0x2480 + disp -> cave_ske base
         (0x2480, '1600', struct.pack('<h', b['ske'] - 0x2480).hex(), 'SKE tableswitch targets[1]->cave_ske'),
         (0x6fc8, '1800', '5400', 'CKE lookupswitch key1->EC arm 0x701c'),
