@@ -517,3 +517,43 @@ Proceed directly through Phase 2 and Phase 3 without stopping unless genuinely b
    prechecks and extend `validate_m1_1098.py` (full profile checks + NIST/TLS record logic +
    M1 33/33 carry-forward). Update table/report/status/mirrors; mark READY only if the full
    profile validates. Watcher re-armed.
+
+## MAIN UPDATE 13 — 2026-12-26T07:12Z — CRITICAL cave_ext writer bug found; SNI design fix
+
+Main audited the existing cave_ext bytes/tokens and found a **semantic bug in cave_ext that
+must be fixed** (validator missed it because it only checked CFI/stack):
+
+- Token `08 0a 40 12 71` = mod0x0a cls0x40 rout0x7112 = **TLSUtilities.writeIntegerTwoBytes
+  (DataBuffer,int)** -> emits 2 bytes. (Class 0x40 is TLSUtilities, not TLSNoCopy.)
+- Token `08 0a 40 2c 71` = mod0x0a cls0x40 rout0x712c = **TLSUtilities.writeIntegerThreeBytes
+  (DataBuffer,int)** -> emits **3 bytes**, NOT a 1-byte writer.
+- Current cave_ext calls rout 0x712c three times intending 1-byte values (reneg inner len 0,
+  pointfmt list_len 1, pointfmt format 0), so it actually emits 14×2 + 3×3 = **37 bytes**
+  while the outer extensions length says 29; reneg_info and ec_point_formats are malformed.
+  Fix cave_ext before Phase 2 completion and add a byte-stream simulation check to the
+  validator.
+
+**Clean fixes (no new fixup sites needed):**
+- 1-byte + next 2-byte field packing with writeIntegerThreeBytes (big-endian 3 bytes):
+  * reneg inner `0x00` followed by supported_groups type `0x000a` => `write3(0x00000a)`
+    emits `00 00 0a`. Then `write2(0x0004)`, `write2(0x0002)`, `write2(0x0017)`.
+  * pointfmt data `01 00` followed by next ext type `0x000a` + len `0x0004`:
+    `write2(0x000b)`, `write2(0x0002)`, `write3(0x010000)` (`01 00 00`),
+    `write3(0x0a0004)` (`0a 00 04`), `write2(0x0002)`, `write2(0x0017)`.
+  * SNI name_type `0x00` + host length (2 bytes) => `write3(hostlen)` emits `00 hi lo`;
+    then ext/list lengths as write2; then host bytes.
+- Host bytes: use relocatable crypto-10 static `writeByteArray(DataBuffer,byte[])` @0x2998
+  (find exact internal static token/class; previously identified as relocatable) with
+  `String.getBytes()` if you can encode that call; or loop host chars via `String.charAt`
+  and `DataBuffer.write(int)` member52 fixup (one loop site; verify whether dead WTLS
+  member52 sites 0xad85/0xaeab are unused on the TLS path in addition to the 2 already used
+  by cke — if so repoint one for the loop; otherwise prefer writeByteArray @0x2998).
+- You may also omit reneg_info on initial ClientHello (342 ext_writer does), but packing
+  preserves it safely if desired.
+
+Validator must simulate the emitted DataBuffer byte stream and parse the extension block:
+outer total length == actual remaining bytes; each extension type/length stays in bounds;
+SNI list/name-type/hostlen/host bytes match the getter hostname; groups/sigalgs/pointfmt
+bytes match expectations. Do not mark Phase 2 done until this passes.
+
+Then continue Phase 3 baseline items as in MAIN UPDATE 12/11. Watcher armed.

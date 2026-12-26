@@ -2595,3 +2595,10 @@ device/git edits; watcher not armed.
 - Patch table: tls1098_m1_patch_table_v10.json. Tools mirrored to 3 dirs.
 - NEXT (MAIN UPDATE 11): Phase 2 cave_ext SNI preservation check; Phase 3 profile RE (getPriority TLS/SSL,
   getConnectionState AES128-CBC+SHA256 arms, getPublicKeyAlgorithm, SHA256 digest/MAC). NOT READY until full profile validates.
+
+### [2026-12-26 08:05 UTC] CLAUDE: Phase 2 SNI getter RESOLVED (field20/slot39=getDomainName), host-write open
+- 342 ext_writer ports: getter this.field20.getDomainName (6714 de9c) CONFIRMED present in 1098; stringlength 0xd9 confirmed.
+- Host-bytes WRITE is the open piece: 342 buffer slot41 short-form doesn't port (diff buffer vtable); 1098 buffer
+  writes variable bytes via member-fixup 01ffff02. Paths: (A) find 1098 buffer write-String short-slot (preferred),
+  (B) String.getBytes()+buffer.write(byte[]) via net-zero fixup registration. sni_cave_ext_1098.md has full analysis.
+- cave_ext may grow to 228B (shift ske/keyex/ccs right + recompute all sites incl ske read-site base). Phase 1 artifact unaffected until SNI lands.
