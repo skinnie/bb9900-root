@@ -37,9 +37,11 @@ def asm(cave_base, tail=0x289d):
     e(0x39, 0xa5, 0x02, 0x58)                    # iload_2; newarray byte; astore_3
     e(0x40, 0x42); eh('01ffff02')                # aload_1; aload_3; readFully
     # --- curve = new ECCryptoSystem(new String("EC256R1" bytes)) -> astore_4 ---
-    e(0xb9, 0x03, 0x1e, 0xcf)                    # new ECCryptoSystem; dup
-    #   build String:
-    e(0xb9, 0x01, 0x4f, 0xcf)                    # new String; dup
+    e(0xb9, 0x03, 0x1e, 0xcf)                    # new ECCryptoSystem; dup   (mod3 direct, relocatable)
+    #   build String: net_rim_cldc String is instantiated via a classRef FIXUP (b9 ff ff), NOT a
+    #   direct module ordinal. The ff ff site is registered under the String classref (0x5a66) by
+    #   moving a dead-WTLS DataBuffer classref site to it (size-neutral, see data_roundtrip_1098.py).
+    e(0xb9, 0xff, 0xff, 0xcf)                    # new String (classRef fixup -> String); dup
     e(0x24, 0x07, 0xa5, 0x02)                    # bipush 7; newarray byte  (byte[7])
     for i, ch in enumerate(EC256R1):
         e(0xcf, 0x24, i, 0x24, ch, 0xb2)         # dup; bipush i; bipush ch; bastore
@@ -63,25 +65,32 @@ def asm(cave_base, tail=0x289d):
         assert -0x8000 <= disp <= 0x7fff, disp
         out[gpos+1] = disp & 0xff
         out[gpos+2] = (disp >> 8) & 0xff
-    # collect read-site operand offsets (for fixup repoint): each 01ffffXX operand is at opcode+1
+    # collect fixup-site operand offsets (for size-neutral repoints):
+    #   01 ff ff XX  -> virtual routine fixup (reads): member58 readFully / member59 readUnsignedByte
+    #   b9 ff ff     -> classRef fixup: new String (register under String classref 0x5a66)
     read_sites = {'readUnsignedByte': [], 'readFully': []}
+    classref_sites = {'String': []}
     i = 0
-    while i < len(out):
+    while i < len(out) - 2:
         if out[i] == 0x01 and out[i+1] == 0xff and out[i+2] == 0xff:
             argc = out[i+3]
             site_abs = cave_base + i + 1            # operand (ffff) offset
             if argc == 1: read_sites['readUnsignedByte'].append(site_abs)
             elif argc == 2: read_sites['readFully'].append(site_abs)
             i += 4
+        elif out[i] == 0xb9 and out[i+1] == 0xff and out[i+2] == 0xff:
+            classref_sites['String'].append(cave_base + i + 1)   # ff ff operand offset
+            i += 3
         else:
             i += 1
-    return bytes(out), read_sites
+    return bytes(out), read_sites, classref_sites
 
 
 if __name__ == "__main__":
     for base in (0x3f71,):   # tentative; final after repack
-        code, sites = asm(base)
+        code, sites, crefs = asm(base)
         print(f"cave_ske @0x{base:x}: {len(code)} bytes")
         print("  hex:", code.hex())
         print("  readUnsignedByte sites:", [hex(x) for x in sites['readUnsignedByte']])
         print("  readFully sites:", [hex(x) for x in sites['readFully']])
+        print("  String classref sites (b9 ff ff):", [hex(x) for x in crefs['String']])

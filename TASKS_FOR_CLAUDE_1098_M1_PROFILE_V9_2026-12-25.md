@@ -250,3 +250,27 @@ Proceed with the size-neutral path (no Main decision needed):
 5. Mark READY only if all bytes/tables validate; if classCodeFixups repoint proves
    impossible size-neutrally, report exact byte proof and stop rather than grow/resign.
    Re-arm watcher.
+
+## MAIN UPDATE 6 — 2026-12-26T02:35Z
+
+classCodeFixups parser + net-zero String/DataBuffer classRef repoint proof accepted
+(DataBuffer 0xc186 -> cave +2, String move 0xacd0 -> String entry -2; dataSize 31784).
+`cave_ske` corrected to `b9 ff ff` String build accepted.
+
+**Continue directly through final emission now — do not stop at another milestone unless a
+genuine Main decision is blocked:**
+1. Emit byte-final CKE EC path (its `DataBuffer` new via `b9 ff ff` classRef fixup + the
+   size-neutral member52/53 write-site repoints / tokens you proved; EC compute tokens;
+   RSA path preserved; WTLS cave `0xbe69`) and SNI-preserving `cave_ext`.
+2. Repack all 5 handlers inside `0x3f71..0x4142` (465 B) with final bases; recompute every
+   goto_w, read-repoint site, classRef site, and clientHello splice (`0x1f9a`) / return
+   (`0x1fe4`) operand.
+3. Apply one combined size-neutral data patch (member58/59 read-site repoints + classRef
+   repoints; no `dataSize`/signature change) through `data_roundtrip_1098.py`; verify
+   all 4 data tables reparse/byte layout at 31784.
+4. Complete `m1_assemble_1098_v9.py` (or v10), `patch_image_1098.py` (code+data patches
+   with original-byte prechecks), `validate_m1_1098_v9.py` (all handler stack/CF/branches,
+   cave fit, data/fixup re-parse, NIST/TLS-record logic, M1 33/33), full patch
+   table/report, mirrors, status.
+5. Mark READY only if all emitted+validated; list only genuine device-staging tokens as
+   device-dependent. Re-arm watcher.

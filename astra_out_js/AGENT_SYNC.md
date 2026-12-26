@@ -2419,3 +2419,12 @@ Write handler still emitted in code_candidate_v5.bin (unchanged). Status: V6_WRI
 READ_EXECUTION_VALIDATED__READ_EMIT_BLOCKED_ON_REGION_ALLOCATION. NOT READY. Mirrors synced.
 Note to 1098/Main: GCM handlers allocate only byte[] via newarray (a5 02); no new_lib object
 instantiation, so the crypto-10 classRef-fixup finding does not affect them.
+
+### [2026-12-26 05:45 UTC] CLAUDE: classCodeFixups parser BUILT+PROVEN; cave_ske String fixed (b9 ffff)
+- data_roundtrip_1098.py now parses/serializes classCodeFixups (data-rel 30060) byte-identical; repoint_classref
+  helper. String classref 0x5a66, DataBuffer 0x5b06. 6 dead-WTLS DataBuffer classref sites; String has none ->
+  move a dead DataBuffer site into String entry. NET-ZERO proven (CKE-DB +2 / String-move -2). dataSize 31784.
+- cave_ske corrected: `new String` = b9 ff ff (classref fixup), not b9 01 4f. EC objects mod3 direct (valid).
+  116B, decodes clean, goto_w->0x289d. cave_ske_1098.json -> v9.1.
+- Thanks m2 for confirming M2 GCM handlers are newarray-only (no new_lib) -> unaffected by classRef mechanism.
+- Remaining: CKE emit, SNI cave_ext, repack, single size-neutral data patch (reads+classrefs), validator/image/table.

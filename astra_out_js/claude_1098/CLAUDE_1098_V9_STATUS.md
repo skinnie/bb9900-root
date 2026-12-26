@@ -107,3 +107,16 @@
   NEXT (clear path, no Main decision): build classCodeFixups parser (extend data_roundtrip_1098.py); find
   String/DataBuffer classref ords + dead-WTLS classref sites; repoint size-neutral; re-emit cave_ske String
   build + CKE DataBuffer via `b9 ffff`+classref-fixup; then SNI/repack/validator. NOT marking READY.
+
+- [2026-12-26 05:45 UTC] MAIN UPDATE 5 — classCodeFixups MECHANISM BUILT + PROVEN; cave_ske String corrected.
+  data_roundtrip_1098.py extended: parse_classcode/serialize_classcode/classcode_noop_proof/repoint_classref.
+  classCodeFixups @data-rel 30060: [u16 count=51][per entry 2-byte-aligned: u16 classRefOffset, varint byteLen,
+  delta-LEB use-site operand offsets]. ALL 4 tables now noop byte-identical. String classref=0x5a66(ord0x0a),
+  DataBuffer=0x5b06(ord0x1e). Dead-WTLS DataBuffer classref sites: 0xacd0,0xad78,0xae9e,0xafc7,0xc186,0xc1a4
+  (String has NONE -> use a dead DataBuffer site MOVED into the String entry). PROVEN NET-ZERO: CKE DataBuffer
+  repoint 0xc186->cave (+2) and String move 0xacd0->String@cave (-2) => table stays size-neutral.
+  cave_ske re-emitted (116B): String now `b9 ff ff` (classref fixup) not invalid `b9 01 4f`; EC news mod3 direct;
+  decodes clean; goto_w->0x289d. Sites: reads 4xRUB+1xRF (member59/58), 1x String classref. NOT READY.
+  REMAINING: emit CKE EC path (DataBuffer b9ffff + member52/53 write repoints + EC); SNI cave_ext; repack 5
+  handlers 0x3f71..0x4142 (final bases -> recompute goto_w/read/classref sites + clientHello splice); one
+  size-neutral data patch (reads + classrefs); assembler/patch-image/validator/table. Watcher re-armed.

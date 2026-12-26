@@ -1,8 +1,8 @@
 {
- "schema": "cave_ske/v9",
+ "schema": "cave_ske/v9.1",
  "bytes_len": 116,
  "tentative_base": 16576,
- "hex_at_tentative_base": "4001ffff01cd4001ffff01cd4001ffff01cd4001ffff014f39a50258404201ffff02b9031ecfb9014fcf2407a502cf24002445b2cf24012443b2cf24022432b2cf24032435b2cf24042436b2cf24052452b2cf24062431b2060184ba020603822b02593fb90323cf43420603d634035f07a26be7",
+ "hex_at_tentative_base": "4001ffff01cd4001ffff01cd4001ffff01cd4001ffff014f39a50258404201ffff02b9031ecfb9ffffcf2407a502cf24002445b2cf24012443b2cf24022432b2cf24032435b2cf24042436b2cf24052452b2cf24062431b2060184ba020603822b02593fb90323cf43420603d634035f07a26be7",
  "tail": 10397,
  "read_sites_to_repoint": {
   "readUnsignedByte(member59)": [
@@ -15,6 +15,15 @@
    "0x40df"
   ]
  },
- "note": "byte-final logic (port of device-verified 342 ske_ec_handler); goto_w disp + read-site offsets recompute when final base set by repack. EC256R1 built at runtime via new String(byte[]) - NO data literal.",
- "validated": "decodes clean; goto_w -> 0x289d; tokens verified"
+ "classref_sites_to_repoint": {
+  "String(classref 0x5a66)": [
+   "0x40e7"
+  ]
+ },
+ "direct_new": [
+  "b9 03 1e ECCryptoSystem",
+  "b9 03 23 ECPublicKey (mod3, relocatable)"
+ ],
+ "note": "CORRECTED: String built via b9 ff ff classRef fixup (net_rim_cldc classes are NOT direct-ordinal). Register b9-ffff site under String classref by moving a dead-WTLS DataBuffer classref site (net-zero, proven in data_roundtrip_1098.repoint_classref). goto_w->0x289d. Final base at repack.",
+ "validated": "decodes clean; no stale b9 01 4f; exactly 1 classref new (String); goto_w->0x289d"
 }
