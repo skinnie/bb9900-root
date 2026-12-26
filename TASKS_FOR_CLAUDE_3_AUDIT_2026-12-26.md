@@ -79,3 +79,26 @@ relayed to 1098 as MAIN UPDATE 15 with the fix (003C -> key 0x03/id2 RSA; C027/C
 ECDHE). Findings #2/#3/#4 are documented for 1098's validator/scope notes. No further audit work
 is requested now — stop here; Main will re-open this session if a re-audit of the fixed 1098 image
 is needed.
+
+## MAIN UPDATE 2 — 2026-12-26T15:15Z — write-path audit accepted with corrections; device test of #22/#23 revert; STOP
+
+Main reviewed `astra_out_js/claude_audit/M2_WRITE_PATH_AUDIT_2026-12-26.md`.
+- **Accepted as actionable lead:** M2 manifest patch 22 (header @`0x25f7`, 14B) targets
+  `SSLCipherSuites.getSupportedCipherSuitesNoAnonymous` code-start `0x2605`, whose baseline
+  `code_start-5` byte (`0x2600`) is `0x46 > 1` → compact 9-byte header at `0x25fc..0x2604`;
+  writing 14B at `0x25f7` truly clobbers the preceding method tail `0x25f7..0x25fb`
+  (`1e 01 c8 02 1b` → `1e 01 d7 5f 23`: call operand + `areturn` destroyed) while converting the
+  header to hdr14. This is a real corruption and is being tested on-device next (full V7 minus
+  manifest patches 22/23).
+- **Corrections / false alarms:** the table rows claiming the same 9-byte overrun for manifest
+  patches 21 (`0x7235`), 15 (`0x2782`), 13 (`0x5122`), and 17 (`0x5d07`) are **incorrect**:
+  baseline `code_start-5` bytes for `TLSCipherSuites.addCipherSuite @0x7243`,
+  `removeCipherSuite @0x2790`, `verifyCertCapabilities @0x5130`, and `write @0x5d15` are all
+  `0x00 <= 1` → those methods already have genuine 14-byte headers at `code_start-14`. No spill.
+- **Call-path claim not confirmed:** direct static-call token search in crypto-10 finds no callers
+  of `SSLCipherSuites.getSupportedCipherSuites @0x25b8` or `…NoAnonymous @0x2605`; ClientHello's
+  `getCipherSuites` resolves through `TLSCipherSuites/TLSCipherSuites.getPriority` (0x741d/0x28d6).
+  The device test of #22/#23 revert will settle whether an external/indirect caller exists.
+
+Audit task complete; no further offline work requested. Stop here (do not rearm watcher); Main will
+reopen only if device evidence needs a new audit.

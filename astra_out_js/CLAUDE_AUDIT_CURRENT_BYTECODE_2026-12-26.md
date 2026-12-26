@@ -193,3 +193,13 @@ through to the pre-existing M1 handling. So the 342 keyex change cannot create t
 
 *No active `claude_1098/` or `claude_m2/` tool files were modified. No helper scripts were needed
 beyond throwaway disassembly in the session scratchpad. No device/live actions taken.*
+
+## MAIN UPDATE 2 — 2026-12-26T15:15Z — M2_WRITE_PATH_AUDIT accepted with corrections; task complete/STOP
+
+- Accepted real lead: manifest patch 22 (14B @0x25f7) overwrites tail of preceding
+  `getSupportedCipherSuites @0x25b8` (`0x25f7..0x25fb`) because `getSupportedCipherSuitesNoAnonymous @0x2605`
+  had compact 9-byte header (`0x2600=0x46>1`). Device test next: full M2 minus patches 22/23.
+- Corrected false alarms: patches 21 (`0x7235`),15 (`0x2782`),13 (`0x5122`),17 (`0x5d07`) already target
+  true 14-byte headers (baseline byte `code_start-5 == 0x00`); no overrun.
+- Call-path claim (`getSupportedCipherSuites` invoked during ClientHello) unconfirmed; static token scan
+  finds no callers inside crypto-10. Audit task complete; stop here.

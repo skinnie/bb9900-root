@@ -2743,3 +2743,8 @@ device/git edits; watcher not armed.
 - Reviewed/committing `astra_out_js/claude_1098_re4/1098_STAGING_PLAN_2026-12-26.md` + task file + MAIN UPDATE 3 on re4 task/status.
 - Plan: Option B 342-style RAM staging gated on 1098 device+/reentry foothold+live scan bases; Option A re-sign fallback only (impossible).
 - Next offline prep for re4: patch->section translation table, 1098 section/page origins+scan marker candidates, resolved-fixup checklist, optional verify profile.
+
+### [2026-12-26 15:15 UTC] MAIN: audit M2 write-path report reviewed; #22 hdr9->hdr14/prev-method spill lead accepted; device retest queued
+- Reviewed/committing `astra_out_js/claude_audit/M2_WRITE_PATH_AUDIT_2026-12-26.md` + task/status MAIN UPDATE 2.
+- Confirmed real corruption only for manifest patch22 @0x25f7 (hdr9 host getSupportedCipherSuitesNoAnonymous 0x2605) spilling 0x25f7..0x25fb; flagged audit false rows (#21/#15/#13/#17 already hdr14).
+- 342 no-write test (S292 R1459192 at 15:00) still failed all HTTPS probes -> write group cleared; testing full V7 minus patches 22/23 next.
