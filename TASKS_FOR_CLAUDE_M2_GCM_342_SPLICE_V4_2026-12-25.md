@@ -508,3 +508,20 @@ Reviewed `astra_out_js/claude_m2/M2_V8_RELOCATION_2026-12-26.md` and `m2_overlap
   V8 code, with GCM-capable local RSA/ECDSA test endpoints (existing 8443/8445/8464/8465 are
   AES128-SHA-only CBC servers and won't be selectable once 003C/002F are dropped). Offline preflight
   before phone run.
+
+## MAIN UPDATE 18 — 2026-12-26T22:12Z — Stage B GCM priority + GCM endpoint verify staged after offline preflight
+
+- Started GCM local test servers:
+  - `8466` ECDHE-RSA-AES128-GCM-SHA256 (server.pem/key), `8467` ECDHE-ECDSA-AES128-GCM-SHA256
+    (ec_server.pem/key), both host-handshake verified TLS1.2/GCM.
+- Created Stage B templates:
+  - `astra_out_js/claude_m2/stage_cipher_v8_stageB.js` (sha256 `c363f8a73abf04a1…b643de55`):
+    identical V8 full code + in-place priority data `SDA+0x08` 16B changed from
+    `27c0…2f000000` to `2fc000002bc0000027c0000023c00000` (`{C02F,C02B,C027,C023}`), precheck
+    `checkByte(SDA+0x08,0x2f)`. Stub count unchanged (356 < 360). Code-page prechecks all verified
+    against candidate; render `node --check` PASS.
+  - `astra_out_js/claude_m2/stage_verify_stageB.js` (sha256 `839d9e8a99629666…dc2d7a49`):
+    probes `S290_GCM_RSA_XHR` (8466), `S290_GCM_ECDSA_XHR` (8467), `S290_EC_RSA_XHR` (8464),
+    `S290_EC_ECDSA_XHR` (8465), plus public Google/GitHub/Example/Wiki/Cloudflare probes.
+- Active staging templates set to Stage B cipher/verify; Stage A verify backup saved as
+  `/tmp/opencode/web/templates/stage_verify_stageA.js.bak`. Next device action: reboot + force run.

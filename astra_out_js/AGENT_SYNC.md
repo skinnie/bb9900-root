@@ -2811,3 +2811,7 @@ device/git edits; watcher not armed.
 
 ### [2026-12-26 22:06 UTC] MAIN: V8 relocated full build PASSED device Stage A S290
 - `stage_cipher_v8_full.js` (stub 356/360) applied all 28 V8 patches; S290 local SNI/plain/EC-RSA/EC-ECDSA all 200, Google/GitHub/Example OK, full TLS1.2 capture. Stage B GCM priority prep next.
+
+### [2026-12-26 22:12 UTC] MAIN: Stage B GCM priority + GCM verify endpoints staged after offline preflight
+- Started 8466 ECDHE-RSA-GCM and 8467 ECDHE-ECDSA-GCM servers (host openssl handshake verified).
+- Stage B cipher template changes priority 16B -> {C02F,C02B,C027,C023} + checkByte 0x2f, stub 356<360; verify template adds GCM endpoints and keeps 8464/8465 ECDHE-CBC fallback; both node-check/precheck verified and active.

@@ -212,3 +212,8 @@ validator/offline template segments. Phone paused until fixed full-GCM candidate
 - Active `stage_cipher_v8_full.js` (sha256 `e70535aa…192125`; stub 356/360) cleanly applied all 28 V8
   patches and passed S290: local SNI/PLAIN/EC-RSA/EC-ECDSA all 200, Google/GitHub/Example OK, full
   TLS1.2 capture. Next: Stage B priority `{C02F,C02B,C027,C023}` + GCM-capable local test endpoints.
+
+## MAIN UPDATE 18 — 2026-12-26T22:12Z — Stage B GCM priority/verify staged
+- Stage B priority template `stage_cipher_v8_stageB.js` (priority bytes `2fc000002bc0000027c0000023c00000`)
+  and GCM verify `stage_verify_stageB.js` (new local 8466 RSA-GCM / 8467 ECDSA-GCM endpoints + 8464/8465
+  ECDHE CBC fallback) created, render-checked, prechecks verified; both active. GCM servers running.
