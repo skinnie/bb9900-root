@@ -194,3 +194,8 @@
   CLAUDE_1098_M1_READY_2026-12-26.md; manifest tls1098_m1_patch_table_v13_FINAL.json. Device-only residuals
   separated (DigestFactory SHA256 reg, null getPublicKeyAlgorithm cert path, handshake offers, 680B re-sign).
   Final READY call + commit + re-sign are Main's.
+
+- [2026-12-26 15:00 UTC] MAIN UPDATE 20 — 1098 re-sign conclusively infeasible (SIGNING_PATH_2026-12-26.md accepted:
+  5x136B RIM RSA-1024/SHA1 sigs, strict on-device verifier, dead signing servers/keys, dummy `0x6f` rejected,
+  prior "signed" file had unchanged stock sig). No offline re-sign; use 342-style RAM staging only, gated on
+  1098 device+foothold and stock `crypto-10` scan/RAM offset mapping. Task COMPLETE; stop/do not rearm.

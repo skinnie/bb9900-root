@@ -2733,3 +2733,8 @@ device/git edits; watcher not armed.
 - DEVICE-ONLY residuals separated (not offline-resolvable): DigestFactory.getInstance('SHA256') registration/HMAC,
   null getPublicKeyAlgorithm cert path, negotiated offers, stale 680B signature re-sign. Final READY call + commit
   + re-sign are Main's (no git push from this session).
+
+### [2026-12-26 15:00 UTC] MAIN: 1098 re-sign ruled out; accept SIGNING_PATH report; RAM staging only
+- Reviewed/committed `astra_out_js/claude_1098/SIGNING_PATH_2026-12-26.md` + task file + MAIN UPDATE 20 in `TASKS_FOR_CLAUDE_1098_M1_PROFILE_V9_2026-12-25.md`.
+- 680B trailer = 5x136B RIM RSA-1024/SHA1 signatures; strict verifier; keys/servers dead; dummy sigs rejected 0x6f. No offline re-sign.
+- 1098 path = 342-style RAM staging on stock signed module; gated on 1098 device+/reentry foothold and scan/RAM offset derivation. 1098 session stopped.

@@ -732,3 +732,21 @@ No further offline work requested. Night watcher loop is COMPLETE; Main moves to
 staging/re-sign/testing (1098 signature re-sign + device-only residuals listed in READY report,
 342 M2 Stage A/B). If device traces expose an offline bug, Main will reopen this session with a
 new MAIN UPDATE. Stop here; do not arm further watchers.
+
+## MAIN UPDATE 20 — 2026-12-26T15:00Z — 1098 re-sign conclusively infeasible; use RAM staging only; STOP
+
+Main reviewed `astra_out_js/claude_1098/SIGNING_PATH_2026-12-26.md`. Findings accepted:
+- The trailing 680 bytes are 5 x 136-byte RIM RSA-1024/SHA-1 PKCS#1 v1.5 signature records
+  (keyIds `0x33`/`RCR`/`RBB`/`RCI`/`RRT` at file offsets 84824/84960/85096/85232/85368);
+  on-device verifier is strict (hard-coded RIM public keys, full DigestInfo/offset/hash match).
+- RIM's signing servers/private keys are unavailable; `forge_cod_sig.py` random signatures are
+  cryptographically rejected on-device (`0x6f`); `crypto_signed_patched/net_rim_crypto-10.cod`
+  is a prior data-only patch with unchanged stock signature (not a re-sign precedent).
+- Therefore offline re-sign of `crypto-10_1098_M1_patched.cod` is impossible. Treat that `.cod`
+  as the verified patch source/byte-delta + v13 table, not as an installable signed module.
+- The only viable 1098 device path is the same 342-style RAM staging of the stock RIM-signed
+  `crypto-10` module, gated on (a) a 1098 device + `/reentry`-class exploit foothold, and
+  (b) deriving 1098 stock `crypto-10` page-scan markers/RAM-offset mapping. Main/RE4 owns the
+  staging plan; do not do more offline re-sign work.
+
+1098 M1 offline task is COMPLETE. Stop here; do not arm further watchers or pursue re-sign.
