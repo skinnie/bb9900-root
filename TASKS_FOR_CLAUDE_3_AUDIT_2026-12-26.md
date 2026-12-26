@@ -71,3 +71,11 @@ Write `astra_out_js/CLAUDE_AUDIT_CURRENT_BYTECODE_2026-12-26.md`:
 No edits to active `astra_out_js/claude_1098/` or `astra_out_js/claude_m2/` tool files; helper scripts
 go under `astra_out_js/claude_audit/`. No live/device actions. Report progress at checkpoints and
 finish with concrete findings rather than generic observations.
+
+## MAIN UPDATE 1 — 2026-12-26T07:25Z — audit accepted; task complete
+
+Audit report accepted and committed; finding #1 (1098 `003C` RSA suite routed into EC CKE) was
+relayed to 1098 as MAIN UPDATE 15 with the fix (003C -> key 0x03/id2 RSA; C027/C023 -> 0x01/id1
+ECDHE). Findings #2/#3/#4 are documented for 1098's validator/scope notes. No further audit work
+is requested now — stop here; Main will re-open this session if a re-audit of the fixed 1098 image
+is needed.
