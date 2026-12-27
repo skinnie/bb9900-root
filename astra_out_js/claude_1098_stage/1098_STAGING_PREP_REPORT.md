@@ -111,9 +111,22 @@ for RAM staging; must be fixed only if a signed patched `.cod` install path ever
   (mismatch = 0);
 - every write-required page has a primary marker.
 
-## 7. Device bring-up checklist (blocked on a 1098 handset + exploit port)
+## 7. Device bring-up checklist (user decision 2026-12-27: offline-only for now, then reflash a non-342 test unit to stock 1098)
 
-1. Confirm a 1098 device is available (do not flash the working 342 phone without explicit go-ahead + restore path).
+User answer to step 0 ("4 then 2"): continue **offline-only** work now (M2 GCM port, signing re-audit,
+simulator/emulator exploration); later designate a **non-342 test 9900** and load stock 7.1.0.1098
+(`9900M_PBr7.1.0_rel2940_PL5.1.0.705_A7.1.0.1098_Claro___Argentina.exe`) with a verified stock restore path
+before any 1098 staging test. The working 342 phone is off-limits. No `0fca` USB device is attached now.
+
+Hardware prerequisites still missing for device bring-up:
+- a non-342 BB 9900 test unit (dedicated or reflashable) on stock 7.1.0.1098 (build 5.1.0.705);
+- verified recovery path to the unit's original OS (stock autoloader / Windows chevka or Linux flash flow);
+- 1098 browser→KGSL chain constants (object/vtable leak, code gadgets, KGSL ioctl offsets, syscall numbers,
+  TLB/descriptor install sequence) — device-only derivation;
+- on-device scan/baseline/encdec/snitrust/verify runtime sites (342 stage_scan/baseline/encdec/snitrust payload
+  still hardcodes 342 offsets; our staging prep supplies the 1098 scan PAT + write table only).
+
+1. Confirm a 1098 device is available for later bring-up (do not flash the working 342 phone without explicit go-ahead + restore path).
 2. Bring up the browser→KGSL chain on 1098 (derive leak object/vtable/gadget constants and KGSL offsets).
 3. Run scan stage with `PAT1098`; read OUT slots; `staging_1098_calibrate.py` → bases JSON; confirm S/D consistency.
 4. Run `staging_1098_emit_plan.py` → plan; execute prechecks (skip stocks fixup sites), writes, donor copies,

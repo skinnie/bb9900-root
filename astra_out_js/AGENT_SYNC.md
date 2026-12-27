@@ -2885,6 +2885,10 @@ device/git edits; watcher not armed.
 - Raw `jl_load_cod.py` 7-part upload failed mid-bundle twice (timeouts at varying parts even after erase). `bjavaloader -s erase -f reentry` + `bjavaloader -s load apps/reentry/prebuilt/reentry.cod` succeeded cleanly (Barry reads zip parts itself). Device not auto-reset; user asked to reboot + test manual-Browser flow.
 - Confirmed `bjavaloader -s deviceinfo` works on this phone (still reports OS Version 0.0.0.0). Updated `apps/reentry/README.md`, docs roadmap/handoff + 1098 task file; commit/push pending.
 
+
+### [2026-12-27 11:00 UTC] OPENCODE: Reentry v1.0.2 fixes local server bind (APN error)
+- Device run showed `Bind failed: java.io.IOException: APN is not specified`. Cause: app called `Connector.open("socket://127.0.0.1:8080")` — on BBOS a client-style socket URL with host/no interface falls back to cellular and asks for APN. Fixed to bind `serversocket://:8080` with fallbacks (`;interface=wifi;deviceside=true`, `;interface=wifi`, `socket://:8080`, `serversocket://127.0.0.1:8080`), using `StreamConnectionNotifier`. v1.0.2 built (sha256 83f293653d76…), erased + loaded via bjavaloader; awaiting reboot/device test.
+
 ### [2026-12-27 11:05 UTC] OPENCODE (1098 session): offline 1098 staging prep built + validated; parallel M2 port & signing re-audit launched
 - Built `astra_out_js/claude_1098_stage/` from v13 M1 manifest + stock/M1 `.cod`:
   - `staging_1098_runtime_writes.json`: 36 writes / 37 page chunks covering 6 caves + 17 code patches + 2 data literals; pages needed at defaults (code S=0x190, data D=0x4f4): code 1,2,4,5,6,7,11,12; data 3. Data fixup tables excluded (loader-only). Precheck exceptions marked for stock loader-resolved bytes (0x701d/0x701e, 0x6264/0x627d/0x628f, 11 stock WTLS fixup sites inside cave_cke).
@@ -2895,3 +2899,13 @@ device/git edits; watcher not armed.
 - Finding (offline patched-.cod path only): M1 patched `.cod` still has stock fixup-table entries inside cave_cke (0xbe6d,73,91,96,9c,ac,bb,c9,d2,f3,bf08) that a loader would overwrite; irrelevant to RAM staging, must be cleaned if a signed cod install path ever exists.
 - Parallel background workers launched: (A) 1098 M2 GCM offline port -> `astra_out_js/claude_1098_m2/`; (B) 1098 SFI (5.1.0.705) signing/patched-OS re-audit -> `astra_out_js/claude_1098_signing/`. Awaiting results.
 - Hardware: no `0fca` USB device attached at this time; 1098 handset plan still to be confirmed with user (do not flash 342 working phone).
+
+### [2026-12-27 11:40 UTC] OPENCODE (1098 session): signing/patched-OS re-audit complete (1098 SFI 5.1.0.705)
+- Report `astra_out_js/claude_1098_signing/1098_SIGNING_REAUDIT_2026-12-27.md` (+ scripts, all offline/reproducible from repo root). Key verified results:
+  - 1098 secure formula: `secure = (ctx+0x70 != 0) ? 1 : (ctx+0x78 != 0)` (helper 0x401a4e40); Ce_CodeSigning_verify 0x401adcb4 accepts unsigned when secure==0 (fallback 0x401adc68). `ctx+0x70` derived from RimGetDeviceHardwareInfo byte +0x3c; `ctx+0x78` hashed DEV property token (0xc10c7fcd,0x75e94c2a); `ctx+0x79` APP property token. Property 0x32 = tick/time offset on 9900 (1098 + live 342 drift), NOT signing gate; 342 (5.1.0.276) structure identical.
+  - BORK/Nessus debug dispatcher 0x4019bfe8 commands 0x40-0x43 toggle APP/DEV properties (ctx+0x79/0x78), gated by 0x401a4e88; clearing 0x78 only helps if live ctx+0x70==0 (UNTESTED; top-read hypothesis). Callers of dispatcher on 1098: 0x4019eefc and 0x401a1a9c.
+  - 1098 SFI counts [0x45,0x17,0x1a6,0x8], ptrs 0x5c4798/0x5c47d0/0x5c47f0; 69-record hash table at 0x5c47f0 (16691 pages = 98.93% of SFI); 2 all-FF (unsigned) CFP sig triplets + signed RIMOS/RIMUMP triplets; `.osbl_2m.bin` is 342 chevka 100%, NOT 1098.
+  - COD sig coverage cryptographically verified: stock 1098 crypto-10 key 0x33 (SFI blob @VA 0x40506a35) = `00 01 FF*105 00 || SHA1(file[0:0x14b58])` over header+code+data (so secureIndex/data signed; kept-sig patches rejected).
+  - Addendum `COD_VERIFIER_STRICTNESS_2026-12-27.md`: disassembled RSA path 0x40260370 — strict canonical PKCS#1 v1.5 (00 01, FF run, 00, remaining length exactly 0x14 raw SHA1 or 0x23 DigestInfo-prefix+hash, exact memcmp). No e=3 Bleichenbacher laxness; offline re-sign/forgery stays DEAD. (RIM CODs use raw-SHA1 0x14 form.)
+  - Ranked untested hypotheses: (1) read live ctx+0x70/78/79 (342 exploit read or 1098 foothold); (2) 1098 SFI root-hash/signature-blob/not-signed record tamper flash suite (spare 1098 only); (3) BootROM PSIRT 000036557 / Cellebrite RAMLoader piggyback; (4) Loader.exe host-skip (host-only, device WRITE_RAM_VERIFY/EXECUTE_RAM remains); (5) stripped-sig secureIndex=255 system modules (high risk).
+- Hardware decision (user, "4 then 2"): offline-only now; later non-342 test 9900 reflashed to stock 1098 with verified restore path; 342 working phone untouched.
