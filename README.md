@@ -7,9 +7,11 @@ applies an in-memory TLS 1.2 patch through the phone's own Browser, so it can lo
 HTTPS sites and native apps that use the system HTTPS path. Nothing is flashed and no app
 has to be installed on the phone.
 
-> **Important:** the patch lives in RAM only. After a phone reboot or Browser restart,
-> open the Browser bookmark and run `/reentry` again. Certificate checks are bypassed
-> during the patched session, so do not log in to sensitive accounts while it is active.
+> **Important:** the patch lives in RAM only — nothing is flashed or written to the
+> phone's system files. After a phone reboot or Browser restart, open the Browser
+> bookmark and run `/reentry` again (a reboot restores the stock memory image).
+> Certificate checks are bypassed during the patched session, so do not log in to
+> sensitive accounts while it is active.
 
 ---
 
@@ -123,8 +125,13 @@ The stock **Email** app is expected to use the system path but has not been devi
 - **Certificate warning:** accept/continue; validation is bypassed for the patched
   session only.
 - **Hyperion Browser shows "Direct HTTPS failed":** open Hyperion → **C** (Connection) →
-  **Wi-Fi** (not Mobile data / Device default), allow Wi-Fi permission for the app, and
-  retry in **Direct** mode. **Web mode** goes through an external relay and may fail.
+  **Wi-Fi** (not Mobile data / Device default), allow Wi-Fi permission for the app
+  (**Options → Device → Application Management → Hyperion Browser → Edit Permissions →
+  Connections → Wi-Fi = Allow**), and retry in **Direct** mode. **Web mode** goes through
+  an external relay and may fail. Diagnostic: with the PC kit running, open the plain
+  HTTP URL `http://<PC-IP>:8080/` in Hyperion Direct. If that also fails, it is a
+  transport/permission problem, not TLS. If plain HTTP works but HTTPS fails, note the
+  exact error text.
 - **Opera Mini / other apps still offline:** they use their own proxy/TLS stack or
   connection type; the stock-Browser patch cannot fix them. Try their Wi-Fi/network
   setting and app Wi-Fi permission first.
