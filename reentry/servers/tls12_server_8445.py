@@ -26,10 +26,10 @@ while True:
         print('accept', e, flush=True); continue
     print('accept', a, flush=True)
     try:
-        c.settimeout(5)
+        c.settimeout(25)
         sc = ctx.wrap_socket(c, server_side=True)
         print('TLS_OK', a, sc.version(), sc.cipher(), flush=True)
-        sc.settimeout(3)
+        sc.settimeout(15)
         data = b''
         try:
             while b'\r\n\r\n' not in data and len(data) < 8192:

@@ -62,7 +62,7 @@ while True:
         print('accept', e, flush=True); continue
     log('CONN %s %s' % (a, datetime.datetime.now()))
     try:
-        c.settimeout(3)
+        c.settimeout(15)
         ct, ver, payload, raw = recv_record(c)
         log('RECV1 type=%d ver=%s len=%d hex=%s' % (ct, ver.hex(), len(payload), raw.hex()))
         if ct != 22 or payload[0] != 1:

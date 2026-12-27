@@ -10,7 +10,7 @@ while True:
     try: c,a=s.accept()
     except Exception as e: print('accept',e,flush=True); continue
     try:
-        c.settimeout(5); sc=ctx.wrap_socket(c,server_side=True)
+        c.settimeout(25); sc=ctx.wrap_socket(c,server_side=True)
         print('TLS_OK',a,sc.version(),sc.cipher(),flush=True)
         try:
             d=b''

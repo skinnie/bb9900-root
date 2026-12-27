@@ -32,10 +32,10 @@ while True:
         print('accept', e, flush=True); continue
     print('accept', a, flush=True)
     try:
-        c.settimeout(5)
+        c.settimeout(25)
         sc = ctx.wrap_socket(c, server_side=True)
         print('TLS_OK', a, sc.version(), sc.cipher(), flush=True)
-        sc.settimeout(2)
+        sc.settimeout(10)
         try:
             d = sc.recv(4096)
             print('REQ', a, repr(d[:200]), flush=True)

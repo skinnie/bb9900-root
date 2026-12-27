@@ -2852,3 +2852,10 @@ device/git edits; watcher not armed.
 ### [2026-12-27 07:09 UTC] OPENCODE: correction — Cloudflare favicon probe history
 - My 07:05 entry wrongly said `CLOUDFLARE_OK` in the 06:25 run. Beacon history: `S290_CLOUDFLARE_ERR` at 23:41, 23:54, 00:06, 06:04, 06:25, 06:56, 07:03 UTC; `S290_CLOUDFLARE_OK` only once at 06:53 UTC (7 ERR / 1 OK).
 - Therefore CLOUDFLARE_ERR is not caused by V12 / not a regression; the `<img>` favicon probe fails almost always on this stack. Cause unresolved (likely image/redirect/edge/parse quirk); core GCM/CBC probes and Google/GitHub/Example/Wiki pass.
+
+
+### [2026-12-27 08:20 UTC] OPENCODE: fresh-boot V12 + new reentry kit device run (network-limited)
+- Switched host from dev /tmp staging to the repo `reentry/start.sh` kit (new locally generated certs, port 8080 + 8443/8444/8445/8464-8469/9464), asked user to reboot phone and open `http://192.168.1.75:8080/reentry?force=1` fresh.
+- Fresh-boot scan+build+patch all succeeded: S288/S289/S292_STATUS st=600d0001, S292_STUB 356 with V12 TLSPatch; S289 post SNI/XHR2 200; S290 GCM_RSA OK 200, EC_RSA OK 200, EC_ECDSA OK 200, GOOGLE/GITHUB/WIKI OK; CLOUDFLARE_ERR as usual.
+- GCM_ECDSA (8469) returned ERR101 due to phone network lag: 1st attempt full GCM-ECDSA handshake completed (CKE/CCS/Finished at 08:14:21), but encrypted HTTP request arrived 32s later -> ecgcm_server 5s read timeout closed; 2nd attempt via session resumption: ClientHello arrived 5s after accept -> server 5s timeout expired before client Finished. Not a protocol failure.
+- Raised reentry test-server timeouts to 25s (recv 10-15s) and restarted kit; commit/push pending. Rule for future: keep phone screen awake/network stable; test servers must tolerate multi-second latency.
