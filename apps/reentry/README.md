@@ -65,8 +65,17 @@ in the app list (can be moved to the home screen).
 4. When the page/status shows complete, HTTPS works until the Browser process is
    closed or the phone reboots; tap Reentry again next boot.
 
-Note (2026-12-27): MIDlet-Version 1.0.1; sha256 of `prebuilt/reentry.cod`
-`c4836495ba1cac3fa4db5adb0ff5cb67da68f8ec36bd7ab6bdbac8273d518080`.
+Note (2026-12-27): MIDlet-Version 1.0.4; sha256 of `prebuilt/reentry.cod`
+`e1218f5e5f48aecf53791e866cfed5bb68b006156afd46fe3f64a6b8fa6bdbe1`.
+v1.0.2 fixed local server binding (`socket://127.0.0.1:8080` was treated as a
+cellular client socket -> `APN is not specified`); binding now uses
+`socket://:8080;interface=wifi;deviceside=true` (local=Wi-Fi IP, e.g.
+`192.168.1.68:8080`, not 127.0.0.1). v1.0.4 adds EventLogger `REENTRY:` beacon/
+marker logging, a Copy URL button + on-screen instructions, public HTTPS scan
+trigger for on-device use (closed localhost never loads the crypto module), and
+moves the S292 kernel stub to `DBUF+0x12000` with a 1000-instruction limit
+(fixes "S292 stub too big instructions=382" when scanned sections span 3 1MB
+descriptors).
 
 ## Files
 

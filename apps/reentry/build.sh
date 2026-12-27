@@ -48,7 +48,7 @@ cd "$HERE/out"
 cp "$DISK/bbotp/bb/res/icon.png" .
 cat > reentry.rapc <<EOR
 MIDlet-Name: Reentry
-MIDlet-Version: 1.0.1
+MIDlet-Version: 1.0.4
 MIDlet-Vendor: ReentryKit
 MIDlet-Description: On-device /reentry server (BB 9900 342 TLS 1.2 M1+M2 V12)
 MIDlet-Jar-URL: reentry.jar

@@ -1,6 +1,8 @@
 import net.rim.device.api.ui.*;
 import net.rim.device.api.ui.component.*;
 import net.rim.device.api.ui.container.*;
+import net.rim.device.api.system.EventLogger;
+import net.rim.device.api.system.Clipboard;
 import javax.microedition.io.*;
 import java.io.*;
 import java.util.*;
@@ -14,11 +16,20 @@ import java.util.*;
  * No computer or Wi-Fi host is needed after installing this app.
  */
 public class ReentryApp extends UiApplication {
+    static final long LOG_GUID = 0x52454E5452590001L;
     static ReentryApp inst;
     RichTextField statusField;
     static Object statusLock = new Object();
     static String statusText = "Starting on-device reentry server...";
+    static String forceUrl = "";
+    static String plainUrl = "";
     static Server server;
+
+    static void elog(String s) {
+        try {
+            EventLogger.logEvent(LOG_GUID, ("REENTRY: " + s).getBytes("UTF-8"), EventLogger.ALWAYS_LOG);
+        } catch (Throwable t) {}
+    }
 
     public static void main(String[] args) {
         new ReentryApp().enterEventDispatcher();
@@ -30,29 +41,52 @@ public class ReentryApp extends UiApplication {
         scr.setTitle("Reentry (on-device)");
         statusField = new RichTextField(statusText);
         scr.add(statusField);
+        scr.add(new RichTextField("Instructions: 1) Tap Copy URL. 2) Open BlackBerry Browser. 3) Paste/type the URL in the address bar. Keep Reentry running in the background; if Browser closes, use the plain URL without force=1."));
+        ButtonField copyBtn = new ButtonField("Copy URL to clipboard", ButtonField.CONSUME_CLICK);
+        copyBtn.setRunnable(new Runnable() {
+            public void run() { copyUrl(); }
+        });
+        scr.add(copyBtn);
         pushScreen(scr);
-        boolean firstStart = false;
         try {
+            elog("APP START v1.0.4");
+            try { EventLogger.register(LOG_GUID, "Reentry", EventLogger.VIEWER_STRING); } catch (Throwable t) {}
             if (server == null) {
                 server = new Server();
                 server.start();
-                firstStart = true;
             }
         } catch (Throwable t) {
+            elog("SERVER CTOR ERROR: " + t);
             setStatus("Server error: " + t);
             return;
         }
-        final boolean force = firstStart;
         // NOTE: do NOT statically reference net.rim.blackberry.api.browser.*:
         // BrowserSession is a secure API and the unsigned module fails at
-        // launch with "attempts to access a secure API".  The user opens the
-        // Browser manually to the local server URL shown here.
-        String url = "http://127.0.0.1:8080/reentry" + (force ? "?force=1" : "");
-        setStatus("Server running. Open Browser to:\n" + url);
+        // launch with "attempts to access a secure API".  The app therefore
+        // shows the bound URL and has a Copy URL button; the user opens
+        // the Browser manually and pastes/types it.
+        setStatus("Starting local server...");
+    }
+
+    static void copyUrl() {
+        String url = forceUrl.length() > 0 ? forceUrl : plainUrl;
+        if (url.length() == 0) {
+            setStatus("Server not bound yet; wait a second and tap again.");
+            return;
+        }
+        try {
+            Clipboard.getClipboard().put(url);
+            elog("COPY URL " + url);
+            setStatus("URL copied to clipboard:\n" + url + "\nOpen Browser and paste (Menu > Paste) or type it.");
+        } catch (Throwable t) {
+            elog("COPY FAIL " + t);
+            setStatus("Clipboard failed (" + t + "). Type this URL in Browser:\n" + url);
+        }
     }
 
     static void setStatus(String s) {
         statusText = s;
+        elog("STATUS: " + s.replace('\n', ' '));
         try {
             UiApplication.getUiApplication().invokeLater(new Runnable() {
                 public void run() {
@@ -86,20 +120,63 @@ public class ReentryApp extends UiApplication {
         long lastReq = 0;
 
         public void run() {
-            ServerSocketConnection ss = null;
-            try {
-                ss = (ServerSocketConnection) Connector.open("socket://127.0.0.1:8080");
-            } catch (Throwable t) {
-                try { ss = (ServerSocketConnection) Connector.open("socket://:8080"); } catch (Throwable t2) {
-                    ReentryApp.setStatus("Bind failed: " + t2);
-                    return;
+            // BBOS protocol handlers differ from standard MIDP: the
+            // "serversocket" scheme is absent on 342 (ConnectionNotFoundException:
+            // net.rim.device.cldc.io.serversocket.protocol), and a client-style
+            // socket URL without interface params falls back to cellular
+            // ("APN is not specified").  Try the plausible server forms and
+            // log every attempt to the device event log (read via USB
+            // jl_eventlog.py) as well as the status field.
+            String[] urls = new String[] {
+                "socket://:8080;interface=wifi;deviceside=true",
+                "socket://:8080;interface=wifi",
+                "socket://:8080;deviceside=true",
+                "socket://:8080",
+                "socket://127.0.0.1:8080;interface=wifi;deviceside=true",
+                "socket://127.0.0.1:8080;interface=wifi",
+                "socket://127.0.0.1:8080;deviceside=true",
+                "socket://127.0.0.1:8080",
+                "socket://0.0.0.0:8080;interface=wifi;deviceside=true",
+                "socket://0.0.0.0:8080",
+                "serversocket://:8080",
+                "socket://:8080;deviceside=false",
+                "socket://:8080;deviceside=false;ConnectionType=mds-public",
+                "socket://:8080;interface=net"
+            };
+            StreamConnectionNotifier ss = null;
+            String err = "";
+            for (int i = 0; i < urls.length && ss == null; i++) {
+                try {
+                    elog("BIND TRY " + urls[i]);
+                    ss = (StreamConnectionNotifier) Connector.open(urls[i]);
+                    String info = "";
+                    String host = "";
+                    int port = 8080;
+                    try {
+                        ServerSocketConnection ssc = (ServerSocketConnection) ss;
+                        host = ssc.getLocalAddress();
+                        port = ssc.getLocalPort();
+                        info = " local=" + host + ":" + port;
+                    } catch (Throwable t) {}
+                    if (host == null || host.length() == 0) host = "127.0.0.1";
+                    ReentryApp.forceUrl = "http://" + host + ":" + port + "/reentry?force=1";
+                    ReentryApp.plainUrl = "http://" + host + ":" + port + "/reentry";
+                    elog("BIND OK " + urls[i] + info + " url=" + ReentryApp.forceUrl);
+                    ReentryApp.setStatus("Server listening:\n" + ReentryApp.forceUrl + "\nTap Copy URL, then open Browser and paste.");
+                } catch (Throwable t) {
+                    elog("BIND FAIL " + urls[i] + " -> " + t);
+                    err = urls[i] + ": " + t;
                 }
             }
-            ReentryApp.setStatus("Server listening on 127.0.0.1:8080");
+            if (ss == null) {
+                elog("BIND ALL FAILED");
+                ReentryApp.setStatus("Bind failed: " + err);
+                return;
+            }
             while (true) {
                 StreamConnection c = null;
                 try {
-                    c = (StreamConnection) ss.acceptAndOpen();
+                    c = ss.acceptAndOpen();
                     handleConn(c);
                 } catch (Throwable t) {
                     // ignore per-connection errors
@@ -133,6 +210,8 @@ public class ReentryApp extends UiApplication {
                 String query = "";
                 int q = target.indexOf('?');
                 if (q >= 0) { path = target.substring(0, q); query = target.substring(q + 1); }
+                if (path.equals("/f")) { path = "/reentry"; query = "force=1"; }
+                else if (path.equals("/r")) { path = "/reentry"; query = ""; }
                 if (path.equals("/b")) {
                     String e = getParam(query, "e");
                     handleBeacon(e);
@@ -352,6 +431,7 @@ public class ReentryApp extends UiApplication {
 
         synchronized void handleBeacon(String e) {
             if (!"active".equals(phase)) return;
+            if (e != null) elog("BEACON " + (e.length() > 180 ? e.substring(0, 180) : e));
             // scan markers S286_<NAME> 0x...
             if (e.startsWith("S286_")) {
                 int sp = e.indexOf(' ');
@@ -388,6 +468,7 @@ public class ReentryApp extends UiApplication {
                         statusOk = false;
                         setPending("baseline");
                     } catch (Throwable t) {
+                        elog("MARKERS " + markers.toString());
                         ReentryApp.setStatus("Base compute error: " + t);
                         phase = "done";
                     }
@@ -519,7 +600,14 @@ public class ReentryApp extends UiApplication {
 
         static String renderStage(String k, Hashtable b, String runId) {
             String js = Templates.get(k);
-            // on-device: rewrite dev host refs to closed localhost test ports (probes fail fast / are ignored)
+            // on-device: the scan stage first triggers an HTTPS request to load the
+            // TLS/crypto module into the browser process; a closed 127.0.0.1 port
+            // never loads it (scan markers all zero -> misaligned base), so use a
+            // reachable public HTTPS host for that trigger. Other early-stage dev
+            // host probes are rewritten to closed local ports and ignored.
+            if ("scan".equals(k)) {
+                js = replaceAll(js, "https://192.168.1.75:8445/probe", "https://example.com/");
+            }
             js = replaceAll(js, "192.168.1.75", "127.0.0.1");
             if (b != null) {
                 Hashtable t = makeTokens(b);

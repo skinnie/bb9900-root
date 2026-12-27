@@ -157,7 +157,7 @@ try {
         if(vlOK && rg && rp && rg[1]===0x6800b510 && rg[2]===0x688a6901 && rp[1]===0x41f0e92d && rp[2]===0x181cf24f && inAlloc && rs && rs[1]===0){
           var P=((V+0x40)>>>0);
           var SHELL=((V+0x80)>>>0);
-          var STUB=((V+0xA40)>>>0);
+          var STUB=((DBUF+0x12000)>>>0);
           var V2=((C_addr-0x50)>>>0);
           log("S292_LAY V=0x"+V.toString(16)+" P=0x"+P.toString(16)+" SHELL=0x"+SHELL.toString(16)+" V2=0x"+V2.toString(16));
           var code=[];
@@ -661,7 +661,7 @@ try {
           scReg(0,0x5343414e); scStr(0,11,0);
           scMovs(0,0); scEmit(0xE8BD8FF0);
           if(sc.length&1) scEmit(0xE1A00000);
-          if(sc.length>360){ throw new Error("S292 stub too big instructions="+sc.length+" bytes="+(sc.length*4)); }
+          if(sc.length>1000){ throw new Error("S292 stub too big instructions="+sc.length+" bytes="+(sc.length*4)); }
           for(var wi=0; wi<sc.length; wi+=2){ writeDB((STUB+wi*4)>>>0,sc[wi],sc[wi+1]); }
           log("S292_STUB instructions="+sc.length+" bytes="+(sc.length*4));
 
