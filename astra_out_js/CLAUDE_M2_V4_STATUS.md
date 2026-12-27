@@ -237,3 +237,13 @@ validator/offline template segments. Phone paused until fixed full-GCM candidate
   and connstate caves used if_icmpeq instead of ifeq at four single-int clientMode branches.
 - V10 candidate `eb4f289c67d382fa…` + template `stage_cipher_v10_stageB.js`; stub 314<=360;
   `m2_validate_v10.py` ALL PASS. Active staging/cipher=v10; next: phone `/reentry?force=1`.
+
+## MAIN UPDATE 22 — 2026-12-27T00:35Z — V11: callable GCM routines moved to existing static entries
+- Root cause of V10 silence: V8-V10 called relocated GHASH/readTag/readOpen via fake code offsets
+  (07 12 0c51 / c8 52 / 08 52) that are not class18 static-table entries; only original entries
+  (0x5130,0x5367,0x54be,...) resolve. First GCM seal call to GHASH failed before any write.
+- V11 layout: readGcmTag direct at entry 0x5130; GHASH header0x5359 entry0x5367 tramp->body0x526a;
+  readGcmOpen header0x54b0 entry0x54be tramp->body0x536b; write p2@0x541c/p1@0x54c2; read splice
+  @0x50fa; ccs body@0x5493/tramp@0x548f; CTR unchanged entry0x2790. Tokens 07 12 30 51 / 67 53 / be 54.
+- Candidate sha 92d629548657e014... (32 patches), template stub 342/360, m2_validate_v11 ALL PASS.
+  Active staging_cipher=V11; next: phone /reentry?force=1.
