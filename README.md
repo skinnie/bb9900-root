@@ -132,13 +132,19 @@ OS-wide persistence solution.
   session only.
 - **Hyperion Browser shows "Direct HTTPS failed":** its Direct mode uses the old OS
   HTTPS stack in its own process, which `/reentry` does not patch — modern HTTPS will
-  still fail there. Plain HTTP should still work: select **C → Connection → Wi-Fi**
-  and allow Wi-Fi permission (**Options → Device → Application Management → Hyperion
-  Browser → Edit Permissions → Connections → Wi-Fi = Allow**). Its **Web mode** uses an
-  external relay and may fail too.
+  still fail there (USB event log shows the old OS TLS stack returning a
+  `TLSAlertProtocol` alert). Plain HTTP should still work: select **C → Connection →
+  Wi-Fi**, allow Wi-Fi permission (**Options → Device → Application Management →
+  Hyperion Browser → Edit Permissions → Connections → Wi-Fi = Allow**), and type the
+  full URL including **`http://`** — Hyperion auto-prepends `https://` if you omit the
+  scheme. Its **Web mode** uses an external relay and may fail too.
 - **Opera Mini / other apps still offline:** the Browser-only patch does not touch
-  them. Opera Mini uses its own proxy/protocol; other apps use their own or the old OS
-  stack. Try their Wi-Fi/network setting and app Wi-Fi permission first.
+  them. USB event-log check on 2026-12-27 showed the old **Opera Mini 4.5** install
+  failing with `IOException: APN is not specified` in `TcpClientConnection` — it tries
+  the mobile/carrier TCP path instead of Wi-Fi, before any HTTP/HTTPS request. Use a
+  newer Opera Mini build that supports Wi-Fi, or configure a working APN; fresh
+  installing the old 4.5 build will not help. Other apps use their own or the old OS
+  stack; check their Wi-Fi/network setting and app Wi-Fi permission first.
 - **Wrong phone OS:** verified only on **7.1.0.342**. Do not use on OS 1098 or other
   builds until a matching profile is released.
 - **Heavy modern sites:** may complete the TLS handshake but render badly; the old
