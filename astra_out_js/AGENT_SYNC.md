@@ -3029,3 +3029,8 @@ device/git edits; watcher not armed.
 
 ### [2026-12-27 22:15 UTC] OPENCODE: USB event-log diagnosis — no OS corruption; Opera APN path, Hyperion unpatched OS TLS
 - Read-only USB checks (`bjavaloader deviceinfo/eventlog`, `btool -t`). Event log confirms Opera Mini 4.5 (`operette4$2dhifi`) fails with `IOException: APN is not specified` in `TcpClientConnection` (mobile TCP path, before HTTP/HTTPS); Hyperion Browser Direct HTTPS hits `TLSAlertProtocol TLS: S222` in its own unpatched OS stack; its 21:52 TCP opens closed without reaching PC server (bare-host auto-https). No crash/corruption; DB table normal. Report: `astra_out_js/USB_DIAG_APPS_2026-12-27.md`; README troubleshooting updated.
+
+
+### [2026-12-27 22:30 UTC] OPENCODE: strategy answer — 342 vs 1098; docs synced
+- Q: anything left on 342 root/TLS or switch to 1098? A: 342 stock-Browser TLS path is done via PC kit; remaining root/persistence is research-only (BootROM/SFI, COD re-verify, hardware ctx+0x70=1); other-app HTTPS needs app-local TLS (BoldHTTPS) or OS-wide patch. 1098 offline M1+M2 COD/staging/exploit constants ready but no device-tested foothold/bring-up; same persistence gates, so use spare test 9900 (not the only working 342 phone), verify restore path first.
+- Updated STATUS.md and docs/PERSISTENCE_ROADMAP.md next steps to reflect Browser-only scope, optional on-device reentry app, and spare-device 1098 bring-up.

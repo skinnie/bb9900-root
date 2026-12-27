@@ -117,10 +117,15 @@ Design:
 ---
 
 ## 4. Immediate next steps
-1. Install and device-test `apps/reentry/prebuilt/reentry.cod` on the 342 phone
-   (needs USB once; then on-device only).
-2. If on-device app works: make it remember "already patched" and add home-screen
-   shortcut guidance; optionally add tiny loopback self-test endpoints later.
-3. Keep the patched-OS workstream research-only: audit BootROM/SFI verifier for
-   the 2014 parser flaw only if pursuing zero-touch persistence; do not flash
+1. Keep the verified 342 PC `/reentry` kit as the daily path. The RAM patch is
+   stock-Browser-process-only; BoldPodcasts works via its own bundled BoldHTTPS;
+   other apps need app-local TLS or an OS-wide solution.
+2. Optional: polish/use the on-device `apps/reentry` app (v1.0.4 exists) to avoid
+   needing the PC per boot on 342.
+3. 1098: bring up a spare/test 9900 on stock 1098 with a verified restore path;
+   offline M1+M2 COD, staging payload and exploit constants are ready, but no
+   1098 device foothold/staging run has been completed. Do not flash the only
+   working 342 phone.
+4. Keep the patched-OS/root workstream research-only: audit BootROM/SFI verifier
+   for the 2014 parser flaw only if pursuing zero-touch persistence; do not flash
    1098 until a recovery-safe bypass exists.

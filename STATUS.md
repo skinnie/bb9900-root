@@ -23,10 +23,10 @@ Updated: 2026-12-27
 
 ## Immediate next steps
 
-1. Install and device-test the on-device `apps/reentry/reentry.cod` app (one-time USB install; then no host needed per boot).
-2. Test native system-path apps (email/Java `Connector.open`) on the patched 342 phone.
-3. Patched-OS direction stays research-only (BootROM/SFI verifier audit; do not flash 1098 until a recovery-safe bypass exists).
-4. 1098: offline M1+M2 cod + staging payload ready; device bring-up (non-342 test 9900 on stock 1098, restore path first, browser/KGSL port + calibrate/stage) when hardware is available.
+1. Keep the verified **342 + PC `/reentry` kit** as the daily working setup. Scope confirmed: the RAM patch covers the **stock Browser process only**; BoldPodcasts 0.5.x works independently via its bundled BoldHTTPS TLS; other apps (Hyperion/Opera Mini) need app-local TLS or a real OS-wide solution.
+2. Optional creature comfort on 342: finish/polish the on-device `apps/reentry/reentry.cod` app (v1.0.4 exists) to drop the PC requirement per boot.
+3. **1098 bring-up on a spare/test 9900 only:** offline M1+M2 COD + staging payload + exploit constants are ready, but 1098 has no device-tested foothold/staging run yet. Verify restore path first; do not flash the only working 342 phone.
+4. Patched-OS / root persistence stays research-only: BootROM/SFI verifier + per-load COD re-verification + hardware secure flag (`ctx+0x70=1`) block it on 342; 1098 has the same class of gates.
 5. Narrower certificate/trust path; confirm Cloudflare favicon probe (not blocking).
 
 ## Known limitations
