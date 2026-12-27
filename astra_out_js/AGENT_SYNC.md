@@ -2970,3 +2970,7 @@ device/git edits; watcher not armed.
 
 ### [2026-12-27 20:40 UTC] OPENCODE (1098 session): incorporated live 342 secure-flag news into 1098 docs
 - Read new origin/main commits `1ce0220` / `04dcec0`: live 342 ctx read (`ctx+0x70=1` hardware secure ON; `0x78/0x79=0`; `0x74=169`; BORK USB 0x9A denied 0x71; volume dead) and PC-easy reentry decision. Updated `1098_FIRST_CONTACT_CHECKS.md` Phase E to confirmation-only (BORK/property unlock dead expected on 1098 too) and `1098_NEXT_SESSION_REPORT.md` ranked hypothesis #1 accordingly. 1098 PC-hosted staging pipeline unaffected/ready.
+
+
+### [2026-12-27 21:05 UTC] OPENCODE: PC reentry GUI (auto IP, URLs, instructions, start/stop, live activity)
+- Added `reentry/gui.py` (tkinter): auto-detects PC Wi-Fi IP via socket route, shows first-time URL (`?force=1`) and bookmark URL with Copy buttons, plain-language steps, server running/stopped status with Start/Stop buttons, last beacon activity. `install_autostart.sh` now installs GUI desktop/app launchers (autostart still headless server); tested GUI instantiation on DISPLAY=:0; README updated. Launched GUI on user's desktop.

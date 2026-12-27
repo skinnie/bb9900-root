@@ -60,14 +60,22 @@ Press `Ctrl-C` in the terminal to stop the kit (or use `./reentry/stop.sh`).
 
 ## One-time setup: make it one-tap after PC/phone reboot
 
-On the computer (Linux desktop):
+On the computer (Linux desktop, needs `python3-tk` for the graphical helper):
 
 ```sh
 ./reentry/install_autostart.sh
 ```
 
 This installs a per-user autostart entry (server starts automatically at login), an
-application-menu item, and a desktop launcher (`BB9900-Reentry`). It also creates:
+application-menu item, and a desktop launcher **BB9900-Reentry** that opens a simple
+GUI (`reentry/gui.py`). The GUI:
+
+- reads this PC's Wi-Fi IP automatically (no hardcoding);
+- shows the FIRST-TIME link and the BOOKMARK link with Copy buttons;
+- shows clear step-by-step instructions and live phone activity;
+- has Start server / Stop server buttons.
+
+It also creates:
 
 - `reentry/logs/url.txt` — the force-start URL
 - `reentry/logs/plain_url.txt` — the plain reopen URL
@@ -136,6 +144,7 @@ until you close/restart it or reboot. If you reboot, run the same phone step aga
 ## What's inside
 
 - `start.sh` — one-command launcher (generates certs, starts test servers + staging server).
+- `gui.py` — simple desktop GUI (auto IP, URLs, instructions, start/stop server).
 - `autostart.sh`, `install_autostart.sh`, `stop.sh` — login autostart + desktop launcher helpers.
 - `config.env.example` — optional `HOST_IP`/`PYTHON` overrides (copy to `config.env`).
 - `web/dyn_server_v2.py` — staging HTTP server (`:8080`), LAN-IP-aware page rendering.

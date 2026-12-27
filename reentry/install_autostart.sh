@@ -20,7 +20,8 @@ if [ "${1:-}" = "--remove" ]; then
   exit 0
 fi
 
-chmod +x "$HERE/start.sh" "$HERE/autostart.sh" "$HERE/stop.sh"
+chmod +x "$HERE/start.sh" "$HERE/autostart.sh" "$HERE/stop.sh" "$HERE/gui.py"
+PYBIN="$(command -v python3 || echo /usr/bin/python3)"
 mkdir -p "$AUTO_DIR" "$APP_DIR" "$DESKTOP_DIR" "$HERE/logs"
 
 cat > "$AUTO_FILE" <<EOF
@@ -32,18 +33,17 @@ Exec=/bin/bash "$HERE/autostart.sh"
 Terminal=false
 X-GNOME-Autostart-enabled=true
 EOF
-cp "$AUTO_FILE" "$APP_FILE"
-
-cat > "$DESK_FILE" <<EOF
+cat > "$APP_FILE" <<EOF
 [Desktop Entry]
 Type=Application
 Name=BB9900 Reentry Kit
-Comment=Start the BB 9900 TLS 1.2 /reentry kit and show the phone URL
-Exec=/bin/bash -lc 'cd "$HERE" && ./start.sh'
-Icon=utilities-terminal
-Terminal=true
+Comment=BB 9900 TLS 1.2 reentry helper (auto IP, URLs, start/stop server)
+Exec=$PYBIN "$HERE/gui.py"
+Icon=network-workgroup
+Terminal=false
 Categories=Network;Utility;
 EOF
+cp "$APP_FILE" "$DESK_FILE"
 chmod +x "$DESK_FILE"
 if command -v gio >/dev/null 2>&1; then
   gio set "$DESK_FILE" metadata::trusted true 2>/dev/null || true
