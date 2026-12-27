@@ -13,6 +13,11 @@ recovery research.
 - Device run `R0702264` (07:03 UTC): GCM RSA/ECDSA handshakes + encrypted HTTP 200,
   CBC RSA/ECDSA handshakes 200, public Google/GitHub/Example/Wikipedia loads OK.
 - Patches are RAM-only per browser process; re-run `/reentry` after reboot/browser restart.
+- **Persistence finding (2026-12-27):** a live read of the 342 JVM context showed the hardware
+  secure flag is ON (`ctx+0x70=1`) while the software flags are already OFF (`ctx+0x78=0`,
+  `ctx+0x79=0`). BORK/volume/property-0x32 unlocking is therefore dead on this device; the
+  practical route is the PC-hosted `/reentry` kit after each reboot (true persistence would
+  require a boot-chain/bypass). Report: `astra_out_js/PERSISTENCE_RECHALLENGE_2026-12-27.md`.
 - **Next milestones:** 1098 profile; tighter certificate/trust handling; TLS 1.3 hosts
   remain unsupported. See [STATUS.md](STATUS.md), [REENTRY.md](REENTRY.md) and
   [astra_out_js/AGENT_SYNC.md](astra_out_js/AGENT_SYNC.md).

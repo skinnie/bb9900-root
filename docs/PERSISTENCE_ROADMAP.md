@@ -13,6 +13,28 @@ Priority order set by user:
 
 ## 1. Patched OS / persistent system patches — status: BLOCKED by verified gates
 
+### Live 2026-12-27 re-challenge result (342): hardware secure flag ON, software flags already 0
+A read-only browser/kernel diagnostic (temporary in `stage_scan.js`, restored after) read the
+live JVM context on the 342 phone (`ctx = [0x47800390] = 0x47800398`):
+
+```
+S286_DIAG ... gctx=0x47800398 w70=0x00001201 w74=0x000000a9 b78=0x00000000 b79=0x00000000
+```
+
+- `ctx+0x70 = 1` -> hardware secure flag is ON.
+- `ctx+0x78 = 0` and `ctx+0x79 = 0` -> the hashed DEV/APP software secure properties are **already off**.
+- `ctx+0x74 = 169` -> outside the BORK gate range 1..99, so BORK is denied
+  (USB JavaLoader opcode 0x9A returned `0x71` for `Uptime`/`VM Stats`/`HELP`/`Secure Device Mode Off`;
+  volume D,U,D,U,D + BORKV did nothing on the home screen or inside the Java Reentry app).
+- `secure = (ctx+0x70 != 0) ? 1 : (ctx+0x78 != 0)` is therefore 1 **solely because of ctx+0x70**.
+  Property `0x32` is the tick/time offset (`ctx+0x198`), not the signing gate; clearing/corrupting
+  property or BORK software toggles cannot disable signing enforcement on this device.
+- The ctx global is readable from browser-process kernel context (the earlier 286 reboot was the
+  first unguarded/direct diag, not the VATOP-guarded read). Writing `ctx+0x70=0` in RAM is possible
+  for one boot, but resets at reboot unless the source of the hardware-info byte can be changed.
+
+Details: `astra_out_js/PERSISTENCE_RECHALLENGE_2026-12-27.md`.
+
 What "patched OS" would require and what has already been proven on hardware:
 
 | Approach | Finding | Status |

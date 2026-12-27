@@ -17,8 +17,8 @@ Updated: 2026-12-27
 
 ## Persistence / patching direction (2026-12-27)
 
-- **Patched OS:** still blocked by verified boot-chain SFI verification and full-content COD signatures; 1098 re-audit verified strict PKCS#1 v1.5 + secure gate `ctx+0x70/0x78`; new untested live path = read ctx flags + BORK debug commands 0x41/0x43 (only if ctx+0x70==0); SFI edge-case flash suite needs a spare 1098 handset. See `docs/PERSISTENCE_ROADMAP.md`, `astra_out_js/1098_NEXT_SESSION_REPORT.md`.
-- **On-device patching:** host `reentry/start.sh` kit verified fresh-boot; on-device `apps/reentry/` localhost server app prototype built (`apps/reentry/prebuilt/reentry.cod`) — pending one-time USB install + device test.
+- **Patched OS:** blocked by verified boot-chain SFI verification and full-content COD signatures; 1098 re-audit verified strict PKCS#1 v1.5 + secure gate `ctx+0x70/0x78`. **Live 342 re-challenge (2026-12-27):** `ctx+0x70=1` (hardware secure ON), `ctx+0x78=0`, `ctx+0x79=0` (software flags already off), `ctx+0x74=169` (BORK gate needs 1..99 -> blocked). BORK opcode 0x9A returned 0x71; volume D,U,D,U,D + BORKV did nothing. Property 0x32 is a tick offset, not the signing gate; software unlocking is dead on 342. Details: `astra_out_js/PERSISTENCE_RECHALLENGE_2026-12-27.md`. SFI edge-case flash suite still needs a spare 1098 handset.
+- **On-device patching:** host `reentry/start.sh` kit verified fresh-boot; `apps/reentry/` on-device app now v1.0.4 (Wi-Fi bind, Copy URL button, EventLogger beacon logs, scan/S292 stub fixes), installed and working in dev; it cannot open Browser directly (BrowserSession secure API). User decision: keep the PC-hosted `/reentry` kit and make it easy (auto-start + bookmark/homepage), while true across-reboot persistence remains research-only.
 - **Fallback:** host relay/proxy or new browser/app TLS library (`docs/NEW_BROWSER_REQUISITES_BBOS71.md`).
 
 ## Immediate next steps

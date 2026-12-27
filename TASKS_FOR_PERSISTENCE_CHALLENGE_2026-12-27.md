@@ -4,6 +4,8 @@ Date: 2026-12-27
 Repo: `/media/skinnie/05a64eef-3fdf-450f-aaf7-09748f80297c/bb9900hack`
 Mode: research / PC-assisted, user wants the "true persistence (survives reboot)" conclusion re-challenged.
 
+**Status 2026-12-27:** JVM secure-flag/BORK/volume hypothesis TESTED and closed on 342: live ctx read shows `ctx+0x70=1` (hardware secure), `ctx+0x78=0`, `ctx+0x79=0`, `ctx+0x74=169`; BORK 0x9A denied (0x71). See `astra_out_js/PERSISTENCE_RECHALLENGE_2026-12-27.md`. Remaining: source of `ctx+0x70` hardware-info byte, boot-chain/SFI parser, PC-tethered/Loader; user accepted PC-hosted easy `/reentry` as practical path.
+
 ## Goal
 
 Find any repeatable PC-assisted route to HTTPS/TLS 1.2 persistence across reboot on the 9900

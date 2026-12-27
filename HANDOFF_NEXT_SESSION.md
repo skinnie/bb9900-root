@@ -39,6 +39,7 @@ one-tap `/reentry` after reboot). 1098: staging plan only; blocked on 1098 devic
 - Phone `192.168.1.68`; host `192.168.1.75`.
 
 ## Persistence direction (2026-12-27)
+- **Live re-challenge result (342):** `ctx=[0x47800390]=0x47800398`; `ctx+0x70=1` (hardware secure ON), `ctx+0x78=0`, `ctx+0x79=0` (software flags already OFF), `ctx+0x74=169` (BORK gate range 1..99 -> blocked). BORK 0x9A USB commands returned 0x71; volume D,U,D,U,D + BORKV did nothing. Property 0x32 is a tick offset, not signing. Software unlocking/BORK dead on 342; report `astra_out_js/PERSISTENCE_RECHALLENGE_2026-12-27.md`.
 - Patched OS (final aim 1098) is blocked by verified BootROM/SFI verification + per-load COD re-verify; see `docs/PERSISTENCE_ROADMAP.md`.
 - On-device patching prototype: `apps/reentry/` (prebuilt 7-part bundle `apps/reentry/prebuilt/reentry.cod`, v1.0.1) runs a localhost `/reentry` server on the phone and shows the URL; it cannot launch Browser because `BrowserSession` is a secure API for unsigned modules (link-time VerifyError). User opens Browser manually to `http://127.0.0.1:8080/reentry?force=1`. Install/upgrade with `bjavaloader -s erase -f reentry` then `bjavaloader -s load ...`. Needs reboot + device test.
 - Host kit `reentry/start.sh` remains the verified fresh-boot path (R0823061 all probes passed).
