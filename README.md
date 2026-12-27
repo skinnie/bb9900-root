@@ -4,15 +4,17 @@ This repository contains work toward practical, native HTTPS/TLS 1.2 support on
 the BlackBerry Bold 9900 (OS 7.1), along with related USB, firmware, app, and
 recovery research.
 
-## Current capability (2026-12-25)
+## Current capability (2026-12-27)
 
-- **342 M1 (TLS 1.2 ECDHE-CBC): verified from a cold boot** via `/reentry`.
-  Suites: ECDHE-RSA/ECDHE-ECDSA AES128-CBC-SHA256 (`C027`/`C023`), plus fallback
-  AES128-CBC-SHA256 (`003C`) and AES128-SHA (`002F`).
-- Local and public HTTPS probes pass on 342; public site rendering varies by page
-  weight and cipher requirements.
-- **Next milestones:** M2 AES-GCM suites on 342; verified 1098 profile; tighter
-  certificate/trust handling. See [STATUS.md](STATUS.md) and
+- **342 M1+M2 V12 (TLS 1.2 ECDHE-CBC and ECDHE-GCM): verified via `/reentry`.**
+  Suites: ECDHE-RSA/ECDHE-ECDSA AES128-GCM-SHA256 (`C02F`/`C02B`) and
+  AES128-CBC-SHA256 (`C027`/`C023`), plus fallback AES128-CBC-SHA256 (`003C`)
+  and AES128-SHA (`002F`).
+- Device run `R0702264` (07:03 UTC): GCM RSA/ECDSA handshakes + encrypted HTTP 200,
+  CBC RSA/ECDSA handshakes 200, public Google/GitHub/Example/Wikipedia loads OK.
+- Patches are RAM-only per browser process; re-run `/reentry` after reboot/browser restart.
+- **Next milestones:** 1098 profile; tighter certificate/trust handling; TLS 1.3 hosts
+  remain unsupported. See [STATUS.md](STATUS.md), [REENTRY.md](REENTRY.md) and
   [astra_out_js/AGENT_SYNC.md](astra_out_js/AGENT_SYNC.md).
 
 ## Start here
