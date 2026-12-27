@@ -1,31 +1,80 @@
 #!/usr/bin/env python3
-"""Simple desktop GUI for the BB 9900 TLS 1.2 /reentry kit."""
+"""Material-inspired desktop GUI for the BB 9900 TLS 1.2 /reentry kit.
+
+Features: auto-detected PC Wi-Fi IP, first-time + bookmark URLs, copy buttons,
+phone-storage link export, start/stop server, live phone activity, and
+Light / Dark / Auto themes.
+"""
 
 import getpass
+import json
 import os
 import socket
 import subprocess
-import time
 import tkinter as tk
+import tkinter.font as tkfont
 from pathlib import Path
-from tkinter import ttk
 
 HERE = Path(__file__).resolve().parent
 LOGS = HERE / "logs"
 PIDFILE = LOGS / "kit.pid"
+PREFS = LOGS / "gui_prefs.json"
 BEACONS = HERE / "web" / "beacons.log"
 SERVED = HERE / "web" / "served.log"
-BOLD = ("DejaVu Sans", 11, "bold")
-NORMAL = ("DejaVu Sans", 10)
-SMALL = ("DejaVu Sans", 9)
-URL_FONT = ("DejaVu Sans Mono", 12, "bold")
-BIG = ("DejaVu Sans", 16, "bold")
+
+FONT = "DejaVu Sans"
+MONO = "DejaVu Sans Mono"
+
+LIGHT = {
+    "bg": "#EEF2F7",
+    "card": "#FFFFFF",
+    "card_alt": "#F8FAFC",
+    "border": "#DCE3ED",
+    "text": "#0F172A",
+    "muted": "#64748B",
+    "button_bg": "#F1F5F9",
+    "button_hover": "#E2E8F0",
+    "accent": "#2563EB",
+    "accent_hover": "#1D4ED8",
+    "on_accent": "#FFFFFF",
+    "success": "#16A34A",
+    "success_bg": "#DCFCE7",
+    "danger": "#DC2626",
+    "danger_hover": "#B91C1C",
+    "activity_bg": "#E0E7FF",
+    "activity_border": "#C7D2FE",
+    "activity_fg": "#3730A3",
+    "url_bg": "#F8FAFC",
+    "focus": "#93C5FD",
+}
+
+DARK = {
+    "bg": "#0B1220",
+    "card": "#111827",
+    "card_alt": "#0F172A",
+    "border": "#263244",
+    "text": "#F1F5F9",
+    "muted": "#94A3B8",
+    "button_bg": "#1E293B",
+    "button_hover": "#2A3A52",
+    "accent": "#60A5FA",
+    "accent_hover": "#3B82F6",
+    "on_accent": "#0B1220",
+    "success": "#4ADE80",
+    "success_bg": "#052E16",
+    "danger": "#F87171",
+    "danger_hover": "#EF4444",
+    "activity_bg": "#172554",
+    "activity_border": "#1E3A8A",
+    "activity_fg": "#BFDBFE",
+    "url_bg": "#0B1220",
+    "focus": "#3B82F6",
+}
 
 
 def detect_ip() -> str:
     """Read the PC's LAN/Wi-Fi IP automatically (no hardcoded address)."""
     ip = ""
-    # Best method: what source address the OS would use to reach the internet.
     try:
         s = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
         s.connect(("8.8.8.8", 80))
@@ -38,9 +87,27 @@ def detect_ip() -> str:
             ip = socket.gethostbyname(socket.gethostname())
         except Exception:
             ip = ""
-    if not ip:
-        ip = "127.0.0.1"
-    return ip
+    return ip or "127.0.0.1"
+
+
+def detect_system_theme() -> str:
+    """Best-effort detect desktop dark mode for 'Auto'."""
+    cmds = [
+        ["gsettings", "get", "org.gnome.desktop.interface", "color-scheme"],
+        ["gsettings", "get", "org.cinnamon.desktop.interface", "color-scheme"],
+        ["gsettings", "get", "org.gnome.desktop.interface", "gtk-theme"],
+        ["gsettings", "get", "org.cinnamon.desktop.interface", "gtk-theme"],
+    ]
+    for cmd in cmds:
+        try:
+            out = subprocess.check_output(cmd, text=True, timeout=2, stderr=subprocess.DEVNULL).strip().lower()
+            if "prefer-dark" in out or "dark" in out:
+                return "dark"
+            if "prefer-light" in out:
+                return "light"
+        except Exception:
+            continue
+    return "light"
 
 
 def pid_alive() -> tuple[bool, str]:
@@ -70,120 +137,250 @@ def tail_line(path: Path) -> str:
     return ""
 
 
+class PillButton(tk.Canvas):
+    """Rounded flat button with hover state, Material-ish."""
+
+    def __init__(self, parent, text, command, palette, kind="secondary", h=34, pad=18, font_size=10):
+        self.text = text
+        self.command = command
+        self.palette = palette
+        self.kind = kind
+        self.h = h
+        self.font = tkfont.Font(family=FONT, size=font_size, weight="bold")
+        w = self.font.measure(text) + pad * 2
+        super().__init__(parent, width=w, height=h, highlightthickness=0, bd=0,
+                         bg=parent.cget("bg"), cursor="hand2")
+        self._hover = False
+        self.bind("<Enter>", self._enter)
+        self.bind("<Leave>", self._leave)
+        self.bind("<ButtonRelease-1>", self._click)
+        self._draw()
+
+    def _colors(self):
+        p = self.palette
+        if self.kind == "primary":
+            return (p["accent_hover"] if self._hover else p["accent"]), p["on_accent"], ""
+        if self.kind == "danger":
+            return (p["danger_hover"] if self._hover else p["danger"]), "#FFFFFF", ""
+        return (p["button_hover"] if self._hover else p["button_bg"]), p["text"], p["border"]
+
+    def _draw(self):
+        fill, fg, outline = self._colors()
+        w, h, r = self.winfo_width() or int(self.cget("width")), self.h, min(10, self.h // 2)
+        self.delete("all")
+        pts = [r, 0, w - r, 0, w, 0, w, r, w, h - r, w, h, w - r, h,
+               r, h, 0, h, 0, h - r, 0, r, 0, 0]
+        self.create_polygon(pts, smooth=True, fill=fill, outline=outline, width=1)
+        self.create_text(w // 2, h // 2 + 1, text=self.text, fill=fg, font=self.font)
+
+    def _enter(self, _e=None):
+        self._hover = True
+        self._draw()
+
+    def _leave(self, _e=None):
+        self._hover = False
+        self._draw()
+
+    def _click(self, e=None):
+        if e is not None and not (0 <= e.x <= self.winfo_width() and 0 <= e.y <= self.h):
+            return
+        if self.command:
+            self.command()
+
+
 class ReentryGui:
     def __init__(self, root: tk.Tk) -> None:
         self.root = root
-        root.title("BB 9900 TLS 1.2 Reentry Kit")
-        root.geometry("860x680")
-        root.minsize(780, 620)
-        root.configure(bg="#f5f6f8")
+        self.root.title("BB 9900 — TLS 1.2 Reentry Kit")
+        self.root.geometry("920x780")
+        self.root.minsize(840, 720)
 
         self.ip_var = tk.StringVar(value=detect_ip())
         self.status_var = tk.StringVar(value="")
         self.status_detail = tk.StringVar(value="")
         self.activity_var = tk.StringVar(value="No phone activity yet.")
-        self.save_status_var = tk.StringVar(value="Save the two links as REENTRY_LINKS.txt on the phone (SD card or internal memory).")
+        self.save_status_var = tk.StringVar(
+            value="Write both links as REENTRY_LINKS.txt on the phone (SD card or internal memory).")
         self.first_url_var = tk.StringVar()
         self.bookmark_url_var = tk.StringVar()
 
+        self.theme_mode = self._load_theme_mode()
+        self.palette = self._effective_palette()
+        self.container = None
         self._build_ui()
         self.update_urls()
         self.refresh_status()
         self.root.after(1000, self.poll)
 
-    def _build_ui(self) -> None:
-        outer = ttk.Frame(self.root, padding=16)
-        outer.pack(fill="both", expand=True)
+    # ---------- theme ----------
+    def _load_theme_mode(self) -> str:
+        try:
+            data = json.loads(PREFS.read_text())
+            m = data.get("theme", "auto")
+            if m in ("auto", "light", "dark"):
+                return m
+        except Exception:
+            pass
+        return "auto"
 
-        title = tk.Label(outer, text="BB 9900 — TLS 1.2 Reentry", font=BIG, bg="#f5f6f8", fg="#111827")
-        title.pack(anchor="w")
-        sub = tk.Label(outer, text="PC helper: starts the local server and gives the phone its exact links.",
-                       font=NORMAL, bg="#f5f6f8", fg="#4b5563")
-        sub.pack(anchor="w", pady=(2, 12))
+    def _save_theme_mode(self) -> None:
+        try:
+            LOGS.mkdir(parents=True, exist_ok=True)
+            PREFS.write_text(json.dumps({"theme": self.theme_mode}))
+        except Exception:
+            pass
+
+    def _effective_palette(self) -> dict:
+        if self.theme_mode == "dark":
+            return DARK
+        if self.theme_mode == "light":
+            return LIGHT
+        return DARK if detect_system_theme() == "dark" else LIGHT
+
+    def set_theme(self, mode: str) -> None:
+        if mode == self.theme_mode:
+            return
+        self.theme_mode = mode
+        self._save_theme_mode()
+        self.palette = self._effective_palette()
+        if self.container is not None:
+            self.container.destroy()
+        self._build_ui()
+        self.update_urls()
+        self.refresh_status()
+
+    # ---------- UI ----------
+    def _build_ui(self) -> None:
+        p = self.palette
+        self.root.configure(bg=p["bg"])
+        self.container = tk.Frame(self.root, bg=p["bg"])
+        self.container.pack(fill="both", expand=True)
+
+        outer = tk.Frame(self.container, bg=p["bg"])
+        outer.pack(fill="both", expand=True, padx=24, pady=18)
+
+        # Header
+        header = tk.Frame(outer, bg=p["bg"])
+        header.pack(fill="x", pady=(0, 14))
+        left = tk.Frame(header, bg=p["bg"])
+        left.pack(side="left")
+        tk.Label(left, text="BB 9900 · Reentry", font=(FONT, 19, "bold"),
+                 bg=p["bg"], fg=p["text"]).pack(anchor="w")
+        tk.Label(left, text="TLS 1.2 patch helper for the BlackBerry Bold 9900",
+                 font=(FONT, 10), bg=p["bg"], fg=p["muted"]).pack(anchor="w", pady=(2, 0))
+        right = tk.Frame(header, bg=p["bg"])
+        right.pack(side="right", anchor="n")
+        tk.Label(right, text="Theme", font=(FONT, 9, "bold"), bg=p["bg"], fg=p["muted"]).pack(anchor="e", pady=(0, 4))
+        seg = tk.Frame(right, bg=p["bg"])
+        seg.pack()
+        for label, mode in (("Auto", "auto"), ("Light", "light"), ("Dark", "dark")):
+            PillButton(seg, label, lambda m=mode: self.set_theme(m), p,
+                       kind="primary" if self.theme_mode == mode else "secondary",
+                       h=30, pad=14, font_size=9).pack(side="left", padx=3)
 
         # Status card
-        card = tk.Frame(outer, bg="white", highlightbackground="#d1d5db", highlightthickness=1, bd=0)
-        card.pack(fill="x", pady=(0, 12))
-        status_row = tk.Frame(card, bg="white")
-        status_row.pack(fill="x", padx=12, pady=10)
-        self.status_dot = tk.Label(status_row, text="●", font=("DejaVu Sans", 18, "bold"), bg="white", fg="#9ca3af")
+        status_card = self._card(outer)
+        status_row = tk.Frame(status_card, bg=p["card"])
+        status_row.pack(fill="x", padx=16, pady=13)
+        self.status_dot = tk.Label(status_row, text="●", font=(FONT, 19, "bold"),
+                                   bg=p["card"], fg=p["muted"])
         self.status_dot.pack(side="left")
-        self.status_label = tk.Label(status_row, textvariable=self.status_var, font=BOLD, bg="white", fg="#111827")
-        self.status_label.pack(side="left", padx=(6, 0))
-        self.detail_label = tk.Label(status_row, textvariable=self.status_detail, font=SMALL, bg="white", fg="#6b7280")
-        self.detail_label.pack(side="left", padx=(12, 0))
-        btns = tk.Frame(status_row, bg="white")
+        txt = tk.Frame(status_row, bg=p["card"])
+        txt.pack(side="left", padx=(8, 0))
+        self.status_label = tk.Label(txt, textvariable=self.status_var, font=(FONT, 12, "bold"),
+                                     bg=p["card"], fg=p["text"])
+        self.status_label.pack(anchor="w")
+        tk.Label(txt, textvariable=self.status_detail, font=(FONT, 9),
+                 bg=p["card"], fg=p["muted"]).pack(anchor="w")
+        btns = tk.Frame(status_row, bg=p["card"])
         btns.pack(side="right")
-        self.start_btn = ttk.Button(btns, text="Start server", command=self.start_server)
-        self.start_btn.pack(side="left", padx=3)
-        self.stop_btn = ttk.Button(btns, text="Stop server", command=self.stop_server)
-        self.stop_btn.pack(side="left", padx=3)
+        PillButton(btns, "Start server", self.start_server, p, kind="primary", h=34).pack(side="left", padx=4)
+        PillButton(btns, "Stop server", self.stop_server, p, kind="secondary", h=34).pack(side="left", padx=4)
 
         # IP card
-        ipcard = tk.Frame(outer, bg="white", highlightbackground="#d1d5db", highlightthickness=1)
-        ipcard.pack(fill="x", pady=(0, 12))
-        iprow = tk.Frame(ipcard, bg="white")
-        iprow.pack(fill="x", padx=12, pady=10)
-        tk.Label(iprow, text="This PC's Wi-Fi IP:", font=BOLD, bg="white", fg="#111827").pack(side="left")
-        self.ip_label = tk.Label(iprow, textvariable=self.ip_var, font=("DejaVu Sans Mono", 13, "bold"),
-                                 bg="white", fg="#1d4ed8")
-        self.ip_label.pack(side="left", padx=(8, 8))
-        ttk.Button(iprow, text="Refresh IP", command=self.refresh_ip).pack(side="left")
-        tk.Label(iprow, text="(read automatically from this computer)", font=SMALL,
-                 bg="white", fg="#6b7280").pack(side="left", padx=(10, 0))
+        ip_card = self._card(outer)
+        ip_row = tk.Frame(ip_card, bg=p["card"])
+        ip_row.pack(fill="x", padx=16, pady=12)
+        tk.Label(ip_row, text="This PC's Wi-Fi IP", font=(FONT, 10, "bold"),
+                 bg=p["card"], fg=p["muted"]).pack(side="left")
+        self.ip_label = tk.Label(ip_row, textvariable=self.ip_var, font=(MONO, 15, "bold"),
+                                 bg=p["card"], fg=p["accent"])
+        self.ip_label.pack(side="left", padx=(12, 12))
+        PillButton(ip_row, "Refresh IP", self.refresh_ip, p, kind="secondary", h=30, pad=12, font_size=9).pack(side="left")
+        tk.Label(ip_row, text="read automatically from this computer", font=(FONT, 9),
+                 bg=p["card"], fg=p["muted"]).pack(side="right")
 
-        # URLs card
-        urlcard = tk.Frame(outer, bg="white", highlightbackground="#d1d5db", highlightthickness=1)
-        urlcard.pack(fill="x", pady=(0, 12))
-        self._url_row(urlcard, "First time / restart a run:",
-                      "Open this in the phone Browser once after the server starts (or if a run gets stuck).",
-                      self.first_url_var, first=True)
-        ttk.Separator(urlcard, orient="horizontal").pack(fill="x", padx=12)
-        self._url_row(urlcard, "Bookmark this (everyday use):",
-                      "Save this as a Browser bookmark. After any phone reboot: open Browser, tap this bookmark.",
-                      self.bookmark_url_var, first=False)
-        ttk.Separator(urlcard, orient="horizontal").pack(fill="x", padx=12)
-        save_row = tk.Frame(urlcard, bg="white")
-        save_row.pack(fill="x", padx=12, pady=(8, 10))
-        ttk.Button(save_row, text="Save links to phone (.txt)", command=self.save_links_to_phone).pack(side="left")
-        tk.Label(save_row, textvariable=self.save_status_var, font=SMALL, bg="white", fg="#4b5563",
-                 anchor="w", justify="left", wraplength=610).pack(side="left", padx=(10, 0), fill="x", expand=True)
+        # Links card
+        links_card = self._card(outer)
+        self._link_section(links_card, "FIRST TIME / RESTART", 
+                           "Open once in the phone Browser after starting the server (or if a run gets stuck).",
+                           self.first_url_var)
+        tk.Frame(links_card, bg=p["border"], height=1).pack(fill="x", padx=16)
+        self._link_section(links_card, "BOOKMARK — EVERYDAY USE",
+                           "Save this as a Browser bookmark. After any reboot: open Browser, tap this bookmark.",
+                           self.bookmark_url_var)
+        tk.Frame(links_card, bg=p["border"], height=1).pack(fill="x", padx=16)
+        save_row = tk.Frame(links_card, bg=p["card"])
+        save_row.pack(fill="x", padx=16, pady=12)
+        PillButton(save_row, "Save links to phone (.txt)", self.save_links_to_phone, p,
+                   kind="secondary", h=34).pack(side="left")
+        tk.Label(save_row, textvariable=self.save_status_var, font=(FONT, 9),
+                 bg=p["card"], fg=p["muted"], justify="left", anchor="w",
+                 wraplength=600).pack(side="left", padx=(12, 0), fill="x", expand=True)
 
         # Instructions card
-        inscard = tk.Frame(outer, bg="white", highlightbackground="#d1d5db", highlightthickness=1)
-        inscard.pack(fill="both", expand=True, pady=(0, 10))
-        tk.Label(inscard, text="Simple steps", font=BOLD, bg="white", fg="#111827",
-                 anchor="w").pack(fill="x", padx=12, pady=(10, 4))
+        ins_card = self._card(outer)
+        ins_inner = tk.Frame(ins_card, bg=p["card"])
+        ins_inner.pack(fill="both", expand=True, padx=16, pady=12)
+        tk.Label(ins_inner, text="Quick steps", font=(FONT, 11, "bold"),
+                 bg=p["card"], fg=p["text"]).pack(anchor="w", pady=(0, 6))
         steps = (
-            "1.  Make sure the phone's Wi-Fi is ON and connected to the same Wi-Fi as this computer.\n"
-            "2.  On the phone, open the BlackBerry Browser.\n"
-            "3.  FIRST TIME ONLY: type the FIRST-TIME link above (or copy it from the first box).\n"
-            "4.  The page runs several stages and reloads itself. It may close the tab; if it does, reopen the BOOKMARK link.\n"
-            "5.  Keep the phone screen awake. The whole run usually takes 10–60 seconds.\n"
-            "6.  When the verify page says GOOGLE_OK / GITHUB_OK / EXAMPLE_OK / WIKI_OK, it is done.\n"
-            "7.  Bookmark the BOOKMARK link once. After any future phone reboot, just open Browser and tap that bookmark."
+            "1.  Phone Wi-Fi ON, connected to the same Wi-Fi as this computer.",
+            "2.  On the phone, open the BlackBerry Browser.",
+            "3.  FIRST TIME ONLY: type/open the FIRST TIME link above.",
+            "4.  The page runs several stages and reloads itself. If the tab closes, reopen the BOOKMARK link.",
+            "5.  Keep the screen awake — usually takes 10–60 seconds.",
+            "6.  When the verify page shows GOOGLE_OK / GITHUB_OK / EXAMPLE_OK / WIKI_OK, done.",
+            "7.  Bookmark the BOOKMARK link once. Future reboots: open Browser → tap bookmark.",
         )
-        tk.Label(inscard, text=steps, font=NORMAL, bg="white", fg="#1f2937", justify="left",
-                 anchor="nw", wraplength=790).pack(fill="x", padx=12, pady=(0, 8))
+        for line in steps:
+            tk.Label(ins_inner, text=line, font=(FONT, 10), bg=p["card"], fg=p["text"],
+                     anchor="w", justify="left").pack(fill="x", pady=1)
 
-        # Activity line
-        act = tk.Frame(outer, bg="#eef2ff", highlightbackground="#c7d2fe", highlightthickness=1)
-        act.pack(fill="x")
-        tk.Label(act, text="Phone activity:", font=BOLD, bg="#eef2ff", fg="#3730a3").pack(side="left", padx=(10, 6), pady=7)
-        tk.Label(act, textvariable=self.activity_var, font=SMALL, bg="#eef2ff", fg="#3730a3",
-                 anchor="w").pack(side="left", fill="x", expand=True, padx=(0, 10), pady=7)
+        # Activity bar
+        act = tk.Frame(outer, bg=p["activity_bg"], highlightbackground=p["activity_border"],
+                       highlightthickness=1)
+        act.pack(fill="x", pady=(12, 0))
+        tk.Label(act, text="Phone activity", font=(FONT, 9, "bold"),
+                 bg=p["activity_bg"], fg=p["activity_fg"]).pack(side="left", padx=(12, 8), pady=8)
+        tk.Label(act, textvariable=self.activity_var, font=(FONT, 9),
+                 bg=p["activity_bg"], fg=p["activity_fg"], anchor="w").pack(
+            side="left", fill="x", expand=True, padx=(0, 12), pady=8)
 
-    def _url_row(self, parent: tk.Frame, title: str, hint: str, var: tk.StringVar, first: bool) -> None:
-        row = tk.Frame(parent, bg="white")
-        row.pack(fill="x", padx=12, pady=10)
-        tk.Label(row, text=title, font=BOLD, bg="white", fg="#111827").pack(anchor="w")
-        tk.Label(row, text=hint, font=SMALL, bg="white", fg="#6b7280").pack(anchor="w", pady=(1, 4))
-        e = tk.Entry(row, textvariable=var, font=URL_FONT, fg="#111827", bg="#f9fafb",
-                     relief="solid", bd=1, readonlybackground="#f9fafb")
+    def _card(self, parent) -> tk.Frame:
+        p = self.palette
+        c = tk.Frame(parent, bg=p["card"], highlightbackground=p["border"], highlightthickness=1, bd=0)
+        c.pack(fill="x", pady=(0, 12))
+        return c
+
+    def _link_section(self, parent, title: str, hint: str, var: tk.StringVar) -> None:
+        p = self.palette
+        row = tk.Frame(parent, bg=p["card"])
+        row.pack(fill="x", padx=16, pady=(12, 10))
+        tk.Label(row, text=title, font=(FONT, 9, "bold"), bg=p["card"], fg=p["accent"]).pack(anchor="w")
+        tk.Label(row, text=hint, font=(FONT, 9), bg=p["card"], fg=p["muted"]).pack(anchor="w", pady=(2, 5))
+        line = tk.Frame(row, bg=p["card"])
+        line.pack(fill="x")
+        e = tk.Entry(line, textvariable=var, font=(MONO, 12, "bold"), fg=p["text"],
+                     bg=p["url_bg"], readonlybackground=p["url_bg"], relief="flat",
+                     highlightthickness=1, highlightbackground=p["border"],
+                     highlightcolor=p["focus"], bd=4)
         e.configure(state="readonly")
         e.pack(side="left", fill="x", expand=True)
-        ttk.Button(row, text="Copy", command=lambda v=var: self.copy_to_clipboard(v.get())).pack(side="left", padx=(8, 0))
+        PillButton(line, "Copy", lambda v=var: self.copy_to_clipboard(v.get()), p,
+                   kind="secondary", h=32, pad=14, font_size=9).pack(side="left", padx=(10, 0))
 
+    # ---------- actions ----------
     def copy_to_clipboard(self, text: str) -> None:
         try:
             self.root.clipboard_clear()
@@ -213,10 +410,7 @@ class ReentryGui:
                 if not base.is_dir():
                     continue
                 for p in base.iterdir():
-                    if not p.is_dir():
-                        continue
-                    nm = p.name.lower()
-                    if "blackberry" not in nm:
+                    if not p.is_dir() or "blackberry" not in p.name.lower():
                         continue
                     try:
                         if not os.access(p, os.W_OK):
@@ -254,8 +448,7 @@ class ReentryGui:
         targets = self._phone_storage_targets()
         if not targets:
             self.save_status_var.set(
-                "No mounted BlackBerry storage found. Connect the phone by USB, enable Media Sync/USB mass storage, "
-                "then click again (expect BLACKBERRY1 / BLACKBERRY2 under /media)."
+                "No mounted BlackBerry storage found. Connect the phone by USB, enable Media Sync/USB mass storage, then click again."
             )
             return
         written: list[str] = []
@@ -280,7 +473,6 @@ class ReentryGui:
     def update_activity(self) -> None:
         line = tail_line(BEACONS)
         if line:
-            # trim timestamp and decode common URL encoding lightly
             try:
                 from urllib.parse import unquote
                 line = unquote(line)
@@ -295,16 +487,17 @@ class ReentryGui:
             self.activity_var.set("No phone activity yet. Waiting for the phone Browser.")
 
     def refresh_status(self) -> None:
+        p = self.palette
         alive, pid = pid_alive()
         if alive:
-            self.status_dot.configure(fg="#16a34a")
+            self.status_dot.configure(fg=p["success"])
             self.status_var.set("Server running")
-            self.status_label.configure(fg="#166534")
-            self.status_detail.set(f"pid {pid} — listening on port 8080")
+            self.status_label.configure(fg=p["success"])
+            self.status_detail.set(f"pid {pid} · listening on port 8080")
         else:
-            self.status_dot.configure(fg="#dc2626")
+            self.status_dot.configure(fg=p["danger"])
             self.status_var.set("Server stopped")
-            self.status_label.configure(fg="#991b1b")
+            self.status_label.configure(fg=p["danger"])
             self.status_detail.set("click Start server")
         self.update_activity()
 
@@ -321,10 +514,8 @@ class ReentryGui:
         try:
             subprocess.Popen(
                 ["/bin/bash", str(HERE / "autostart.sh")],
-                cwd=str(HERE),
-                stdin=subprocess.DEVNULL,
-                stdout=subprocess.DEVNULL,
-                stderr=subprocess.DEVNULL,
+                cwd=str(HERE), stdin=subprocess.DEVNULL,
+                stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
                 start_new_session=True,
             )
             self.activity_var.set("Starting server...")

@@ -2978,3 +2978,7 @@ device/git edits; watcher not armed.
 
 ### [2026-12-27 21:15 UTC] OPENCODE: GUI "Save links to phone (.txt)" button
 - Added to `reentry/gui.py`: auto-detects mounted BlackBerry volumes (`BLACKBERRY*` under /media or /run/media), writes `REENTRY_LINKS.txt` with first-time URL, bookmark URL, and instructions to each available volume (SD via `<mount>/BlackBerry/` when present, else mount root). Verified writing to `/media/skinnie/BLACKBERRY1/REENTRY_LINKS.txt` and `/media/skinnie/BLACKBERRY2/BlackBerry/REENTRY_LINKS.txt`; unsigned apps/PC cannot insert Browser bookmarks automatically.
+
+
+### [2026-12-27 21:30 UTC] OPENCODE: GUI redesign (Material-style cards, rounded buttons, Auto/Light/Dark theme)
+- Rewrote `reentry/gui.py` with Material-inspired layout: rounded `PillButton`s, card hierarchy, typographic header, accent URL fields, theme segmented control **Auto / Light / Dark** (Auto follows desktop gsettings dark mode; preference saved to `reentry/logs/gui_prefs.json`), live activity footer. Kept all functions: auto IP, first/bookmark URLs + Copy, Save links to phone `.txt` (writes both BLACKBERRY volumes), Start/Stop server. Tested theme switching and save; restarted GUI on DISPLAY=:0; README updated.
