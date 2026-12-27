@@ -67,8 +67,10 @@ runs; no reboot was needed.
   encrypted HTTP request/response -> encrypted close_notify both ways).
 - `S290_EC_RSA_XHR_OK status=200`, `S290_EC_ECDSA_XHR_OK status=200`
   (CBC 8464/8465 restored; proxy8464 shows full CBC handshake + HTTP 200).
-- Public: `GOOGLE_OK`, `GITHUB_OK`, `EXAMPLE_OK`, `WIKI_OK`; `CLOUDFLARE_ERR`
-  (intermittent/external; OK in 06:25 and 06:53 runs, ERR in 06:56/07:03).
+- Public: `GOOGLE_OK`, `GITHUB_OK`, `EXAMPLE_OK`, `WIKI_OK`; `CLOUDFLARE_ERR`.
+  Correction: the Cloudflare favicon probe has been ERR in 7 of 8 verify runs
+  (23:41, 23:54, 00:06, 06:04, 06:25, 06:56, 07:03 UTC; OK only once at 06:53 UTC).
+  It is NOT a V12 regression; the probe failure cause is unresolved/separate.
 - `ecgcm_8466/8467` logs: `TLS_OK ECDHE-*AES128-GCM-SHA256` + `REQ /gcmrsa` / `/gcmecdsa`.
 - `ecgcm_9464/8465` logs: `TLS_OK ECDHE-*AES128-SHA256` + `REQ /plain`.
 

@@ -2847,3 +2847,8 @@ device/git edits; watcher not armed.
 - Device 06:53 V12a (blunt skip MAC PRF) proved GCM fully works: 8468/8469 complete TLS1.2 GCM handshake (CKE+CCS+40B Finished, server CCS+Finished, encrypted HTTP req/resp, encrypted close_notify) + GCM_RSA/ECDSA 200 + public Google/GitHub/Cloudflare/Example/Wiki OK; but CBC 8464/8465 broke (empty MAC keys).
 - Device 07:03 V12 final: GCM_RSA OK 200, GCM_ECDSA OK 200, EC_RSA OK 200, EC_ECDSA OK 200 (CBC restored), Google/GitHub/Example/Wiki OK; Cloudflare favicon ERR this run (intermittent; OK in 06:25/06:53). Captures in /tmp/opencode/tls12/{proxy8468,proxy8469,proxy8464}.log + ecgcm_8466/8467/9464/8465.log. Report: `astra_out_js/claude_m2/M2_V12_GCM_KEYMATERIAL_2026-12-27.md`.
 - Note: staging patches are applied in-memory to the live browser process and persist across `/reentry` runs until browser/process restart; new templates must write deterministic values to any site previously patched (V12 template restores 0x856e/0x8581 for this reason).
+
+
+### [2026-12-27 07:09 UTC] OPENCODE: correction — Cloudflare favicon probe history
+- My 07:05 entry wrongly said `CLOUDFLARE_OK` in the 06:25 run. Beacon history: `S290_CLOUDFLARE_ERR` at 23:41, 23:54, 00:06, 06:04, 06:25, 06:56, 07:03 UTC; `S290_CLOUDFLARE_OK` only once at 06:53 UTC (7 ERR / 1 OK).
+- Therefore CLOUDFLARE_ERR is not caused by V12 / not a regression; the `<img>` favicon probe fails almost always on this stack. Cause unresolved (likely image/redirect/edge/parse quirk); core GCM/CBC probes and Google/GitHub/Example/Wiki pass.

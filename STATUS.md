@@ -17,14 +17,14 @@ Updated: 2026-12-27
 1. Persistence / one-tap `/reentry` after reboot for M1+M2 V12 on 342 (browser/email/Java coverage).
 2. Finish 1098 profile + V12-equivalent GCM fix when a 1098 device/foothold is available.
 3. Revisit certificate/trust bypass with a narrower real trust-store path.
-4. Confirm Cloudflare favicon probe intermittency (not blocking).
+4. Diagnose Cloudflare favicon probe failure if desired (has been ERR in 7/8 runs; not blocking core TLS 1.2 GCM/CBC).
 
 ## Known limitations
 
 - M1+V12 cover ECDHE-CBC/GCM TLS1.2 suites; TLS 1.3 hosts still unsupported.
 - Staging patches are applied in-memory per browser process; without persistence a browser restart/reboot clears them.
 - Staging patches are RAM-only; reapply via `/reentry` after every reboot.
-- Some public-site probes (e.g., Cloudflare favicon) can be intermittent; retry before treated as regression.
+- Cloudflare favicon probe has been ERR in 7/8 verify runs (OK only 06:53); not a V12 regression, cause unresolved.
 - Current trust patch broadens certificate validation; don't use for sensitive logins until narrowed.
 
 Detailed chronological log: [astra_out_js/AGENT_SYNC.md](astra_out_js/AGENT_SYNC.md).

@@ -21,7 +21,8 @@ one-tap `/reentry` after reboot). 1098: staging plan only; blocked on 1098 devic
   checkBytes for both 9c; stub 356<=360.
 - Device run 07:03 UTC (`R0702264`): `S290_GCM_RSA_XHR_OK 200`, `S290_GCM_ECDSA_XHR_OK 200`,
   `S290_EC_RSA_XHR_OK 200`, `S290_EC_ECDSA_XHR_OK 200`; `GOOGLE/GITHUB/EXAMPLE/WIKI_OK`;
-  `CLOUDFLARE_ERR` (intermittent external; OK 06:25/06:53).
+  `CLOUDFLARE_ERR` (Cloudflare favicon probe: ERR in 7/8 verify runs, OK only 06:53;
+  not a V12 regression, cause unresolved).
   Captures: `/tmp/opencode/tls12/{proxy8468,proxy8469,proxy8464}.log` +
   `ecgcm_{8466,8467,9464,8465}.log`: full GCM handshake (CKE+CCS+40-byte Finished ->
   server CCS+Finished -> encrypted HTTP req/resp -> encrypted close_notify both directions).
