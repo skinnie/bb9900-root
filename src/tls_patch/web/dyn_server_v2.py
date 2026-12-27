@@ -81,11 +81,14 @@ def compute_bases(m):
     P8 = int(m['P8'], 16) - 0xbaf
     D1 = int(m['D1'], 16) - 0x300
     D6 = int(m['D6'], 16) - 0x100
-    CH = int(m['CH'], 16) - 0x1c2
     VSC = int(m['VSC'], 16)
-    if VSC == 0:
-        # VSC pattern disappears once the 0e 22 -> 0e 1f trust patch is applied;
-        # it is always 0xbb bytes before the clientHello page base.
+    if VSC != 0:
+        # VSC lives in the page immediately before clientHello; scan can also
+        # find stale copies of the CH bytes, so trust VSC+0xbb when present.
+        CH = VSC + 0xbb
+    else:
+        # VSC pattern disappears once the 0e 22 -> 0e 1f trust patch is applied.
+        CH = int(m['CH'], 16) - 0x1c2
         VSC = CH - 0xbb
     # consistency checks
     if 'CH2' in m and (int(m['CH2'], 16) - 0xd8a) != CH:
