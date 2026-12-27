@@ -2940,3 +2940,10 @@ device/git edits; watcher not armed.
   - JSC vtable 0xd4cb68; OWK gadget 0x39ed14/0x39ed15; reprotectRegion 0x6542fc/0x6542fd (fingerprint word2 0x181cf240, calls OWK stub 0x25f7f8); OWK syscall numbers unchanged (open 0x5f/read 0x48/close 0x5a/mprotect 0x3d).
 - `port_342_templates_to_1098.py` -> `templates_1098/` adapted copies of stage_scan/baseline/encdec/snitrust/cipher (constants substituted, restored read slot from saved RES slot8 instead of 0x4a1fa945, markers mapped to 0x4be3948c/90, scan PAT 9 primary markers for code 1,2,4,5,6,7,11,12 + data 3; scanner stub 278<=360 instr; token-substituted JS syntax OK). NOT device-tested; remaining work: 1098 server/calibration + combined 62-write/31-hole staging flow integration; see README.
 - Report updated `1098_BROWSER_FEASIBILITY_2026-12-27.md` addendum + `1098_NEXT_SESSION_REPORT.md` progress.
+
+### [2026-12-27 15:10 UTC] OPENCODE (1098 session): complete 1098 offline staging pipeline built (server + generated cipher stage + validator)
+- Added `astra_out_js/claude_1098_exploit/dyn_server_1098.py`, `build_1098_cipher_template.py` -> `stage_cipher_1098_template.js`, `validate_1098_pipeline_offline.py` (16/16 PASS), `1098_PIPELINE_OFFLINE.md`.
+- Pipeline: `/reentry` -> adapted scan (11 primary markers: code 0-7,11,12 8B + data page 3 12B; scanner stub 328<=360 instr) -> server calibrates S/D + page bases -> filled cipher stage -> verify.
+- Cipher stage (from `templates_1098/stage_cipher.js`): combined M1+M2 plan 63 chunks, 31 donor holes read-before-write (2/4-byte, same-member stock donor operands, 2-candidate equality check), 20 representative prechecks/postchecks, descriptor write/restore + dcache clean (segments + holes) + TLB flush; stub 452<=1000 instr; rendered JS syntax-checked; server transitions tested incl failure path.
+- Updated adapted scan PAT to 11 pages (code 0-7,11,12 + data 3) so all donor candidate pages are calibrated; `templates_1098/README.md` updated.
+- Device-only risks remain: module runtime VA mapping base, 1098 KGSL kernel semantics / placeholder marker words, exploit JS stability, M1/M2 residuals. No hardware used.
