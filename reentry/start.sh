@@ -5,6 +5,12 @@ set -euo pipefail
 HERE="$(cd "$(dirname "$0")" && pwd)"
 cd "$HERE"
 
+# Optional per-machine settings (untracked): HOST_IP=..., PYTHON=...
+if [ -f "$HERE/config.env" ]; then
+  # shellcheck disable=SC1090
+  . "$HERE/config.env"
+fi
+
 PY="${PYTHON:-python3}"
 if ! command -v "$PY" >/dev/null 2>&1; then
   echo "ERROR: python3 not found (set PYTHON=/path/to/python3)" >&2; exit 1
@@ -14,6 +20,24 @@ if ! command -v openssl >/dev/null 2>&1; then
 fi
 
 mkdir -p certs logs
+PIDFILE="$HERE/logs/kit.pid"
+
+# If the kit is already running (e.g. autostart + manual launch), just show its URLs.
+if [ -f "$PIDFILE" ]; then
+  OLD_PID="$(cat "$PIDFILE" 2>/dev/null || true)"
+  if [ -n "${OLD_PID:-}" ] && kill -0 "$OLD_PID" 2>/dev/null && \
+     tr '\0' ' ' < "/proc/$OLD_PID/cmdline" 2>/dev/null | grep -q "start.sh"; then
+    echo "BB 9900 /reentry kit is already running (pid $OLD_PID)."
+    if [ -f "$HERE/logs/url.txt" ]; then
+      echo "Phone (start/reload): $(cat "$HERE/logs/url.txt")"
+    fi
+    if [ -f "$HERE/logs/plain_url.txt" ]; then
+      echo "Phone (reopen plain): $(cat "$HERE/logs/plain_url.txt")"
+    fi
+    echo "Logs: $HERE/logs/ and $HERE/web/beacons.log"
+    exit 0
+  fi
+fi
 
 # Generate throw-away self-signed certs for the local test endpoints (once).
 if [ ! -f certs/server.key ] || [ ! -f certs/server.pem ]; then
@@ -56,6 +80,10 @@ PY
 )"
 fi
 if [ -z "$IP" ]; then IP="127.0.0.1"; fi
+URL="http://${IP}:8080/reentry?force=1"
+PLAIN_URL="http://${IP}:8080/reentry"
+printf '%s\n' "$URL" > "$HERE/logs/url.txt"
+printf '%s\n' "$PLAIN_URL" > "$HERE/logs/plain_url.txt"
 
 # Check required ports are free before starting anything.
 if ! "$PY" - <<PY
@@ -81,11 +109,13 @@ then
 fi
 
 pids=()
+echo "$$" > "$PIDFILE"
 cleanup() {
   trap - EXIT INT TERM
   for p in "${pids[@]:-}"; do
     kill "$p" 2>/dev/null || true
   done
+  rm -f "$PIDFILE"
   wait 2>/dev/null || true
 }
 trap cleanup EXIT INT TERM
@@ -115,11 +145,13 @@ echo " BB 9900 TLS 1.2 /reentry kit is starting"
 echo " Phone + this computer must be on the same Wi-Fi/LAN."
 echo
 echo " ON THE PHONE, open the BlackBerry Browser and go to:"
-echo "    http://${IP}:8080/reentry?force=1"
+echo "    $URL"
 echo
 echo " Tap/load that ONCE. If the page closes or reloads, open plain:"
-echo "    http://${IP}:8080/reentry"
+echo "    $PLAIN_URL"
 echo " (do NOT use force=1 again during the same run)"
+echo
+echo " Tip: bookmark the plain URL (or use it as Browser homepage) for one-tap reentry."
 echo
 echo " Watch progress in: reentry/web/beacons.log and reentry/web/served.log"
 echo " Press Ctrl-C here to stop the kit."

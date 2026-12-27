@@ -56,7 +56,45 @@ On the phone:
    A home-screen shortcut to `http://<HOST-IP>:8080/reentry` is ideal for this.
 5. Keep the screen awake while stages run.
 
-Press `Ctrl-C` in the terminal to stop the kit.
+Press `Ctrl-C` in the terminal to stop the kit (or use `./reentry/stop.sh`).
+
+## One-time setup: make it one-tap after PC/phone reboot
+
+On the computer (Linux desktop):
+
+```sh
+./reentry/install_autostart.sh
+```
+
+This installs a per-user autostart entry (server starts automatically at login), an
+application-menu item, and a desktop launcher (`BB9900-Reentry`). It also creates:
+
+- `reentry/logs/url.txt` — the force-start URL
+- `reentry/logs/plain_url.txt` — the plain reopen URL
+- `reentry/logs/kit.pid` — PID used by `reentry/stop.sh`
+
+If the PC's LAN IP changes, create `reentry/config.env` (untracked) with
+`HOST_IP=192.168.1.75` — or reserve that IP for the PC in your router. If you run
+`start.sh` while the kit is already running, it now prints the existing URL and exits
+instead of erroring.
+
+On the phone (once):
+
+1. Open the BlackBerry Browser and go to the **plain** URL from `plain_url.txt`
+   (`http://<PC-IP>:8080/reentry`).
+2. Add it as a **bookmark** (or set it as the Browser homepage if available). Only the
+   first run needs `?force=1`; the bookmark is the plain URL.
+
+After that, the routine after each phone reboot is:
+**phone Wi-Fi on → open Browser → tap the bookmark → wait for verify page OK → browse.**
+No PC terminal work needed as long as the computer is on and the kit autostarted.
+
+Stop/remove the PC autostart:
+
+```sh
+./reentry/stop.sh
+./reentry/install_autostart.sh --remove
+```
 
 ## How do I know it worked?
 
@@ -98,6 +136,8 @@ until you close/restart it or reboot. If you reboot, run the same phone step aga
 ## What's inside
 
 - `start.sh` — one-command launcher (generates certs, starts test servers + staging server).
+- `autostart.sh`, `install_autostart.sh`, `stop.sh` — login autostart + desktop launcher helpers.
+- `config.env.example` — optional `HOST_IP`/`PYTHON` overrides (copy to `config.env`).
 - `web/dyn_server_v2.py` — staging HTTP server (`:8080`), LAN-IP-aware page rendering.
 - `web/templates/stage_*.js` — the six per-stage pages (V12 M1+M2 TLS 1.2 patch set).
 - `servers/` — small local TLS test endpoints used by the verify stages

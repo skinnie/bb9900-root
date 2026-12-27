@@ -80,3 +80,4 @@ reentry/web/beacons.log
 reentry/web/served.log
 reentry/web/served_sid.txt
 reentry/web/capture.log
+reentry/config.env
