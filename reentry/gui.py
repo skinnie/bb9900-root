@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Simple desktop GUI for the BB 9900 TLS 1.2 /reentry kit."""
 
+import getpass
 import os
 import socket
 import subprocess
@@ -81,6 +82,7 @@ class ReentryGui:
         self.status_var = tk.StringVar(value="")
         self.status_detail = tk.StringVar(value="")
         self.activity_var = tk.StringVar(value="No phone activity yet.")
+        self.save_status_var = tk.StringVar(value="Save the two links as REENTRY_LINKS.txt on the phone (SD card or internal memory).")
         self.first_url_var = tk.StringVar()
         self.bookmark_url_var = tk.StringVar()
 
@@ -140,6 +142,12 @@ class ReentryGui:
         self._url_row(urlcard, "Bookmark this (everyday use):",
                       "Save this as a Browser bookmark. After any phone reboot: open Browser, tap this bookmark.",
                       self.bookmark_url_var, first=False)
+        ttk.Separator(urlcard, orient="horizontal").pack(fill="x", padx=12)
+        save_row = tk.Frame(urlcard, bg="white")
+        save_row.pack(fill="x", padx=12, pady=(8, 10))
+        ttk.Button(save_row, text="Save links to phone (.txt)", command=self.save_links_to_phone).pack(side="left")
+        tk.Label(save_row, textvariable=self.save_status_var, font=SMALL, bg="white", fg="#4b5563",
+                 anchor="w", justify="left", wraplength=610).pack(side="left", padx=(10, 0), fill="x", expand=True)
 
         # Instructions card
         inscard = tk.Frame(outer, bg="white", highlightbackground="#d1d5db", highlightthickness=1)
@@ -193,6 +201,81 @@ class ReentryGui:
         ip = self.ip_var.get().strip() or detect_ip()
         self.first_url_var.set(f"http://{ip}:8080/reentry?force=1")
         self.bookmark_url_var.set(f"http://{ip}:8080/reentry")
+
+    def _phone_storage_targets(self) -> list[Path]:
+        """Find mounted BlackBerry storage (internal memory and/or SD card)."""
+        user = getpass.getuser() if hasattr(getpass, "getuser") else os.environ.get("USER", "")
+        bases = [Path("/media") / user, Path("/run/media") / user, Path("/media")]
+        roots: list[Path] = []
+        seen = set()
+        for base in bases:
+            try:
+                if not base.is_dir():
+                    continue
+                for p in base.iterdir():
+                    if not p.is_dir():
+                        continue
+                    nm = p.name.lower()
+                    if "blackberry" not in nm:
+                        continue
+                    try:
+                        if not os.access(p, os.W_OK):
+                            continue
+                    except Exception:
+                        continue
+                    if p not in seen:
+                        seen.add(p)
+                        roots.append(p)
+            except Exception:
+                pass
+        targets: list[Path] = []
+        for r in sorted(roots):
+            bb = r / "BlackBerry"
+            targets.append(bb if bb.is_dir() else r)
+        return targets
+
+    def save_links_to_phone(self) -> None:
+        self.update_urls()
+        ip = self.ip_var.get().strip()
+        content = (
+            "BB 9900 TLS 1.2 REENTRY LINKS\r\n"
+            "PC IP: " + ip + "\r\n\r\n"
+            "1) FIRST TIME (type/open this in the BlackBerry Browser):\r\n"
+            + self.first_url_var.get() + "\r\n\r\n"
+            "2) BOOKMARK (save in Browser bookmarks; use after any reboot):\r\n"
+            + self.bookmark_url_var.get() + "\r\n\r\n"
+            "How to use:\r\n"
+            "1. Phone and PC must be on the same Wi-Fi.\r\n"
+            "2. Open the BlackBerry Browser; go to the FIRST TIME link.\r\n"
+            "3. If the page closes or reloads, open the BOOKMARK link again.\r\n"
+            "4. Wait for the verify page to show GOOGLE_OK / GITHUB_OK / EXAMPLE_OK / WIKI_OK.\r\n"
+            "5. Bookmark the BOOKMARK link once; after future reboots just open Browser and tap it.\r\n"
+        )
+        targets = self._phone_storage_targets()
+        if not targets:
+            self.save_status_var.set(
+                "No mounted BlackBerry storage found. Connect the phone by USB, enable Media Sync/USB mass storage, "
+                "then click again (expect BLACKBERRY1 / BLACKBERRY2 under /media)."
+            )
+            return
+        written: list[str] = []
+        errors: list[str] = []
+        for d in targets:
+            try:
+                path = d / "REENTRY_LINKS.txt"
+                with open(path, "w", encoding="ascii", newline="") as f:
+                    f.write(content)
+                written.append(str(path))
+            except Exception as e:
+                errors.append(f"{d}: {e}")
+        if written:
+            msg = "Saved: " + "; ".join(written)
+            if errors:
+                msg += " (failed: " + "; ".join(errors) + ")"
+            self.save_status_var.set(msg)
+            self.activity_var.set(msg)
+        else:
+            self.save_status_var.set("Could not write to phone storage: " + "; ".join(errors))
 
     def update_activity(self) -> None:
         line = tail_line(BEACONS)

@@ -2974,3 +2974,7 @@ device/git edits; watcher not armed.
 
 ### [2026-12-27 21:05 UTC] OPENCODE: PC reentry GUI (auto IP, URLs, instructions, start/stop, live activity)
 - Added `reentry/gui.py` (tkinter): auto-detects PC Wi-Fi IP via socket route, shows first-time URL (`?force=1`) and bookmark URL with Copy buttons, plain-language steps, server running/stopped status with Start/Stop buttons, last beacon activity. `install_autostart.sh` now installs GUI desktop/app launchers (autostart still headless server); tested GUI instantiation on DISPLAY=:0; README updated. Launched GUI on user's desktop.
+
+
+### [2026-12-27 21:15 UTC] OPENCODE: GUI "Save links to phone (.txt)" button
+- Added to `reentry/gui.py`: auto-detects mounted BlackBerry volumes (`BLACKBERRY*` under /media or /run/media), writes `REENTRY_LINKS.txt` with first-time URL, bookmark URL, and instructions to each available volume (SD via `<mount>/BlackBerry/` when present, else mount root). Verified writing to `/media/skinnie/BLACKBERRY1/REENTRY_LINKS.txt` and `/media/skinnie/BLACKBERRY2/BlackBerry/REENTRY_LINKS.txt`; unsigned apps/PC cannot insert Browser bookmarks automatically.

@@ -73,7 +73,11 @@ GUI (`reentry/gui.py`). The GUI:
 - reads this PC's Wi-Fi IP automatically (no hardcoding);
 - shows the FIRST-TIME link and the BOOKMARK link with Copy buttons;
 - shows clear step-by-step instructions and live phone activity;
-- has Start server / Stop server buttons.
+- has Start server / Stop server buttons;
+- has a **Save links to phone (.txt)** button that writes `REENTRY_LINKS.txt` to every
+  mounted BlackBerry volume (`BLACKBERRY1` internal memory and `BLACKBERRY2/BlackBerry`
+  SD card when available). The phone cannot have Browser bookmarks created automatically
+  by an unsigned app, so the text file is the easy copy/paste source.
 
 It also creates:
 
