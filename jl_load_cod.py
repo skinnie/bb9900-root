@@ -236,23 +236,32 @@ def jl_recv(bb, jl_socket, timeout=10000):
 
 
 def load_cod(bb, jl_socket, cod_path):
-    """Load a COD file using the JL protocol."""
+    """Load a COD file (or every sub-COD in a ZIP-wrapped bundle) using the JL protocol."""
     global DEBUG
 
     with open(cod_path, 'rb') as f:
-        cod_data = f.read()
+        raw = f.read()
 
-    if cod_data[:2] == b'PK':
-        print("  COD is ZIP-wrapped, extracting...", flush=True)
+    parts = []
+    if raw[:2] == b'PK':
+        print("  COD is ZIP-wrapped, extracting all sub-CODs...", flush=True)
         import zipfile, io
-        zf = zipfile.ZipFile(io.BytesIO(cod_data))
-        for name in zf.namelist():
-            if name.lower().endswith('.cod'):
-                cod_data = zf.read(name)
-                print("  Extracted: %s (%d bytes)" % (name, len(cod_data)), flush=True)
-                break
-
-    print("  COD: %d bytes, magic: %s" % (len(cod_data), cod_data[:4].hex()), flush=True)
+        zf = zipfile.ZipFile(io.BytesIO(raw))
+        names = [n for n in zf.namelist() if n.lower().endswith('.cod')]
+        # main part first (no -N suffix), then parts in numeric order
+        def part_key(n):
+            base = n.rsplit('/', 1)[-1].lower()
+            stem = base[:-4]
+            if '-' in stem and stem.rsplit('-', 1)[1].isdigit():
+                return (stem.rsplit('-', 1)[0], int(stem.rsplit('-', 1)[1]))
+            return (stem, 0)
+        names.sort(key=part_key)
+        for name in names:
+            data = zf.read(name)
+            parts.append((name, data))
+            print("    %s (%d bytes)" % (name, len(data)), flush=True)
+    else:
+        parts.append((cod_path, raw))
 
     # Step 1: Hello (0x64) — expects 0x65 back
     print("  Sending Hello...", flush=True)
@@ -272,43 +281,43 @@ def load_cod(bb, jl_socket, cod_path):
     if resp_cmd != 0x64:
         print("  Warning: SetUnknown1 got 0x%02x" % resp_cmd, flush=True)
 
-    # Step 3: SetCodSize (0x67, unknown=1) — two-part: cmd, seq, data
-    print("  Setting COD size: %d bytes..." % len(cod_data), flush=True)
-    bb.tx(jl_cmd_pkt(jl_socket, 0x67, unknown=1, data_size=4))
-    wait_for_seq(bb)
-    bb.tx(jl_data_pkt(jl_socket, struct.pack('>I', len(cod_data))))
-    resp_cmd, _ = jl_recv(bb, jl_socket)
-    if resp_cmd != 0x64:
-        print("  ERROR: SetCodSize got 0x%02x" % resp_cmd, flush=True)
-        return False
-    print("  Size accepted", flush=True)
+    import time
+    for pidx, (pname, cod_data) in enumerate(parts):
+        print("  Part %d/%d: %s (%d bytes), magic: %s" % (
+            pidx + 1, len(parts), pname, len(cod_data), cod_data[:4].hex()), flush=True)
 
-    # Step 4: Send data chunks (0x68) — each is two-part
-    DEBUG = False
-    offset = 0
-    chunk_num = 0
-    while offset < len(cod_data):
-        chunk = cod_data[offset:offset + MAX_DATA_SIZE]
-        bb.tx(jl_cmd_pkt(jl_socket, 0x68, unknown=0, data_size=len(chunk)))
+        # Step 3: SetCodSize (0x67, unknown=1) — two-part: cmd, seq, data
+        bb.tx(jl_cmd_pkt(jl_socket, 0x67, unknown=1, data_size=4))
         wait_for_seq(bb)
-        bb.tx(jl_data_pkt(jl_socket, chunk))
-        import time; time.sleep(0.3)
-        wait_for_seq(bb, timeout=3000)
-        resp_cmd, _ = jl_recv(bb, jl_socket, timeout=20000)
-        if resp_cmd == 0x03:
-            print("  ERROR: NOT ENOUGH MEMORY at offset %d" % offset, flush=True)
-            return False
-        elif resp_cmd != 0x64:
-            print("  ERROR: data chunk got 0x%02x at offset %d" % (resp_cmd, offset), flush=True)
+        bb.tx(jl_data_pkt(jl_socket, struct.pack('>I', len(cod_data))))
+        resp_cmd, _ = jl_recv(bb, jl_socket)
+        if resp_cmd != 0x64:
+            print("  ERROR: SetCodSize got 0x%02x for %s" % (resp_cmd, pname), flush=True)
             return False
 
-        offset += len(chunk)
-        chunk_num += 1
-        if chunk_num % 5 == 0:
-            print("  Sent %d/%d bytes..." % (offset, len(cod_data)), flush=True)
+        # Step 4: Send data chunks (0x68) — each is two-part
+        DEBUG = False
+        offset = 0
+        chunk_num = 0
+        while offset < len(cod_data):
+            chunk = cod_data[offset:offset + MAX_DATA_SIZE]
+            bb.tx(jl_cmd_pkt(jl_socket, 0x68, unknown=0, data_size=len(chunk)))
+            wait_for_seq(bb)
+            bb.tx(jl_data_pkt(jl_socket, chunk))
+            time.sleep(0.3)
+            wait_for_seq(bb, timeout=3000)
+            resp_cmd, _ = jl_recv(bb, jl_socket, timeout=20000)
+            if resp_cmd == 0x03:
+                print("  ERROR: NOT ENOUGH MEMORY at offset %d (%s)" % (offset, pname), flush=True)
+                return False
+            elif resp_cmd != 0x64:
+                print("  ERROR: data chunk got 0x%02x at offset %d (%s)" % (resp_cmd, offset, pname), flush=True)
+                return False
 
-    DEBUG = True
-    print("  All %d bytes sent in %d chunks" % (len(cod_data), chunk_num), flush=True)
+            offset += len(chunk)
+            chunk_num += 1
+        DEBUG = True
+        print("    sent %d bytes in %d chunks" % (len(cod_data), chunk_num), flush=True)
 
     # Step 5: Goodbye (0x8D) — cmd only
     print("  Sending Goodbye...", flush=True)
@@ -347,11 +356,8 @@ def main():
     ok = load_cod(bb, jl_socket, cod_path)
     if ok:
         print("\n*** SUCCESS ***", flush=True)
-        print("After device restarts:", flush=True)
-        print("  1. Wait for boot to complete", flush=True)
-        print("  2. Go to All Apps", flush=True)
-        print("  3. Find 'nvshack' and open it", flush=True)
-        print("  4. Tell me what it shows", flush=True)
+        print("Reboot the phone (pull battery or hold power -> Restart) so the new module registers,", flush=True)
+        print("then open All Apps and tap the app icon.", flush=True)
     else:
         print("\n*** FAILED ***", flush=True)
 
