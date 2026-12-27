@@ -2859,3 +2859,11 @@ device/git edits; watcher not armed.
 - Fresh-boot scan+build+patch all succeeded: S288/S289/S292_STATUS st=600d0001, S292_STUB 356 with V12 TLSPatch; S289 post SNI/XHR2 200; S290 GCM_RSA OK 200, EC_RSA OK 200, EC_ECDSA OK 200, GOOGLE/GITHUB/WIKI OK; CLOUDFLARE_ERR as usual.
 - GCM_ECDSA (8469) returned ERR101 due to phone network lag: 1st attempt full GCM-ECDSA handshake completed (CKE/CCS/Finished at 08:14:21), but encrypted HTTP request arrived 32s later -> ecgcm_server 5s read timeout closed; 2nd attempt via session resumption: ClientHello arrived 5s after accept -> server 5s timeout expired before client Finished. Not a protocol failure.
 - Raised reentry test-server timeouts to 25s (recv 10-15s) and restarted kit; commit/push pending. Rule for future: keep phone screen awake/network stable; test servers must tolerate multi-second latency.
+
+
+### [2026-12-27 08:35 UTC] OPENCODE: fresh-boot V12 + reentry/start.sh kit PASSED full verify on retry
+- User rebooted phone and ran the repo `reentry/start.sh` kit (fresh-boot run R0807282, then retry R0823061 after raising server timeouts to 25s).
+- Fresh-boot patch stages all passed (S287/S288/S289/S292_STATUS st=600d0001, S292_STUB 356); retry S290 (08:27 UTC): GCM_RSA_OK 200, GCM_ECDSA_OK 200, EC_RSA_OK 200, EC_ECDSA_OK 200, GOOGLE_OK, GITHUB_OK, EXAMPLE_OK, WIKI_OK; CLOUDFLARE_ERR (known probe quirk).
+- Captures in reentry/logs/: proxy8468 + proxy8469 show full TLS1.2 ECDHE-RSA/ECDSA AES128-GCM handshake + encrypted HTTP 200; proxy8464 + ecgcm9464/8465 show ECDHE-*-AES128-SHA256 CBC 200.
+- Earlier GCM_ECDSA failure at 08:14 was confirmed phone-network latency (full handshake completed; 32s-delayed HTTP request hit old 5s server timeout; resumption retry hit 5s handshake timeout). With 25s timeouts retry passed in ~1s each.
+- Note: re-running `/reentry?force=1` without a reboot (patches already in memory) makes early S289/S292 probes to 8443/8445 fail with NO_SHARED_CIPHER because S292 has already replaced the priority suite list (8443/8445 only support AES128-SHA 0x2F). Expected; final S290 verify still passes. Fresh-boot runs are the clean validation path.

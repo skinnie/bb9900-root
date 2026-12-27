@@ -19,7 +19,7 @@ one-tap `/reentry` after reboot). 1098: staging plan only; blocked on 1098 devic
   It adds M2_SEGS: `P8B+0xbc1`/`P8B+0xc22` = `9c`; `P8B+0x6fe`/`P8B+0x711` = restore
   original generateKeyMaterial PRF calls (idempotent restore of the stale V12a RAM patch);
   checkBytes for both 9c; stub 356<=360.
-- Device run 07:03 UTC (`R0702264`): `S290_GCM_RSA_XHR_OK 200`, `S290_GCM_ECDSA_XHR_OK 200`,
+- Fresh-boot device run 08:27 UTC (`R0823061`) via the repo `reentry/start.sh` kit: all verify probes 200/OK (GCM RSA/ECDSA, CBC RSA/ECDSA, Google/GitHub/Example/Wiki; Cloudflare favicon ERR as usual). Earlier 07:03 UTC run (`R0702264`): `S290_GCM_RSA_XHR_OK 200`, `S290_GCM_ECDSA_XHR_OK 200`,
   `S290_EC_RSA_XHR_OK 200`, `S290_EC_ECDSA_XHR_OK 200`; `GOOGLE/GITHUB/EXAMPLE/WIKI_OK`;
   `CLOUDFLARE_ERR` (Cloudflare favicon probe: ERR in 7/8 verify runs, OK only 06:53;
   not a V12 regression, cause unresolved).

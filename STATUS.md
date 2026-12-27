@@ -8,7 +8,7 @@ Updated: 2026-12-27
 | --- | --- | --- |
 | 342 M1: ECDHE-RSA/ECDSA AES128-CBC-SHA256 | **Verified (staging, device)** | Run `R2158372`; retained in V12 run `R0702264` (:8464/:8465 + public OK) |
 | 342 fallback 003C / 002F | **Verified** | :8443 SNI and :8445 plain probes passed |
-| 342 M2: AES-128-GCM (`C02F`/`C02B`, optional `009C`) | **Verified (staging, device)** | V12: 8468/8469 full TLS1.2 GCM handshake + HTTP 200; CBC 8464/8465 + public Google/GitHub/Example/Wiki OK (07:03 UTC) |
+| 342 M2: AES-128-GCM (`C02F`/`C02B`, optional `009C`) | **Verified (staging, cold boot)** | V12 + repo `reentry/start.sh` kit: fresh-boot run R0823061 passed all probes (GCM RSA/ECDSA, CBC RSA/ECDSA, Google/GitHub/Example/Wiki OK) |
 | 1098 M1 profile | In progress | Verified 1098 layout, cave strategy, keyex/ccs/ext partial; remaining token/import work in V7 |
 | BoldPodcasts-Native / apps | Partial | Native app work continues separately; system Java TLS path inherits OS patches |
 
