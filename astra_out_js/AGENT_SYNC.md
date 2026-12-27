@@ -2982,3 +2982,8 @@ device/git edits; watcher not armed.
 
 ### [2026-12-27 21:30 UTC] OPENCODE: GUI redesign (Material-style cards, rounded buttons, Auto/Light/Dark theme)
 - Rewrote `reentry/gui.py` with Material-inspired layout: rounded `PillButton`s, card hierarchy, typographic header, accent URL fields, theme segmented control **Auto / Light / Dark** (Auto follows desktop gsettings dark mode; preference saved to `reentry/logs/gui_prefs.json`), live activity footer. Kept all functions: auto IP, first/bookmark URLs + Copy, Save links to phone `.txt` (writes both BLACKBERRY volumes), Start/Stop server. Tested theme switching and save; restarted GUI on DISPLAY=:0; README updated.
+
+
+### [2026-12-27 21:40 UTC] OPENCODE: BB 9900 icon + responsive resizable GUI
+- Added `reentry/icon.png` (512x512) and `reentry/icon_256.png` (Material-style BB 9900 phone with keyboard, TLS 1.2 lock screen); desktop/app launchers now use `Icon=$HERE/icon.png`; Tk window iconphoto set from icon.png.
+- Fixed resizing: window minsize reduced to 720x540, resizable enabled, content wrapped in scrollable Canvas with dynamic wraplength on resize. Tested programmatic resizes 720x540 / 1000x800 / 820x680 and icon load; GUI restarted on desktop.

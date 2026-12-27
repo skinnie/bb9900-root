@@ -39,7 +39,7 @@ Type=Application
 Name=BB9900 Reentry Kit
 Comment=BB 9900 TLS 1.2 reentry helper (auto IP, URLs, start/stop server)
 Exec=$PYBIN "$HERE/gui.py"
-Icon=network-workgroup
+Icon=$HERE/icon.png
 Terminal=false
 Categories=Network;Utility;
 EOF

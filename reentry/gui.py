@@ -193,7 +193,16 @@ class ReentryGui:
         self.root = root
         self.root.title("BB 9900 — TLS 1.2 Reentry Kit")
         self.root.geometry("920x780")
-        self.root.minsize(840, 720)
+        self.root.minsize(720, 540)
+        self.root.resizable(True, True)
+        self._icon_img = None
+        try:
+            icon_path = HERE / "icon.png"
+            if icon_path.exists():
+                self._icon_img = tk.PhotoImage(file=str(icon_path))
+                self.root.iconphoto(True, self._icon_img)
+        except Exception:
+            pass
 
         self.ip_var = tk.StringVar(value=detect_ip())
         self.status_var = tk.StringVar(value="")
@@ -253,10 +262,27 @@ class ReentryGui:
     def _build_ui(self) -> None:
         p = self.palette
         self.root.configure(bg=p["bg"])
+        self._wrap_labels = []
         self.container = tk.Frame(self.root, bg=p["bg"])
         self.container.pack(fill="both", expand=True)
 
-        outer = tk.Frame(self.container, bg=p["bg"])
+        # Scrollable content so the window can be resized freely (even small).
+        self.canvas = tk.Canvas(self.container, bg=p["bg"], highlightthickness=0, bd=0)
+        self.vbar = tk.Scrollbar(self.container, orient="vertical", command=self.canvas.yview,
+                                 bg=p["card_alt"], troughcolor=p["bg"], activebackground=p["border"],
+                                 highlightthickness=0, bd=0, width=12)
+        self.canvas.configure(yscrollcommand=self.vbar.set)
+        self.vbar.pack(side="right", fill="y")
+        self.canvas.pack(side="left", fill="both", expand=True)
+        self._inner = tk.Frame(self.canvas, bg=p["bg"])
+        self._canvas_win = self.canvas.create_window((0, 0), window=self._inner, anchor="nw")
+        self._inner.bind("<Configure>", self._on_inner_configure)
+        self.canvas.bind("<Configure>", self._on_canvas_configure)
+        self.canvas.bind_all("<Button-4>", lambda e: self._scroll(-3))
+        self.canvas.bind_all("<Button-5>", lambda e: self._scroll(3))
+        self.canvas.bind_all("<MouseWheel>", lambda e: self._scroll(-1 if e.delta > 0 else 1))
+
+        outer = tk.Frame(self._inner, bg=p["bg"])
         outer.pack(fill="both", expand=True, padx=24, pady=18)
 
         # Header
@@ -324,9 +350,11 @@ class ReentryGui:
         save_row.pack(fill="x", padx=16, pady=12)
         PillButton(save_row, "Save links to phone (.txt)", self.save_links_to_phone, p,
                    kind="secondary", h=34).pack(side="left")
-        tk.Label(save_row, textvariable=self.save_status_var, font=(FONT, 9),
-                 bg=p["card"], fg=p["muted"], justify="left", anchor="w",
-                 wraplength=600).pack(side="left", padx=(12, 0), fill="x", expand=True)
+        save_lbl = tk.Label(save_row, textvariable=self.save_status_var, font=(FONT, 9),
+                            bg=p["card"], fg=p["muted"], justify="left", anchor="w",
+                            wraplength=560)
+        save_lbl.pack(side="left", padx=(12, 0), fill="x", expand=True)
+        self._wrap_labels.append(save_lbl)
 
         # Instructions card
         ins_card = self._card(outer)
@@ -344,8 +372,10 @@ class ReentryGui:
             "7.  Bookmark the BOOKMARK link once. Future reboots: open Browser → tap bookmark.",
         )
         for line in steps:
-            tk.Label(ins_inner, text=line, font=(FONT, 10), bg=p["card"], fg=p["text"],
-                     anchor="w", justify="left").pack(fill="x", pady=1)
+            lbl = tk.Label(ins_inner, text=line, font=(FONT, 10), bg=p["card"], fg=p["text"],
+                           anchor="w", justify="left", wraplength=760)
+            lbl.pack(fill="x", pady=1)
+            self._wrap_labels.append(lbl)
 
         # Activity bar
         act = tk.Frame(outer, bg=p["activity_bg"], highlightbackground=p["activity_border"],
@@ -356,6 +386,34 @@ class ReentryGui:
         tk.Label(act, textvariable=self.activity_var, font=(FONT, 9),
                  bg=p["activity_bg"], fg=p["activity_fg"], anchor="w").pack(
             side="left", fill="x", expand=True, padx=(0, 12), pady=8)
+
+    def _on_inner_configure(self, _e=None) -> None:
+        try:
+            self.canvas.configure(scrollregion=self.canvas.bbox("all"))
+        except Exception:
+            pass
+
+    def _on_canvas_configure(self, event) -> None:
+        try:
+            self.canvas.itemconfigure(self._canvas_win, width=event.width)
+            self._update_wraps(event.width)
+            self.canvas.configure(scrollregion=self.canvas.bbox("all"))
+        except Exception:
+            pass
+
+    def _update_wraps(self, width: int) -> None:
+        wrap = max(260, width - 150)
+        for lbl in getattr(self, "_wrap_labels", []):
+            try:
+                lbl.configure(wraplength=wrap)
+            except Exception:
+                pass
+
+    def _scroll(self, units: int) -> None:
+        try:
+            self.canvas.yview_scroll(units, "units")
+        except Exception:
+            pass
 
     def _card(self, parent) -> tk.Frame:
         p = self.palette

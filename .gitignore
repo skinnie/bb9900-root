@@ -9,6 +9,8 @@
 *.bin
 *.bmp
 *.png
+!reentry/icon.png
+!reentry/icon_256.png
 *.bar
 *.zip
 *.log

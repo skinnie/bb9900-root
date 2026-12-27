@@ -150,7 +150,8 @@ until you close/restart it or reboot. If you reboot, run the same phone step aga
 ## What's inside
 
 - `start.sh` — one-command launcher (generates certs, starts test servers + staging server).
-- `gui.py` — simple desktop GUI (auto IP, URLs, instructions, start/stop server).
+- `gui.py` — Material-style desktop GUI (auto IP, URLs, instructions, start/stop, themes, resizable/scrollable).
+- `icon.png`, `icon_256.png` — BB 9900 app/desktop icon.
 - `autostart.sh`, `install_autostart.sh`, `stop.sh` — login autostart + desktop launcher helpers.
 - `config.env.example` — optional `HOST_IP`/`PYTHON` overrides (copy to `config.env`).
 - `web/dyn_server_v2.py` — staging HTTP server (`:8080`), LAN-IP-aware page rendering.
