@@ -452,7 +452,7 @@ try {
           scLsr(7,6,10); scAndImm(7,7,3); scCmpImm(7,0);
           addAbortBranch(0x0A000000); // beq abort
           // M1 ECDHE-RSA/ECDSA staging using scanned P7/SD/D1/CH/P8 bases
-          var P7B=@@P7@@, SDA=@@SD@@, D1B=@@D1@@, CHB=@@CH@@, P8B=@@P8@@, P5B=@@P5@@;
+          var P7B=@@P7@@, P6B=@@P6@@, SDA=@@SD@@, D1B=@@D1@@, CHB=@@CH@@, P8B=@@P8@@, P5B=@@P5@@, P2B=@@P2@@;
           function hxb(s){
             var a=[]; for(var hi=0;hi<s.length;hi+=2){ a.push(parseInt(s.substr(hi,2),16)); } return a;
           }
@@ -479,12 +479,52 @@ try {
             [((P8B+0x99b)>>>0), [0x8c]],
             [((P8B+0x2fb)>>>0), [0x03]],
             [((P8B+0x2fc)>>>0), P8_CKE],
-            [((SDA+0x08)>>>0), hxb("27c0000023c000003c0000002f000000")],
+            [((SDA+0x08)>>>0), hxb("2fc000002bc0000027c0000023c00000")],
             [((D1B+0xaac)>>>0), hxb("060024d85348413235360000070024d84543323536523100")],
             [((P5B+0x2c0)>>>0), [0x0e,0x1f]],
             [((P5B+0x61f)>>>0), P5_CHK_ENTRY],
             [((P5B+0x2d0)>>>0), P5_CHK_BODY]
           ];
+          // M2 V7 patches (Stage A dormant: GCM not advertised) applied after M1 SEGS
+          var M2_SEGS=[
+            [((P7B+0x26)>>>0), hxb("4128cc30de41412404de65412402de454123de51412410de49412410de4da2e600")], // routing:gcm_params code 0x6e96
+            [((P7B+0x47)>>>0), hxb("4072252fc0910b4072252bc09104a28a00a2cdff")], // routing:cave1 code 0x6eb7
+            [((P7B+0x5b)>>>0), hxb("4072252fc0910b4072252bc09104a28101a27401")], // routing:cave2 code 0x6ecb
+            [((P7B+0x24)>>>0), hxb("2300")], // switch-default code 0x6e94
+            [((P7B+0x1df)>>>0), hxb("7cfe")], // switch-default code 0x704f
+            [((P2B+0x891)>>>0), hxb("40de302404943140b90303cf3f6300dec0930641de0ca10441de1006038f0802de8d403f6300dec0930641de1ca10441de20de89a28cfd40de10a2b6fc")], // connstate:write-cave code 0x2701
+            [((P2B+0x8ce)>>>0), hxb("40de302404943140b90303cf3f6300dec0930641de10a10441de0c06038f0802de91403f6300dec0930641de20a10441de1cde89a23bfc40de10a263fb")], // connstate:read-cave code 0x273e
+            [((P2B+0x57f)>>>0), hxb("a21103")], // connstate:write-tramp code 0x23ef
+            [((P2B+0x469)>>>0), hxb("a26404")], // connstate:read-tramp code 0x22d9
+            [((CHB+0x703)>>>0), hxb("cdcdcdcc")], // verifyCert-caller-skip code 0x3573
+            [((P5B+0x3fa)>>>0), hxb("40a7502352413c23b27805013c24109bf523513b3a9b04a2d4002352413c413cac403b3c7aac88b27805013c24109bed2410a502490623470933063109413109acb2780901310924109bef2410a50249072347083f310824038cac25ff0084240731082407847c8c2c84931d2347093307310933073109ac33063109ac88b2780901310924109be823470a23470933063109ac25ff0084470b33063109310b2c8c310a24078a86b2310b2c84470a780901310924109bd8310a930d330623330623ac25e10088b278080131082580009b8423470941310933073109acb2780901310924109bef780410a229ff1f")], // crypto-method:GHASH-body-stripped@0x526a code 0x526a
+            [((P5B+0x4e9)>>>0), hxb("3f2ad75f1f57ee001900000c0306")], // crypto-header:GHASH@0x5359(3arg/void,ml12,ms6) code 0x5359
+            [((P5B+0x4f7)>>>0), hxb("0ea201ff")], // crypto-entry:GHASH-tramp@0x5367->0x526a code 0x5367
+            [((P2B+0x912)>>>0), hxb("870ed75f1f5770001900000a0305")], // removeCipherSuite-header(CTR:3arg/void,ml10,ms5) code 0x2782
+            [((P2B+0x920)>>>0), hxb("0e41a7502410a5025923523c3a9b04a25f003f40233304230403e606053a3c7c533d24109d0424105323543e3d9915413c3e7a413c3e7aac33043eac88b2780701a1e9240f4708403108ac25ff00842c7a47094031083109b231092500019b0a7808ff3108240c99df780510a29eff1f")], // crypto-method:CTR@0x2790 code 0x2790
+            [((P5B+0xe97)>>>0), hxb("172dcf621f57dc014100021c0508")], // write-header(maxLocals28,maxStack8) code 0x5d07
+            [((P5B+0xf89)>>>0), hxb("a2c8f6")], // write-trampoline->0x54c2(goto_w) code 0x5df9
+            [((P5B+0x5ac)>>>0), hxb("3b24187a47193119a50249153309233315232408081a5234a6330e23331524083b081a5234a6331223331524083b7a2410081a5234a63309240b311924088e71b23309240c311971b267183309240824050105000467183315233119010500041f")], // write-handler-output-half@0x541c code 0x541c
+            [((P5B+0x652)>>>0), hxb("3f631cde3024049108413a3309a22d093f631cde7c490b3f631cde78de10490c2410a502490d330c23330d232404081a5234a6330923330d24042408081a5234a6330d240f2402b23ba502490e413a330e233b081a5234a6330b330d330e070d90272410a50249162410a5024910330b3316233310230403e606052410a5024913330d23331323240c081a5234a63313240f2cb22410a5024914330b3313233314230403e606053b240f7a24048e4717241031177e24107a24107a47183118a5024911330923331123240d081a5234a6330e23331124103b081a5234a63311311824097c2468b23311311824037c3b24038a24108e71b23311311824027c3b24038a24088e71b2331131182c7c3b24038a71b22410a50249123310331133120712675323471a311a241099163312311a3312311aac3314311aac88b2781a01a1e6a218fe")], // write-handler-crypto-half@0x54c2 code 0x54c2
+            [((P5B+0x2b2)>>>0), hxb("9b2dd75f1f573a01190000140308")], // readTag-header@0x5122(3arg/void,ml20,ms8) code 0x5122
+            [((P5B+0x2c0)>>>0), hxb("0e40a7503a24187c513f631bde805a3f631bde78de1049062410a502490a2410a50249093305330a233309230403e606052410a502490d330623330d232404081a5234a64023330d24042408081a5234a6330d240f2cb22410a502490e3305330d23330e230403e606053b240f7a24048e4708241031087e24107a24107a543ea502490b3f63054708330b2404310824188e71b2330b2405310824108e71b2330b2406310824088e71b2330b2407310871b23f630823330b24082403081a5234a6330b240b3b24088e71b2330b240c3b71b2402408330b24103b081a5234a6330b3e24097c2468b2330b3e24037c3b24038a24108e71b2330b3e24027c3b24038a24088e71b2330b3e2c7c3b24038a71b22410a502490c3309330b330c0712675323533d24109912413d330c3dac330e3dac88b2780601a1eb1f")], // read-handler:readGcmTag_compact@0x5130-direct code 0x5130
+            [((P5B+0x4fb)>>>0), hxb("40a7503a24187c513b9a04a2a2002410a50249143f4033140712305123471123471231122410991a311133143112ac403a24107c31127aac88864711781201a1e231119304a268003f631bde805a3f631bde78de1049062410a50249073306233307232404081a5234a64023330724042408081a5234a63307240f2402b23ba50249084024083308233b081a5234a6330533073308070d902733082340233b081a5234a63f3f63052c7a5f053b1824ff18")], // read-handler:readGcmOpen-body-stripped@0x536b code 0x536b
+            [((P5B+0x640)>>>0), hxb("1e01d75f2357b200190000150308")], // readOpen-header@0x54b0(3arg/int,ml21,ms8) code 0x54b0
+            [((P5B+0x64e)>>>0), hxb("0ea2abfe")], // readOpen-entry-tramp@0x54be->0x536b code 0x54be
+            [((P5B+0xaff)>>>0), hxb("a28af7")], // read-trampoline->0x50fa(goto_w) code 0x596f
+            [((P5B+0x28a)>>>0), hxb("3f631bde302404910c4533080104000250a26b083f33083f0712be54503a9a04a294093a54a23309")], // read-splice-test-cave@0x50fa code 0x50fa
+            [((P5B+0x623)>>>0), hxb("3fa74f23503a39990f3f3aaf723894032c18780301a1ef2318")], // ccs-cave-reloc@0x5493 code 0x5493
+            [((P5B+0x61f)>>>0), hxb("0ea20200")], // ccs-trampoline@0x548f->0x5493 code 0x548f
+            [((P7B+0x266)>>>0), hxb("a24e03")], // keyex-trampoline->cave(goto_w) code 0x70d6
+            [((P7B+0x5b5)>>>0), hxb("6d1b70003772262fc0ffff9406242fa2cefc3772262bc0ffff9406242fa2c0fca294fc")], // keyex-gcm-cave@0x7425(C02F/C02B->0x2f) code 0x7425
+            [((P6B+0x537)>>>0), hxb("0e40de24932a40de7c5740de78cf41d5de11671ad5de10de11b9030fcfb90529cf4106057b5102671a06030915031bb90e46cf671a060e0663021b")], // generateEncryptor:GCM-safe(59B; MAClen==0->NullEncryptor) code 0x63a7
+            [((P6B+0x4df)>>>0), hxb("de24960d")], // generateDecryptor:GCM-safe(MAClen==0->NullDecryptor) code 0x634f
+            [((P8B+0xbc1)>>>0), hxb("9c")], // V12: TLSP_hash.getBytes(byte[],off,len) allow len==0 (ifle 9e -> iflt 9c) code 0x8a31
+            [((P8B+0xc22)>>>0), hxb("9c")], // V12: TLSP_hash.xorBytes(byte[],off,len) allow len==0 (ifle 9e -> iflt 9c) code 0x8a92
+            [((P8B+0x6fe)>>>0), hxb("4644de2403858802")], // V12c: idempotent restore of generateKeyMaterial client MAC PRF call @0x856e (in case stale)
+            [((P8B+0x711)>>>0), hxb("4643de2403858802")], // V12c: idempotent restore of generateKeyMaterial server MAC PRF call @0x8581 (in case stale)
+          ];
+          for(var m2i=0;m2i<M2_SEGS.length;m2i++) SEGS.push(M2_SEGS[m2i]);
           // Build payload table + bytes at DBUF+0x14400 for kernel stub byte-copy loop
           var PT=((DBUF+0xE000)>>>0);
           var pb=[];
@@ -507,7 +547,7 @@ try {
             var hi=((pb[po+4]|(pb[po+5]<<8)|(pb[po+6]<<16)|(pb[po+7]<<24))>>>0);
             writeDB((PT+po)>>>0,lo,hi);
           }
-          var SECS=[@@D_P7@@,@@D_SD@@,@@D_D1@@,@@D_CH@@,@@D_P8@@,@@D_P5@@];
+          var SECS=[@@D_P7@@,@@D_P6@@,@@D_SD@@,@@D_D1@@,@@D_CH@@,@@D_P8@@,@@D_P5@@,@@D_P2@@];
           var USEC=[];
           for(var si=0;si<SECS.length;si++){
             var seen=false;
@@ -583,17 +623,32 @@ try {
           scEmit(0xF57FF06F);
           for(var si=0;si<USEC.length;si++){ restoreSection(USEC[si],0x80+si*8); }
           emitTlbFlush();
-          checkByte(CHB+0x2eb,0xa2);
-          checkByte(P7B+0x265,0xdd);
-          checkByte(P7B+0x5ad,0xdd);
-          checkByte(P8B+0x2fc,0x0e);
-          checkByte(P8B+0x99b,0x8c);
-          checkByte(SDA+0x08,0x27);
+          checkByte(SDA+0x08,0x2f);
           checkByte(SDA+0x0b,0x00);
-          checkByte(D1B+0xaac,0x06);
-          checkByte(P5B+0x2c0,0x0e);
-          checkByte(P5B+0x61f,0x0e);
-          checkByte(P5B+0x2d0,0x3f);
+          checkByte(P5B+0x28a,0x3f); // read splice cave @0x50fa
+          checkByte(P5B+0x2b2,0x9b); // readTag header @0x5122
+          checkByte(P5B+0x2c0,0x0e); // readTag direct entry @0x5130
+          checkByte(P5B+0x3fa,0x40); // GHASH stripped body @0x526a
+          checkByte(P5B+0x4e9,0x3f); // GHASH header @0x5359
+          checkByte(P5B+0x4f7,0x0e); // GHASH entry trampoline @0x5367
+          checkByte(P5B+0x4fb,0x40); // readOpen stripped body @0x536b
+          checkByte(P5B+0x5ac,0x3b); // write output half @0x541c
+          checkByte(P5B+0x61f,0x0e); // checkCipherSuite tramp @0x548f
+          checkByte(P5B+0x623,0x3f); // ccs cave @0x5493
+          checkByte(P5B+0x640,0x1e); // readOpen header @0x54b0
+          checkByte(P5B+0x64e,0x0e); // readOpen entry trampoline @0x54be
+          checkByte(P5B+0x652,0x3f); // write crypto half @0x54c2
+          checkByte(P5B+0xaff,0xa2); // read trampoline @0x596f
+          checkByte(P5B+0xf89,0xa2); // write trampoline @0x5df9
+          checkByte(P2B+0x891,0x40); // connstate write cave @0x2701
+          checkByte(P2B+0x8ce,0x40); // connstate read cave @0x273e
+          checkByte(P2B+0x57f,0xa2); // connstate write tramp @0x23ef
+          checkByte(P2B+0x912,0x87); // CTR header @0x2782
+          checkByte(CHB+0x703,0xcd); // verifyCert caller skip @0x3573
+          checkByte(P7B+0x266,0xa2); // keyex trampoline @0x70d6
+          checkByte(P7B+0x5b5,0x6d); // keyex cave @0x7425
+          checkByte(P8B+0xbc1,0x9c); // V12 TLSP_hash.getBytes len==0 allowed @0x8a31
+          checkByte(P8B+0xc22,0x9c); // V12 TLSP_hash.xorBytes len==0 allowed @0x8a92
           scReg(0,0x600d0001); scStr(0,11,0x70);
           var bDone=sc.length; scEmit(0xEA000000);
           var abortLbl=sc.length;

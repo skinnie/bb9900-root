@@ -1,5 +1,9 @@
 # Re-applying system-wide TLS 1.2 after a reboot (BB 9900 / OS 7.1.0.342)
 
+> **Fastest path:** `./reentry/start.sh` from the repo root starts the staging server,
+> local test servers, and prints the phone URL. See [reentry/README.md](reentry/README.md).
+> The manual `/tmp/opencode` instructions below are kept for development/debugging.
+
 The TLS 1.2 patches are **RAM-only**. After every phone reboot, run `/reentry` from
 the BlackBerry Browser to re-apply them. No computer-side app is needed beyond the
 small staging HTTP server.

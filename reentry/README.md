@@ -1,0 +1,109 @@
+# Easy `/reentry` kit — BB 9900 (OS 7.1.0.342) TLS 1.2
+
+This folder lets you apply the in-RAM TLS 1.2 (ECDHE + AES-GCM + AES-CBC) patches to a
+**BlackBerry Bold 9900 running OS 7.1.0.342** from your BlackBerry Browser. No app
+install on the phone, no USB cable, no flashing.
+
+> **Status / expectations**
+> - Verified on **BB 9900, OS 7.1.0.342** only. Other OS builds (e.g. 1098) are not
+>   verified yet.
+> - The patches live in **RAM only**. A reboot or browser-process restart clears them;
+>   run `/reentry` again (about 6–10 page reopenings on a cold boot).
+> - Certificate verification is bypassed during the patch session. Treat the
+>   connection as untrusted; do not do sensitive logins during the session.
+> - The old BlackBerry WebKit browser may still struggle with very heavy modern pages
+>   (GitHub etc.); the TLS 1.2 handshake and transport work.
+
+## Requirements
+
+- A computer on the **same Wi-Fi / LAN** as the phone, with:
+  - Linux/macOS with `bash`
+  - `python3` (3.7+; standard library only)
+  - `openssl` command-line tool (used once to generate local test certificates)
+- The phone's **BlackBerry Browser** (or the home-screen `reentry` shortcut).
+
+## Quick start
+
+```sh
+git clone https://github.com/skinnie/bb9900-root.git
+cd bb9900-root
+./reentry/start.sh
+```
+
+`start.sh` will:
+
+1. Generate throw-away self-signed test certificates in `reentry/certs/` (first run only).
+2. Start the local TLS test servers on the LAN host.
+3. Print the exact URL to open on the phone, e.g.:
+
+   ```
+   http://192.168.1.75:8080/reentry?force=1
+   ```
+
+On the phone:
+
+1. Connect to the same Wi-Fi.
+2. Open the BlackBerry Browser and go to the URL printed by the script **once**.
+3. The page runs one stage, then reloads itself to the next stage
+   (`scan → baseline → encdec → snitrust → cipher → verify`).
+4. The BlackBerry browser often closes the tab after a stage. When it does, reopen:
+
+   ```
+   http://<HOST-IP>:8080/reentry        (plain /reentry, WITHOUT force=1)
+   ```
+
+   Do **not** use `?force=1` again during the same run — that restarts from the scan stage.
+   A home-screen shortcut to `http://<HOST-IP>:8080/reentry` is ideal for this.
+5. Keep the screen awake while stages run.
+
+Press `Ctrl-C` in the terminal to stop the kit.
+
+## How do I know it worked?
+
+Look at `reentry/web/beacons.log` and `reentry/web/served.log`, or watch the phone
+page output. A successful run shows:
+
+- `S292_STATUS ... st=600d0001`
+- `S290_GCM_RSA_XHR_OK status=200`
+- `S290_GCM_ECDSA_XHR_OK status=200`
+- `S290_EC_RSA_XHR_OK status=200`
+- `S290_EC_ECDSA_XHR_OK status=200`
+- `S290_GOOGLE_OK`, `S290_GITHUB_OK`, `S290_EXAMPLE_OK`, `S290_WIKI_OK`
+
+(`S290_CLOUDFLARE_ERR` is a known intermittent/always-failing favicon probe; it does
+not mean TLS failed. `S289_CAP_ERR` is expected too — that probe is capture-only.)
+
+Then try opening `https://www.google.com` or `https://example.com` in the Browser. You
+do **not** need to reboot after the verify stage; the browser process stays patched
+until you close/restart it or reboot. If you reboot, run the same phone step again
+(no computer changes needed; the kit keeps logs/certs).
+
+## Troubleshooting
+
+- **`ERROR: ports already in use`** — another staging server or kit is already running.
+  Stop it (e.g. `pkill -f dyn_server_v2.py` and the matching `ecgcm_server.py` /
+  `tls_proxy_log.py` processes), then re-run `./reentry/start.sh`.
+- **Phone cannot reach the page** — make sure phone and computer are on the same Wi-Fi
+  (not guest/AP-isolated), and allow TCP 8080 (and 8443–8469) through the computer
+  firewall. If the script picked the wrong network interface, set
+  `HOST_IP=192.168.x.x ./reentry/start.sh`.
+- **Page closes or says nothing** — expected on this browser; just reopen the plain
+  `/reentry` URL and keep the screen awake. Check `served.log`/`beacons.log` for
+  progress and retries.
+- **Browser asks about an untrusted certificate** — accept/continue; the trust patch
+  bypasses certificate validation during the session.
+- **Wrong OS version** — this kit is only for **7.1.0.342**. Do not run it on 1098 or
+  other builds until a matching profile is released.
+
+## What's inside
+
+- `start.sh` — one-command launcher (generates certs, starts test servers + staging server).
+- `web/dyn_server_v2.py` — staging HTTP server (`:8080`), LAN-IP-aware page rendering.
+- `web/templates/stage_*.js` — the six per-stage pages (V12 M1+M2 TLS 1.2 patch set).
+- `servers/` — small local TLS test endpoints used by the verify stages
+  (`ecgcm_server.py`, `tls_proxy_log.py`, `sni_server_8443.py`, `tls12_server_8445.py`,
+  `raw_tls12_capture.py`).
+- `certs/` and `logs/` — generated at runtime; not tracked by git.
+
+Advanced background and research notes live under `astra_out_js/` and
+`astra_out_js/claude_m2/` (`M2_V12_GCM_KEYMATERIAL_2026-12-27.md`, `AGENT_SYNC.md`).

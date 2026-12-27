@@ -1,5 +1,9 @@
 # BB9900 TLS 1.2 on-device staging pages (host side, port 8080)
 
+> **Legacy snapshot (2026-12-25).** The maintained, ready-to-run kit is now in
+> [`reentry/`](../reentry/README.md) with the M1+M2 V12 GCM/CBC patches and
+> `./reentry/start.sh`. Files here are kept for research/history only.
+
 Small HTTP staging server used by the BlackBerry 9900 Browser to apply the in-RAM
 TLS 1.2 patches via the JSC exploit and verify HTTPS.
 

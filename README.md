@@ -17,6 +17,25 @@ recovery research.
   remain unsupported. See [STATUS.md](STATUS.md), [REENTRY.md](REENTRY.md) and
   [astra_out_js/AGENT_SYNC.md](astra_out_js/AGENT_SYNC.md).
 
+## Quick start (BB 9900 / OS 7.1.0.342)
+
+For a normal user with a BlackBerry Bold 9900 on OS 7.1.0.342 and a computer on the
+same Wi-Fi:
+
+```sh
+git clone https://github.com/skinnie/bb9900-root.git
+cd bb9900-root
+./reentry/start.sh
+```
+
+The script prints a URL like `http://192.168.1.75:8080/reentry?force=1`. Open it once in
+the phone's BlackBerry Browser; if the tab closes, reopen the plain URL the script shows
+(`/reentry` without `force=1`). Full instructions, troubleshooting, and limitations:
+[reentry/README.md](reentry/README.md).
+
+> RAM-only patch session (re-run `/reentry` after reboot), certificate validation is
+> bypassed during the session, verified on 342 only. Do not use for sensitive logins.
+
 ## Start here
 
 - [rules.md](rules.md) — shared working rules for Main and assistant sessions
@@ -31,7 +50,8 @@ recovery research.
 - `apps/` — small on-device app sources
 - `src/tls_patch/` — maintained TLS patch builders + staging server snapshot
 - `astra_out_js/` — research notes, assistant deliverables, task outputs
-- `staging_web/`, `tls342/`, `tls12/` — staging/reference material
+- `reentry/` — self-contained easy `/reentry` kit (one-command launcher + test servers)
+- `staging_web/`, `tls342/`, `tls12/` — legacy/experimental staging and reference material
 - `docs/` — project documentation and organization plan
 
 Local-only material (firmware installers, extracted files, assistant working

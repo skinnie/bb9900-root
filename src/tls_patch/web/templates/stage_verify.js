@@ -3,8 +3,8 @@ var STAGE_ID="S290"; var STAGE_OK=false;
 function beacon(s){try{var x=new XMLHttpRequest();x.open("GET","/b?e="+encodeURIComponent(s)+"&t="+(new Date().getTime()),false);x.send(null);return;}catch(e){} try{(new Image()).src="/b?e="+encodeURIComponent(s)+"&t="+(new Date().getTime());}catch(e){}}
 function log(s){try{out.innerHTML+=s+"\n";}catch(e){} beacon(s);}
 log("S290_LOADED");
-try{ var x=new XMLHttpRequest(); x.open("GET","https://192.168.1.75:8443/sni?t="+(new Date().getTime()),false); x.send(null); log("S290_SNI_XHR_OK status="+x.status); }catch(e){ log("S290_SNI_XHR_ERR "+e); }
-try{ var x2=new XMLHttpRequest(); x2.open("GET","https://192.168.1.75:8445/plain?t="+(new Date().getTime()),false); x2.send(null); log("S290_PLAIN_XHR_OK status="+x2.status); }catch(e){ log("S290_PLAIN_XHR_ERR "+e); }
+try{ var x=new XMLHttpRequest(); x.open("GET","https://192.168.1.75:8468/gcmrsa?t="+(new Date().getTime()),false); x.send(null); log("S290_GCM_RSA_XHR_OK status="+x.status); }catch(e){ log("S290_GCM_RSA_XHR_ERR "+e); }
+try{ var x2=new XMLHttpRequest(); x2.open("GET","https://192.168.1.75:8469/gcmecdsa?t="+(new Date().getTime()),false); x2.send(null); log("S290_GCM_ECDSA_XHR_OK status="+x2.status); }catch(e){ log("S290_GCM_ECDSA_XHR_ERR "+e); }
 try{ var x3=new XMLHttpRequest(); x3.open("GET","https://192.168.1.75:8464/plain?t="+(new Date().getTime()),false); x3.send(null); log("S290_EC_RSA_XHR_OK status="+x3.status); }catch(e){ log("S290_EC_RSA_XHR_ERR "+e); }
 try{ var x4=new XMLHttpRequest(); x4.open("GET","https://192.168.1.75:8465/plain?t="+(new Date().getTime()),false); x4.send(null); log("S290_EC_ECDSA_XHR_OK status="+x4.status); }catch(e){ log("S290_EC_ECDSA_XHR_ERR "+e); }
 function probeImg(name,url){ try{ var im=new Image(); im.onload=function(){log(name+"_OK");}; im.onerror=function(){log(name+"_ERR");}; im.src=url; }catch(e){log(name+"_EXC "+e);} }

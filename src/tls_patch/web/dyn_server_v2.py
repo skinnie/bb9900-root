@@ -1,7 +1,8 @@
 #!/usr/bin/env python3
 import http.server, os, time, urllib.parse, threading, re, datetime, sys
 
-ROOT = os.environ.get('WEB_ROOT', '/tmp/opencode/web')
+ROOT = os.environ.get('WEB_ROOT', os.path.dirname(os.path.abspath(__file__)))
+HOST_IP = os.environ.get('HOST_IP', '')
 TEMPLATES = os.path.join(ROOT, 'templates')
 LOG = os.environ.get('BEACON_LOG', os.path.join(ROOT, 'beacons.log'))
 SERVED = os.environ.get('SERVED_LOG', os.path.join(ROOT, 'served.log'))
@@ -131,6 +132,11 @@ def make_tokens(b):
 def render_stage(kind, bases, run_id):
     fn = os.path.join(TEMPLATES, TEMPLATE_FILE[kind])
     js = open(fn, encoding='utf-8').read()
+    # Templates are authored for the dev host 192.168.1.75; rewrite it to the
+    # host IP this browser used to reach us (or HOST_IP env) for any LAN.
+    host_ip = STATE.get('host_ip') or HOST_IP
+    if host_ip:
+        js = js.replace('192.168.1.75', host_ip)
     if bases is not None:
         toks = make_tokens(bases)
         # longest tokens first to avoid overlap (none share prefix usefully)
@@ -252,6 +258,12 @@ class H(http.server.BaseHTTPRequestHandler):
     def do_GET(self):
         u = urllib.parse.urlparse(self.path)
         qs = urllib.parse.parse_qs(u.query)
+        try:
+            h = (self.headers.get('Host') or '').split(':')[0].strip()
+            if h and h not in ('localhost', '127.0.0.1', '::1'):
+                STATE['host_ip'] = h
+        except Exception:
+            pass
         if u.path == '/b':
             e = qs.get('e', [''])[0]
             t = qs.get('t', [''])[0]
