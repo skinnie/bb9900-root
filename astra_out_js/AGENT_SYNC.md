@@ -3005,3 +3005,9 @@ device/git edits; watcher not armed.
 - Added `reentry/kit.py` (Python controller: run/start/stop/status, cert generation, detached server spawn, OS-specific PID checks, Auto theme detection via registry/defaults/gsettings, cross-OS BlackBerry storage scan). `start.sh`/`stop.sh` now thin wrappers; `autostart.sh` calls `kit.py start` and exits.
 - `gui.py` delegates to kit.py (IP, theme, status, start/stop, storage detection); added Windows/macOS storage discovery, fixed missing `sys` import; tested GUI start/stop/save headless.
 - Added `start.command` (macOS), `start.bat`, `install_autostart_macos.sh` (LaunchAgent), `install_autostart_windows.ps1` (Startup/Desktop shortcuts), `icon.ico`; README cross-platform docs. Verified kit start/stop/autostart, `/wait` 200, 11 servers, GUI restarted.
+
+
+### [2026-12-27 22:45 UTC] OPENCODE: in-GUI System check + one-click dependency install
+- Added `reentry/deps.py`: detects Linux distro/macOS/Windows, checks Python/Tkinter/OpenSSL/Git, builds install plan per package manager (apt/dnf/pacman/zypper/apk via pkexec; macOS brew/xcode-select; Windows winget/choco) and runs/logs installs. CLI: `python3 deps.py check|install`.
+- `kit.find_openssl()` searches common Git-for-Windows/Homebrew paths so first-run certs work without refreshing PATH.
+- GUI: requirements line in Quick steps + "System check" card showing OS + tool status; "Install missing" / "Check again" buttons with confirmation dialog and background install; fixed thread-safe result polling. Launchers show Python/Tk install hints and Windows start.bat prints python.org/Git links if Python missing. README updated; tested real check (all present), simulated missing+install flow, theme switches; GUI restarted.

@@ -45,6 +45,13 @@ are just thin wrappers around it. The phone-storage export finds BlackBerry volu
 at `/media/...` or `/run/media/...` on Linux, `/Volumes/...` on macOS, and any drive
 letter with a `BLACKBERRY` label or `BlackBerry` folder on Windows.
 
+You can also check requirements from a terminal:
+
+```sh
+python3 reentry/deps.py check     # detected OS + tool status
+python3 reentry/deps.py install   # run the automatic install plan
+```
+
 `start.sh` will:
 
 1. Generate throw-away self-signed test certificates in `reentry/certs/` (first run only).
@@ -93,7 +100,12 @@ The GUI (`reentry/gui.py`):
 - shows clear step-by-step instructions and live phone activity;
 - has Start server / Stop server buttons and **Auto / Light / Dark** theme switch
   (Auto follows the desktop dark-mode setting; choice is remembered);
-- has a Material-style card layout with rounded buttons and clear hierarchy;
+- has a **System check** card that detects the OS (Linux distro / macOS / Windows),
+  shows whether Python, Tkinter, OpenSSL and Git are present, and has an
+  **Install missing** button that installs what is missing using the OS package
+  manager (`apt`/`dnf`/`pacman`/`zypper`/`apk` via `pkexec` on Linux, Homebrew or
+  `xcode-select` on macOS, `winget`/`choco` on Windows);
+- has a lean card layout with rounded buttons and clear hierarchy;
 - has a **Save links to phone (.txt)** button that writes `REENTRY_LINKS.txt` to every
   mounted BlackBerry volume (`BLACKBERRY1` internal memory and `BLACKBERRY2/BlackBerry`
   SD card when available). The phone cannot have Browser bookmarks created automatically
@@ -168,6 +180,7 @@ until you close/restart it or reboot. If you reboot, run the same phone step aga
 ## What's inside
 
 - `kit.py` — cross-platform controller (`run` / `start` / `stop` / `status`; generates certs, starts/stops servers).
+- `deps.py` — OS detection + dependency check/install (`openssl`, `git`, Tkinter) using the system package manager.
 - `start.sh`, `stop.sh` — Linux/macOS wrappers around `kit.py`.
 - `start.command` (macOS), `start.bat` + `install_autostart_windows.ps1` (Windows).
 - `gui.py` — lean desktop GUI (auto IP, URLs, instructions, start/stop, Auto/Light/Dark themes, resizable/scrollable).

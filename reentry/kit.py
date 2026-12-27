@@ -182,8 +182,42 @@ def _tail(path: Path, n: int = 8) -> str:
         return ""
 
 
+def find_openssl():
+    """Find openssl on PATH or in common Git/Homebrew install locations."""
+    p = shutil.which("openssl")
+    if p:
+        return p
+    candidates = []
+    if IS_WIN:
+        bases = []
+        for var in ("ProgramFiles", "ProgramFiles(x86)"):
+            base = os.environ.get(var)
+            if base:
+                bases.append(base)
+        local = os.environ.get("LOCALAPPDATA")
+        if local:
+            bases.append(os.path.join(local, "Programs"))
+        for base in bases:
+            candidates.append(os.path.join(base, "Git", "usr", "bin", "openssl.exe"))
+            candidates.append(os.path.join(base, "Git", "mingw64", "bin", "openssl.exe"))
+    elif IS_MAC:
+        candidates = [
+            "/opt/homebrew/bin/openssl",
+            "/opt/homebrew/opt/openssl@3/bin/openssl",
+            "/usr/local/bin/openssl",
+            "/usr/local/opt/openssl@3/bin/openssl",
+            "/usr/bin/openssl",
+        ]
+    else:
+        candidates = ["/usr/bin/openssl", "/usr/local/bin/openssl", "/bin/openssl", "/snap/bin/openssl"]
+    for c in candidates:
+        if os.path.isfile(c):
+            return c
+    return None
+
+
 def _ssl_bin():
-    return shutil.which("openssl")
+    return find_openssl()
 
 
 def ensure_certs() -> None:

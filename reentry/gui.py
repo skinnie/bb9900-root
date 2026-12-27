@@ -12,10 +12,13 @@ import os
 import socket
 import subprocess
 import sys
+import threading
 import tkinter as tk
 import tkinter.font as tkfont
+from tkinter import messagebox
 from pathlib import Path
 
+import deps
 import kit
 
 HERE = Path(__file__).resolve().parent
@@ -183,6 +186,11 @@ class ReentryGui:
             value="Write both links as REENTRY_LINKS.txt on the phone (SD card or internal memory).")
         self.first_url_var = tk.StringVar()
         self.bookmark_url_var = tk.StringVar()
+        self.os_var = tk.StringVar(value="")
+        self.deps_var = tk.StringVar(value="")
+        self.deps_result_var = tk.StringVar(value="")
+        self.sys_state = None
+        self._installing = False
 
         self.theme_mode = self._load_theme_mode()
         self.palette = self._effective_palette()
@@ -190,6 +198,7 @@ class ReentryGui:
         self._build_ui()
         self.update_urls()
         self.refresh_status()
+        self.refresh_system(clear_result=True)
         self.root.after(1000, self.poll)
 
     # ---------- theme ----------
@@ -228,6 +237,7 @@ class ReentryGui:
         self._build_ui()
         self.update_urls()
         self.refresh_status()
+        self.refresh_system()
 
     # ---------- UI ----------
     def _build_ui(self) -> None:
@@ -333,6 +343,14 @@ class ReentryGui:
         ins_inner.pack(fill="both", expand=True, padx=13, pady=9)
         tk.Label(ins_inner, text="Quick steps", font=(FONT, 10, "bold"),
                  bg=p["card"], fg=p["text"]).pack(anchor="w", pady=(0, 4))
+        req_hint = tk.Label(
+            ins_inner,
+            text="Requirements: Python 3 + Tkinter (this app), OpenSSL (first-run certificates), "
+                 "Git (only to download/update the kit). Use System check below if anything is missing.",
+            font=(FONT, 8), bg=p["card"], fg=p["muted"], anchor="w", justify="left",
+            wraplength=760)
+        req_hint.pack(fill="x", pady=(0, 4))
+        self._wrap_labels.append(req_hint)
         steps = (
             "1.  Phone Wi-Fi ON, connected to the same Wi-Fi as this computer.",
             "2.  On the phone, open the BlackBerry Browser.",
@@ -347,6 +365,37 @@ class ReentryGui:
                            anchor="w", justify="left", wraplength=760)
             lbl.pack(fill="x", pady=0)
             self._wrap_labels.append(lbl)
+
+        # System check card
+        sys_card = self._card(outer)
+        sys_inner = tk.Frame(sys_card, bg=p["card"])
+        sys_inner.pack(fill="x", padx=13, pady=9)
+        sys_head = tk.Frame(sys_inner, bg=p["card"])
+        sys_head.pack(fill="x")
+        tk.Label(sys_head, text="System check", font=(FONT, 10, "bold"),
+                 bg=p["card"], fg=p["text"]).pack(side="left")
+        tk.Label(sys_head, textvariable=self.os_var, font=(FONT, 8),
+                 bg=p["card"], fg=p["muted"]).pack(side="left", padx=(8, 0))
+        self.deps_label = tk.Label(sys_inner, textvariable=self.deps_var, font=(FONT, 8),
+                                   bg=p["card"], fg=p["muted"], anchor="w", justify="left",
+                                   wraplength=760)
+        self.deps_label.pack(fill="x", pady=(4, 0))
+        self._wrap_labels.append(self.deps_label)
+        sys_note = tk.Label(
+            sys_inner,
+            text="OpenSSL is needed once to create local certificates. Git is only needed to "
+                 "download or update the kit. Missing tools can be installed automatically.",
+            font=(FONT, 8), bg=p["card"], fg=p["muted"], anchor="w", justify="left",
+            wraplength=760)
+        sys_note.pack(fill="x", pady=(2, 4))
+        self._wrap_labels.append(sys_note)
+        self._sys_btn_row = tk.Frame(sys_inner, bg=p["card"])
+        self._sys_btn_row.pack(fill="x")
+        self.sys_result_label = tk.Label(sys_inner, textvariable=self.deps_result_var, font=(FONT, 8),
+                                         bg=p["card"], fg=p["muted"], anchor="w", justify="left",
+                                         wraplength=760)
+        self.sys_result_label.pack(fill="x", pady=(4, 0))
+        self._wrap_labels.append(self.sys_result_label)
 
         # Activity bar
         act = tk.Frame(outer, bg=p["activity_bg"], highlightbackground=p["activity_border"],
@@ -408,6 +457,126 @@ class ReentryGui:
         e.pack(side="left", fill="x", expand=True)
         PillButton(line, "Copy", lambda v=var: self.copy_to_clipboard(v.get()), p,
                    kind="secondary", h=26, pad=10, font_size=8).pack(side="left", padx=(8, 0))
+
+    # ---------- system / requirements ----------
+    def refresh_system(self, clear_result: bool = False) -> None:
+        try:
+            state = deps.check_requirements()
+        except Exception as e:
+            self.deps_var.set("System check failed: " + str(e))
+            return
+        self.sys_state = state
+        p = self.palette
+        self.os_var.set("· " + state["os"]["name"])
+        parts = []
+        for key in ("python", "tkinter", "openssl", "git"):
+            t = state["tools"][key]
+            if t["ok"]:
+                ver = (" " + t["version"]) if t["version"] else ""
+                parts.append(t["name"] + ver + " ✓")
+            else:
+                parts.append(t["name"] + " MISSING")
+        missing = state.get("missing", [])
+        missing_names = [state["tools"][k]["name"] for k in missing]
+        if missing:
+            self.deps_var.set("Missing: " + ", ".join(missing_names) + "   |   " + " · ".join(parts))
+            try:
+                self.deps_label.configure(fg=p["danger"])
+            except Exception:
+                pass
+        else:
+            self.deps_var.set(" · ".join(parts) + "   —   everything needed is installed.")
+            try:
+                self.deps_label.configure(fg=p["muted"])
+            except Exception:
+                pass
+        if clear_result:
+            self.deps_result_var.set("")
+        row = getattr(self, "_sys_btn_row", None)
+        if row is None:
+            return
+        for w in list(row.winfo_children()):
+            w.destroy()
+        plan = state.get("plan") or {}
+        if missing:
+            if self._installing:
+                PillButton(row, "Installing…", None, p, kind="secondary",
+                           h=26, pad=10, font_size=8).pack(side="left")
+            elif plan.get("available"):
+                PillButton(row, "Install missing", self.install_deps, p, kind="primary",
+                           h=26, pad=10, font_size=8).pack(side="left")
+                PillButton(row, "Check again", lambda: self.refresh_system(clear_result=True), p,
+                           kind="secondary", h=26, pad=10, font_size=8).pack(side="left", padx=(6, 0))
+            else:
+                PillButton(row, "Check again", lambda: self.refresh_system(clear_result=True), p,
+                           kind="secondary", h=26, pad=10, font_size=8).pack(side="left")
+                if not self.deps_result_var.get().strip():
+                    self.deps_result_var.set(plan.get("note") or plan.get("manual") or "")
+        else:
+            PillButton(row, "Check again", lambda: self.refresh_system(clear_result=True), p,
+                       kind="secondary", h=26, pad=10, font_size=8).pack(side="left")
+
+    def install_deps(self) -> None:
+        if self._installing:
+            return
+        state = self.sys_state or deps.check_requirements()
+        plan = state.get("plan") or {}
+        missing = state.get("missing", [])
+        if not missing:
+            self.deps_result_var.set("All requirements are already installed.")
+            return
+        if not plan.get("available"):
+            self.deps_result_var.set(plan.get("manual") or plan.get("note") or "Automatic install is not available.")
+            return
+        names = [state["tools"][k]["name"] for k in missing]
+        msg = (
+            "Detected: " + state["os"]["name"] + "\n\n"
+            "Install missing: " + ", ".join(names) + "\n\n"
+            "Command:\n  " + plan.get("display", "") + "\n\n"
+            + (plan.get("note", "") + "\n\n" if plan.get("note") else "")
+            + "Continue?"
+        )
+        try:
+            if not messagebox.askyesno("Install requirements", msg, parent=self.root):
+                return
+        except Exception:
+            pass
+        self._installing = True
+        self.deps_result_var.set("Installing " + ", ".join(names) + "…")
+        self.refresh_system()
+        log_path = LOGS / "deps_install.log"
+        self._install_result = {}
+
+        def worker():
+            try:
+                self._install_result["value"] = deps.run_install(plan, log_path)
+            except Exception as e:
+                self._install_result["value"] = (False, str(e))
+
+        self._install_thread = threading.Thread(target=worker, daemon=True)
+        self._install_thread.start()
+        self.root.after(150, self._poll_install)
+
+    def _poll_install(self) -> None:
+        t = getattr(self, "_install_thread", None)
+        if t is not None and t.is_alive():
+            self.root.after(150, self._poll_install)
+            return
+        res = (getattr(self, "_install_result", {}) or {}).get("value")
+        if res is None:
+            res = (False, "install process stopped unexpectedly")
+        self._install_result = {}
+        self._install_finished(*res)
+
+    def _install_finished(self, ok: bool, output: str) -> None:
+        self._installing = False
+        self.refresh_system(clear_result=True)
+        if ok:
+            self.deps_result_var.set(output or "Installed.")
+            self.activity_var.set("Requirements installed.")
+        else:
+            self.deps_result_var.set("Install failed: " + (output or "see logs/deps_install.log"))
+            self.activity_var.set("Install failed — see System check.")
 
     # ---------- actions ----------
     def copy_to_clipboard(self, text: str) -> None:

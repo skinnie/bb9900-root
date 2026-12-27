@@ -9,7 +9,10 @@ if [ -f "$HERE/config.env" ]; then
 fi
 PY="${PYTHON:-python3}"
 if ! command -v "$PY" >/dev/null 2>&1; then
-  echo "ERROR: python3 not found (install Python 3.9+ or set PYTHON=/path/to/python3)" >&2
+  echo "ERROR: python3 not found." >&2
+  echo "  Linux:  sudo apt install python3 python3-tk openssl   (or your distro equivalent)" >&2
+  echo "  macOS:  brew install python python-tk, or use the python.org installer" >&2
+  echo "  Or set PYTHON=/path/to/python3" >&2
   exit 1
 fi
 exec "$PY" "$HERE/kit.py" run
