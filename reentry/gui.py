@@ -26,49 +26,49 @@ FONT = "DejaVu Sans"
 MONO = "DejaVu Sans Mono"
 
 LIGHT = {
-    "bg": "#EEF2F7",
+    "bg": "#F4F5F7",
     "card": "#FFFFFF",
-    "card_alt": "#F8FAFC",
-    "border": "#DCE3ED",
-    "text": "#0F172A",
-    "muted": "#64748B",
-    "button_bg": "#F1F5F9",
-    "button_hover": "#E2E8F0",
-    "accent": "#2563EB",
-    "accent_hover": "#1D4ED8",
+    "card_alt": "#FAFAFB",
+    "border": "#E4E6EB",
+    "text": "#1F2328",
+    "muted": "#6E7781",
+    "button_bg": "#F6F8FA",
+    "button_hover": "#EDEFF2",
+    "accent": "#24292F",
+    "accent_hover": "#111418",
     "on_accent": "#FFFFFF",
-    "success": "#16A34A",
+    "success": "#2DA44E",
     "success_bg": "#DCFCE7",
-    "danger": "#DC2626",
-    "danger_hover": "#B91C1C",
-    "activity_bg": "#E0E7FF",
-    "activity_border": "#C7D2FE",
-    "activity_fg": "#3730A3",
-    "url_bg": "#F8FAFC",
-    "focus": "#93C5FD",
+    "danger": "#CF222E",
+    "danger_hover": "#A40E26",
+    "activity_bg": "#FFFFFF",
+    "activity_border": "#E4E6EB",
+    "activity_fg": "#57606A",
+    "url_bg": "#F6F8FA",
+    "focus": "#8C959F",
 }
 
 DARK = {
-    "bg": "#0B1220",
-    "card": "#111827",
-    "card_alt": "#0F172A",
-    "border": "#263244",
-    "text": "#F1F5F9",
-    "muted": "#94A3B8",
-    "button_bg": "#1E293B",
-    "button_hover": "#2A3A52",
-    "accent": "#60A5FA",
-    "accent_hover": "#3B82F6",
-    "on_accent": "#0B1220",
-    "success": "#4ADE80",
-    "success_bg": "#052E16",
-    "danger": "#F87171",
-    "danger_hover": "#EF4444",
-    "activity_bg": "#172554",
-    "activity_border": "#1E3A8A",
-    "activity_fg": "#BFDBFE",
-    "url_bg": "#0B1220",
-    "focus": "#3B82F6",
+    "bg": "#0D1117",
+    "card": "#161B22",
+    "card_alt": "#0D1117",
+    "border": "#30363D",
+    "text": "#E6EDF3",
+    "muted": "#8B949E",
+    "button_bg": "#21262D",
+    "button_hover": "#30363D",
+    "accent": "#E6EDF3",
+    "accent_hover": "#FFFFFF",
+    "on_accent": "#0D1117",
+    "success": "#3FB950",
+    "success_bg": "#12261E",
+    "danger": "#F85149",
+    "danger_hover": "#DA3633",
+    "activity_bg": "#161B22",
+    "activity_border": "#30363D",
+    "activity_fg": "#8B949E",
+    "url_bg": "#0D1117",
+    "focus": "#58A6FF",
 }
 
 
@@ -140,7 +140,7 @@ def tail_line(path: Path) -> str:
 class PillButton(tk.Canvas):
     """Rounded flat button with hover state, Material-ish."""
 
-    def __init__(self, parent, text, command, palette, kind="secondary", h=34, pad=18, font_size=10):
+    def __init__(self, parent, text, command, palette, kind="secondary", h=28, pad=13, font_size=9):
         self.text = text
         self.command = command
         self.palette = palette
@@ -199,8 +199,8 @@ class ReentryGui:
     def __init__(self, root: tk.Tk) -> None:
         self.root = root
         self.root.title("BB 9900 — TLS 1.2 Reentry Kit")
-        self.root.geometry("920x780")
-        self.root.minsize(720, 540)
+        self.root.geometry("860x700")
+        self.root.minsize(680, 500)
         self.root.resizable(True, True)
         self._icon_img = None
         try:
@@ -290,57 +290,57 @@ class ReentryGui:
         self.canvas.bind_all("<MouseWheel>", lambda e: self._scroll(-1 if e.delta > 0 else 1))
 
         outer = tk.Frame(self._inner, bg=p["bg"])
-        outer.pack(fill="both", expand=True, padx=24, pady=18)
+        outer.pack(fill="both", expand=True, padx=20, pady=14)
 
         # Header
         header = tk.Frame(outer, bg=p["bg"])
-        header.pack(fill="x", pady=(0, 14))
+        header.pack(fill="x", pady=(0, 10))
         left = tk.Frame(header, bg=p["bg"])
         left.pack(side="left")
-        tk.Label(left, text="BB 9900 · Reentry", font=(FONT, 19, "bold"),
+        tk.Label(left, text="BB 9900 · Reentry", font=(FONT, 15, "bold"),
                  bg=p["bg"], fg=p["text"]).pack(anchor="w")
         tk.Label(left, text="TLS 1.2 patch helper for the BlackBerry Bold 9900",
-                 font=(FONT, 10), bg=p["bg"], fg=p["muted"]).pack(anchor="w", pady=(2, 0))
+                 font=(FONT, 8), bg=p["bg"], fg=p["muted"]).pack(anchor="w", pady=(2, 0))
         right = tk.Frame(header, bg=p["bg"])
         right.pack(side="right", anchor="n")
-        tk.Label(right, text="Theme", font=(FONT, 9, "bold"), bg=p["bg"], fg=p["muted"]).pack(anchor="e", pady=(0, 4))
+        tk.Label(right, text="Theme", font=(FONT, 8, "bold"), bg=p["bg"], fg=p["muted"]).pack(anchor="e", pady=(0, 3))
         seg = tk.Frame(right, bg=p["bg"])
         seg.pack()
         for label, mode in (("Auto", "auto"), ("Light", "light"), ("Dark", "dark")):
             PillButton(seg, label, lambda m=mode: self.set_theme(m), p,
                        kind="primary" if self.theme_mode == mode else "secondary",
-                       h=30, pad=14, font_size=9).pack(side="left", padx=3)
+                       h=26, pad=11, font_size=8).pack(side="left", padx=2)
 
         # Status card
         status_card = self._card(outer)
         status_row = tk.Frame(status_card, bg=p["card"])
-        status_row.pack(fill="x", padx=16, pady=13)
-        self.status_dot = tk.Label(status_row, text="●", font=(FONT, 19, "bold"),
+        status_row.pack(fill="x", padx=13, pady=10)
+        self.status_dot = tk.Label(status_row, text="●", font=(FONT, 15, "bold"),
                                    bg=p["card"], fg=p["muted"])
         self.status_dot.pack(side="left")
         txt = tk.Frame(status_row, bg=p["card"])
         txt.pack(side="left", padx=(8, 0))
-        self.status_label = tk.Label(txt, textvariable=self.status_var, font=(FONT, 12, "bold"),
+        self.status_label = tk.Label(txt, textvariable=self.status_var, font=(FONT, 10, "bold"),
                                      bg=p["card"], fg=p["text"])
         self.status_label.pack(anchor="w")
-        tk.Label(txt, textvariable=self.status_detail, font=(FONT, 9),
+        tk.Label(txt, textvariable=self.status_detail, font=(FONT, 8),
                  bg=p["card"], fg=p["muted"]).pack(anchor="w")
         btns = tk.Frame(status_row, bg=p["card"])
         btns.pack(side="right")
-        PillButton(btns, "Start server", self.start_server, p, kind="primary", h=34).pack(side="left", padx=4)
-        PillButton(btns, "Stop server", self.stop_server, p, kind="secondary", h=34).pack(side="left", padx=4)
+        PillButton(btns, "Start server", self.start_server, p, kind="primary", h=28).pack(side="left", padx=3)
+        PillButton(btns, "Stop server", self.stop_server, p, kind="secondary", h=28).pack(side="left", padx=3)
 
         # IP card
         ip_card = self._card(outer)
         ip_row = tk.Frame(ip_card, bg=p["card"])
-        ip_row.pack(fill="x", padx=16, pady=12)
+        ip_row.pack(fill="x", padx=13, pady=9)
         tk.Label(ip_row, text="This PC's Wi-Fi IP", font=(FONT, 10, "bold"),
                  bg=p["card"], fg=p["muted"]).pack(side="left")
-        self.ip_label = tk.Label(ip_row, textvariable=self.ip_var, font=(MONO, 15, "bold"),
+        self.ip_label = tk.Label(ip_row, textvariable=self.ip_var, font=(MONO, 10, "bold"),
                                  bg=p["card"], fg=p["accent"])
         self.ip_label.pack(side="left", padx=(12, 12))
-        PillButton(ip_row, "Refresh IP", self.refresh_ip, p, kind="secondary", h=30, pad=12, font_size=9).pack(side="left")
-        tk.Label(ip_row, text="read automatically from this computer", font=(FONT, 9),
+        PillButton(ip_row, "Refresh IP", self.refresh_ip, p, kind="secondary", h=26, pad=10, font_size=8).pack(side="left")
+        tk.Label(ip_row, text="read automatically from this computer", font=(FONT, 8),
                  bg=p["card"], fg=p["muted"]).pack(side="right")
 
         # Links card
@@ -354,10 +354,10 @@ class ReentryGui:
                            self.bookmark_url_var)
         tk.Frame(links_card, bg=p["border"], height=1).pack(fill="x", padx=16)
         save_row = tk.Frame(links_card, bg=p["card"])
-        save_row.pack(fill="x", padx=16, pady=12)
+        save_row.pack(fill="x", padx=13, pady=9)
         PillButton(save_row, "Save links to phone (.txt)", self.save_links_to_phone, p,
-                   kind="secondary", h=34).pack(side="left")
-        save_lbl = tk.Label(save_row, textvariable=self.save_status_var, font=(FONT, 9),
+                   kind="secondary", h=28).pack(side="left")
+        save_lbl = tk.Label(save_row, textvariable=self.save_status_var, font=(FONT, 8),
                             bg=p["card"], fg=p["muted"], justify="left", anchor="w",
                             wraplength=560)
         save_lbl.pack(side="left", padx=(12, 0), fill="x", expand=True)
@@ -366,9 +366,9 @@ class ReentryGui:
         # Instructions card
         ins_card = self._card(outer)
         ins_inner = tk.Frame(ins_card, bg=p["card"])
-        ins_inner.pack(fill="both", expand=True, padx=16, pady=12)
-        tk.Label(ins_inner, text="Quick steps", font=(FONT, 11, "bold"),
-                 bg=p["card"], fg=p["text"]).pack(anchor="w", pady=(0, 6))
+        ins_inner.pack(fill="both", expand=True, padx=13, pady=9)
+        tk.Label(ins_inner, text="Quick steps", font=(FONT, 10, "bold"),
+                 bg=p["card"], fg=p["text"]).pack(anchor="w", pady=(0, 4))
         steps = (
             "1.  Phone Wi-Fi ON, connected to the same Wi-Fi as this computer.",
             "2.  On the phone, open the BlackBerry Browser.",
@@ -379,20 +379,20 @@ class ReentryGui:
             "7.  Bookmark the BOOKMARK link once. Future reboots: open Browser → tap bookmark.",
         )
         for line in steps:
-            lbl = tk.Label(ins_inner, text=line, font=(FONT, 10), bg=p["card"], fg=p["text"],
+            lbl = tk.Label(ins_inner, text=line, font=(FONT, 8), bg=p["card"], fg=p["text"],
                            anchor="w", justify="left", wraplength=760)
-            lbl.pack(fill="x", pady=1)
+            lbl.pack(fill="x", pady=0)
             self._wrap_labels.append(lbl)
 
         # Activity bar
         act = tk.Frame(outer, bg=p["activity_bg"], highlightbackground=p["activity_border"],
                        highlightthickness=1)
         act.pack(fill="x", pady=(12, 0))
-        tk.Label(act, text="Phone activity", font=(FONT, 9, "bold"),
-                 bg=p["activity_bg"], fg=p["activity_fg"]).pack(side="left", padx=(12, 8), pady=8)
-        tk.Label(act, textvariable=self.activity_var, font=(FONT, 9),
+        tk.Label(act, text="Phone activity", font=(FONT, 8, "bold"),
+                 bg=p["activity_bg"], fg=p["activity_fg"]).pack(side="left", padx=(12, 8), pady=6)
+        tk.Label(act, textvariable=self.activity_var, font=(FONT, 8),
                  bg=p["activity_bg"], fg=p["activity_fg"], anchor="w").pack(
-            side="left", fill="x", expand=True, padx=(0, 12), pady=8)
+            side="left", fill="x", expand=True, padx=(0, 12), pady=6)
 
     def _on_inner_configure(self, _e=None) -> None:
         try:
@@ -425,25 +425,25 @@ class ReentryGui:
     def _card(self, parent) -> tk.Frame:
         p = self.palette
         c = tk.Frame(parent, bg=p["card"], highlightbackground=p["border"], highlightthickness=1, bd=0)
-        c.pack(fill="x", pady=(0, 12))
+        c.pack(fill="x", pady=(0, 9))
         return c
 
     def _link_section(self, parent, title: str, hint: str, var: tk.StringVar) -> None:
         p = self.palette
         row = tk.Frame(parent, bg=p["card"])
-        row.pack(fill="x", padx=16, pady=(12, 10))
-        tk.Label(row, text=title, font=(FONT, 9, "bold"), bg=p["card"], fg=p["accent"]).pack(anchor="w")
-        tk.Label(row, text=hint, font=(FONT, 9), bg=p["card"], fg=p["muted"]).pack(anchor="w", pady=(2, 5))
+        row.pack(fill="x", padx=13, pady=(9, 8))
+        tk.Label(row, text=title, font=(FONT, 8, "bold"), bg=p["card"], fg=p["accent"]).pack(anchor="w")
+        tk.Label(row, text=hint, font=(FONT, 8), bg=p["card"], fg=p["muted"]).pack(anchor="w", pady=(1, 4))
         line = tk.Frame(row, bg=p["card"])
         line.pack(fill="x")
-        e = tk.Entry(line, textvariable=var, font=(MONO, 12, "bold"), fg=p["text"],
+        e = tk.Entry(line, textvariable=var, font=(MONO, 10, "bold"), fg=p["text"],
                      bg=p["url_bg"], readonlybackground=p["url_bg"], relief="flat",
                      highlightthickness=1, highlightbackground=p["border"],
                      highlightcolor=p["focus"], bd=4)
         e.configure(state="readonly")
         e.pack(side="left", fill="x", expand=True)
         PillButton(line, "Copy", lambda v=var: self.copy_to_clipboard(v.get()), p,
-                   kind="secondary", h=32, pad=14, font_size=9).pack(side="left", padx=(10, 0))
+                   kind="secondary", h=26, pad=10, font_size=8).pack(side="left", padx=(8, 0))
 
     # ---------- actions ----------
     def copy_to_clipboard(self, text: str) -> None:

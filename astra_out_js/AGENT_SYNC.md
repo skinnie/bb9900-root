@@ -2995,3 +2995,7 @@ device/git edits; watcher not armed.
 
 ### [2026-12-27 22:00 UTC] OPENCODE: fix PillButton initial render (no hover needed)
 - Buttons appeared broken/invisible until mouse hover because PillButton._draw used winfo_width()==1 before layout. Store requested width in `_btn_w` (avoid Tk private `_w`), redraw on `<Configure>`; verified all 9 buttons draw full bbox before hover; restarted GUI.
+
+
+### [2026-12-27 22:10 UTC] OPENCODE: leaner GUI design (smaller type, neutral palette)
+- Reduced font sizes across GUI (title 15, body 8, URLs 10 mono, buttons 8/9, activity 8) and tightened padding/geometry (860x700, min 680x500). Replaced colorful palette with lean GitHub-like neutrals (white/off-white light, #0D1117/#161B22 dark, dark neutral primary button, muted accents; color only for functional green/red status dot). Kept Auto/Light/Dark themes and responsive scroll layout; restarted GUI.
