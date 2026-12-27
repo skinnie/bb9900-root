@@ -2,7 +2,9 @@
  "meta": {
   "module": "net_rim_crypto-10",
   "os": "7.1.0.1098",
+  "target": "m1m2",
   "stock_sha256": "13a28e8902761cbe1b2987d6b70d0901efb0f207724b2b8069a76d2e6e200d04",
+  "final_sha256": "eea307e4ce200ceb2de36725b62418c7a86d3602d9af127bd54e3fd392007892",
   "m1_sha256": "be26487a26b0c5b91d772a1273c45d8d28cf8047ae1f7d2a59fd81548b27070e",
   "code_start": 44,
   "data_start": 53040,
@@ -13,9 +15,8 @@
   "code_pages": 14,
   "data_pages": 9,
   "marker_len": 12,
-  "note": "marker bytes are 12B, 0xFF-free, unique in whole stock .cod, away from all stock loader fixup sites and away from patch/write windows. Calibrate S/D on device: S = ((found_addr & 0xfff) - (marker_file_off & 0xfff)) & 0xfff; verify same S for all found markers.",
-  "scan_page_addr_rule": "page_base(page) = ~0xfff & found_marker_addr (4KB aligned runtime allocation)",
-  "runtime_addr_rule": "code: page_base[(off+S)>>12] + ((off+S)&0xfff); data: data_page_base[(off+D)>>12] + ((off+D)&0xfff)"
+  "note": "markers are 12B, 0xFF-free, unique in whole stock .cod, away from loader fixup sites and all patch/write windows. Calibrate S/D on device: SHIFT=((found&0xfff)-(file_off&0xfff))&0xfff.",
+  "runtime_addr_rule": "code: page_base[(off+S)>>12]+((off+S)&0xfff); data analog with D"
  },
  "page_origins": {
   "code": [
@@ -137,12 +138,20 @@
     "file_end": 31784
    }
   ],
-  "rule": "page k holds cod file offsets [k*0x1000 - SHIFT, (k+1)*0x1000 - SHIFT)"
+  "rule": "page k holds file offsets [k*0x1000 - SHIFT, (k+1)*0x1000 - SHIFT)"
  },
  "markers": {
   "code_page_0": [
    {
     "rank": "primary",
+    "file_off": 1124,
+    "bytes": "019b04a29c003f3f65022500",
+    "first_byte": "0x01",
+    "expected_page_off": 1524,
+    "expected_page": 0
+   },
+   {
+    "rank": "fallback1",
     "file_off": 1125,
     "bytes": "9b04a29c003f3f6502250004",
     "first_byte": "0x9b",
@@ -150,19 +159,11 @@
     "expected_page": 0
    },
    {
-    "rank": "fallback1",
+    "rank": "fallback2",
     "file_off": 1126,
     "bytes": "04a29c003f3f650225000474",
     "first_byte": "0x04",
     "expected_page_off": 1526,
-    "expected_page": 0
-   },
-   {
-    "rank": "fallback2",
-    "file_off": 1127,
-    "bytes": "a29c003f3f65022500047487",
-    "first_byte": "0xa2",
-    "expected_page_off": 1527,
     "expected_page": 0
    }
   ],
@@ -247,40 +248,32 @@
   "code_page_4": [
    {
     "rank": "primary",
-    "file_off": 17209,
-    "bytes": "936f44028658013400c20227",
-    "first_byte": "0x93",
-    "expected_page_off": 1225,
+    "file_off": 17476,
+    "bytes": "0a402c711fbe0d054805481a",
+    "first_byte": "0x0a",
+    "expected_page_off": 1492,
     "expected_page": 4
    },
    {
     "rank": "fallback1",
-    "file_off": 17210,
-    "bytes": "6f44028658013400c202275b",
-    "first_byte": "0x6f",
-    "expected_page_off": 1226,
+    "file_off": 17477,
+    "bytes": "402c711fbe0d054805481a00",
+    "first_byte": "0x40",
+    "expected_page_off": 1493,
     "expected_page": 4
    },
    {
     "rank": "fallback2",
-    "file_off": 17211,
-    "bytes": "44028658013400c202275b45",
-    "first_byte": "0x44",
-    "expected_page_off": 1227,
+    "file_off": 17478,
+    "bytes": "2c711fbe0d054805481a0018",
+    "first_byte": "0x2c",
+    "expected_page_off": 1494,
     "expected_page": 4
    }
   ],
   "code_page_5": [
    {
     "rank": "primary",
-    "file_off": 21332,
-    "bytes": "403902ee58034f00cd3a9306",
-    "first_byte": "0x40",
-    "expected_page_off": 1252,
-    "expected_page": 5
-   },
-   {
-    "rank": "fallback1",
     "file_off": 21333,
     "bytes": "3902ee58034f00cd3a93063f",
     "first_byte": "0x39",
@@ -288,11 +281,19 @@
     "expected_page": 5
    },
    {
-    "rank": "fallback2",
+    "rank": "fallback1",
     "file_off": 21334,
     "bytes": "02ee58034f00cd3a93063f03",
     "first_byte": "0x02",
     "expected_page_off": 1254,
+    "expected_page": 5
+   },
+   {
+    "rank": "fallback2",
+    "file_off": 21335,
+    "bytes": "ee58034f00cd3a93063f0377",
+    "first_byte": "0xee",
+    "expected_page_off": 1255,
     "expected_page": 5
    }
   ],
@@ -385,24 +386,32 @@
    },
    {
     "rank": "fallback1",
-    "file_off": 37723,
-    "bytes": "0548f0491209f3292bdd3893",
-    "first_byte": "0x05",
-    "expected_page_off": 1259,
+    "file_off": 37690,
+    "bytes": "acb2596700240243de1a1f58",
+    "first_byte": "0xac",
+    "expected_page_off": 1226,
     "expected_page": 9
    },
    {
     "rank": "fallback2",
-    "file_off": 37725,
-    "bytes": "f0491209f3292bdd3893073f",
-    "first_byte": "0xf0",
-    "expected_page_off": 1261,
+    "file_off": 37691,
+    "bytes": "b2596700240243de1a1f58b9",
+    "first_byte": "0xb2",
+    "expected_page_off": 1227,
     "expected_page": 9
    }
   ],
   "code_page_10": [
    {
     "rank": "primary",
+    "file_off": 41785,
+    "bytes": "449f7d67174402de57018100",
+    "first_byte": "0x44",
+    "expected_page_off": 1225,
+    "expected_page": 10
+   },
+   {
+    "rank": "fallback1",
     "file_off": 41786,
     "bytes": "9f7d67174402de5701810002",
     "first_byte": "0x9f",
@@ -410,29 +419,21 @@
     "expected_page": 10
    },
    {
-    "rank": "fallback1",
+    "rank": "fallback2",
     "file_off": 41787,
     "bytes": "7d67174402de5701810002e6",
     "first_byte": "0x7d",
     "expected_page_off": 1227,
-    "expected_page": 10
-   },
-   {
-    "rank": "fallback2",
-    "file_off": 41788,
-    "bytes": "67174402de5701810002e657",
-    "first_byte": "0x67",
-    "expected_page_off": 1228,
     "expected_page": 10
    }
   ],
   "code_page_11": [
    {
     "rank": "primary",
-    "file_off": 45882,
-    "bytes": "01060e670b960a2c2ca60202",
-    "first_byte": "0x01",
-    "expected_page_off": 1226,
+    "file_off": 45881,
+    "bytes": "0501060e670b960a2c2ca602",
+    "first_byte": "0x05",
+    "expected_page_off": 1225,
     "expected_page": 11
    },
    {
@@ -455,6 +456,14 @@
   "code_page_12": [
    {
     "rank": "primary",
+    "file_off": 49977,
+    "bytes": "6716de9c5b6716de385c6716",
+    "first_byte": "0x67",
+    "expected_page_off": 1225,
+    "expected_page": 12
+   },
+   {
+    "rank": "fallback1",
     "file_off": 49979,
     "bytes": "de9c5b6716de385c6716de0c",
     "first_byte": "0xde",
@@ -462,19 +471,11 @@
     "expected_page": 12
    },
    {
-    "rank": "fallback1",
+    "rank": "fallback2",
     "file_off": 49980,
     "bytes": "9c5b6716de385c6716de0c49",
     "first_byte": "0x9c",
     "expected_page_off": 1228,
-    "expected_page": 12
-   },
-   {
-    "rank": "fallback2",
-    "file_off": 49981,
-    "bytes": "5b6716de385c6716de0c4908",
-    "first_byte": "0x5b",
-    "expected_page_off": 1229,
     "expected_page": 12
    }
   ],

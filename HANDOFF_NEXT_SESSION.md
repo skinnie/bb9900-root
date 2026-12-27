@@ -49,3 +49,15 @@ one-tap `/reentry` after reboot). 1098: staging plan only; blocked on 1098 devic
 3. BootROM/SFI verifier research only if pursuing zero-touch patched OS; do not flash 1098 until recovery-safe bypass exists.
 4. 1098 profile + V12-equivalent GCM when a 1098 device/foothold is available.
 4. Read `astra_out_js/AGENT_SYNC.md` tail + `astra_out_js/claude_m2/M2_V12_GCM_KEYMATERIAL_2026-12-27.md`.
+
+## 1098 session addendum (2026-12-27 ~11:50 UTC, offline)
+- Offline 1098 M1+M2 combined build: `astra_out_js/claude_1098_m2/crypto-10_1098_M1M2_patched.cod`
+  sha256 `eea307e4ce200ceb2de36725b62418c7a86d3602d9af127bd54e3fd392007892`, validator 53/53 PASS.
+- 1098 staging payload: `astra_out_js/claude_1098_stage/` — combined target 62 writes/63 chunks,
+  31 fixup holes (read donor operands BEFORE writes), 18-marker PAT + S/D calibration, calibrate/emit-plan
+  tools, 116/116 verify; M1-only variants `*_m1_*`.
+- Signing/patched-OS re-audit: `astra_out_js/claude_1098_signing/` (1098 SFI secure gate `ctx+0x70/0x78`,
+  prop 0x32 = tick offset, strict RSA PKCS#1 v1.5 verifier; top untested live test = read ctx flags then
+  BORK 0x41/0x43 if ctx+0x70==0).
+- Full report: `astra_out_js/1098_NEXT_SESSION_REPORT.md`. User hardware plan: "4 then 2" — offline-only now,
+  later non-342 test 9900 to stock 1098 with verified restore path; 342 phone untouched. No 0fca USB attached.

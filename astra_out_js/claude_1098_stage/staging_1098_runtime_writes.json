@@ -2,64 +2,68 @@
  "meta": {
   "module": "net_rim_crypto-10",
   "os": "7.1.0.1098",
+  "target": "m1m2",
   "stock_sha256": "13a28e8902761cbe1b2987d6b70d0901efb0f207724b2b8069a76d2e6e200d04",
+  "final_sha256": "eea307e4ce200ceb2de36725b62418c7a86d3602d9af127bd54e3fd392007892",
   "m1_sha256": "be26487a26b0c5b91d772a1273c45d8d28cf8047ae1f7d2a59fd81548b27070e",
-  "m2_source": null,
+  "m2_source": "astra_out_js/claude_1098_m2/tls1098_m2_patch_table.json",
   "S_default": "0x190",
   "D_default": "0x4f4",
-  "runtime_shift_rule": "must be recalibrated on 1098 from scanned markers; defaults inherited from device-verified 342 mapping (code +0x190, data +0x4f4).",
-  "write_order": "1) write all chunks after prechecking stock_old (skipping precheck bytes listed in stock_fixup_sites_inside); 2) copy runtime donor operands into the 9 cave fixup sites (staging_1098_fixup_checklist.json) AFTER cave writes; 3) flush D/I cache for modified pages.",
-  "page_boundary_note": "chunks split at 4KB runtime page boundaries; pages listed in page_map. If calibrated S differs from default, recompute pages/chunks with the same script (python3 staging_1098_build.py --S <hex> --D <hex>)."
+  "final_cod": "astra_out_js/claude_1098_m2/crypto-10_1098_M1M2_patched.cod",
+  "write_order": "1) prechecks (skip stock_fixup_sites_inside bytes, size=width); 2) write chunks; 3) copy runtime donor operand bytes into fixup checklist holes AFTER cave writes; 4) flush D/I cache + TLB for modified pages.",
+  "data_fixup_tables_excluded": "data >= 0x6c5a (loader-used tables) are NOT written in RAM staging",
+  "page_boundary_note": "chunks split at 4KB runtime page boundaries; regenerate with calibrated --S/--D after scan"
  },
  "page_map": {
   "code_page_1": [
-   "getKeyEx SSL maxStack+1",
+   "connstate:read-tramp",
+   "connstate:write-tramp",
    "getKeyEx SSL->keyex_ssl cave"
   ],
   "code_page_11": [
-   "cave_cke_seg0",
-   "cave_cke_seg1"
+   "cave_cke"
   ],
   "code_page_12": [
-   "cave_cke_seg1",
-   "cave_cke_seg2",
-   "cave_cke_seg3",
-   "cave_cke_seg4",
-   "cave_cke_seg5"
+   "cave_cke",
+   "read-splice-cave",
+   "readOpen-body",
+   "readTag-body"
   ],
   "code_page_2": [
    "SKE tableswitch targets[1]->cave_ske",
    "clientHello splice->cave_ext",
-   "serverKeyExchange maxStack 7->8"
+   "serverKeyExchange maxStack 7->8",
+   "verifyCert-caller-skip"
   ],
   "code_page_4": [
-   "cave_ccs_seg0",
-   "cave_ext_seg0",
-   "cave_keyex_ssl_seg0",
-   "cave_keyex_tls_seg0",
-   "cave_ske_seg0",
-   "cave_ske_seg1",
-   "cave_ske_seg2",
-   "cave_ske_seg3",
-   "cave_ske_seg4",
-   "cave_ske_seg5",
-   "cave_ske_seg6",
-   "checkCipherSuite->ccs cave",
-   "verifyCert trust-bypass"
+   "cave_ske",
+   "connstate:read-cave",
+   "generateEncryptor-body",
+   "keyex-gcm-cave",
+   "read-trampoline->splice",
+   "readTag-entry-tramp",
+   "write-handler-crypto-half",
+   "write-handler-output-half",
+   "write-header(maxLocals28,maxStack8)",
+   "write-trampoline->write1"
   ],
   "code_page_5": [
-   "getConnectionState cipher default->AES128-CBC arm"
+   "generateDecryptor-GCM-safe(MAClen==0->NullDecryptor)",
+   "generateEncryptor-entry-tramp",
+   "routing:cave2"
   ],
   "code_page_6": [
+   "CTR-body",
    "getConnectionState MAC default->SHA256 (maclen32, de55 name)",
-   "getKeyEx TLS maxStack+1",
    "getKeyEx TLS->keyex_tls cave",
-   "getPriority stub->int[4]@.cod0x3268 + cc pad to 0x6294"
+   "getPriority stub->int[4]@.cod0x3268 + cc pad to 0x6294",
+   "switch-default:getConnectionState2"
   ],
   "code_page_7": [
    "CKE lookupswitch key1->EC arm 0x701c",
+   "TLSP_hash.getBytes(byte[],off,len)@0x7870: ifle(9e)->iflt(9c)",
+   "TLSP_hash.xorBytes(byte[],off,len)@0x78d1: ifle(9e)->iflt(9c)",
    "clientKeyExchange EC arm->cave_cke",
-   "clientKeyExchange maxLocals 5->7",
    "clientKeyExchange maxStack 2->9",
    "getCipherSuites ishr"
   ],
@@ -71,20 +75,18 @@
  "writes": [
   {
    "kind": "code",
-   "file_off": 16241,
-   "len": 202,
-   "label": "cave_ext_seg0",
-   "src": "m1",
-   "stock_old": "de885842de2c51225a3b2f120000000000550148002000bb001b01230192006a003a00120037013f01f200ca00fd00370117011f013f040250a9015a4402e657012b0002ee57012c002500049d0e41de54243c080a405471a1025b44a00b3f040250a9015aa1025b44c00338930f3f2404740402f5ab039304a2020141de54242e080a405471a2f5003f040250a9015a4402e657012b0002ee57012c002500049d0e41de54243c080a405471a1025b44a00b3f040250a9015aa1025b44c0031d9304a2b90041de54242e",
-   "new": "6714de9c58429f3942d951403b24267a080a401271402400080a401271403b24057a080a401271403b24037a080a401271403b080a402c714042233bde7ba10940241d080a40127140260001ff00080a402c71402600010000080a40127140240a080a401271402404080a401271402402080a401271402417080a40127140240d080a401271402406080a401271402404080a401271402601040000080a401271402603040000080a40127140240b080a401271402402080a401271402600010000080a401271a2abdf",
+   "file_off": 4376,
+   "len": 3,
+   "label": "connstate:read-tramp",
+   "stock_old": "40de10",
+   "new": "a26531",
    "chunks": [
     {
-     "kind": "code",
-     "file_off": 16241,
-     "page": 4,
-     "page_off": 257,
-     "len": 202,
-     "bytes": "6714de9c58429f3942d951403b24267a080a401271402400080a401271403b24057a080a401271403b24037a080a401271403b080a402c714042233bde7ba10940241d080a40127140260001ff00080a402c71402600010000080a40127140240a080a401271402404080a401271402402080a401271402417080a40127140240d080a401271402406080a401271402404080a401271402601040000080a401271402603040000080a40127140240b080a401271402402080a401271402600010000080a401271a2abdf"
+     "file_off": 4376,
+     "page": 1,
+     "page_off": 680,
+     "len": 3,
+     "bytes": "a26531"
     }
    ],
    "stock_fixup_sites_inside": [],
@@ -92,20 +94,132 @@
   },
   {
    "kind": "code",
-   "file_off": 16443,
-   "len": 2,
-   "label": "cave_ske_seg0",
-   "src": "m1",
-   "stock_old": "080a",
-   "new": "4001",
+   "file_off": 4654,
+   "len": 3,
+   "label": "connstate:write-tramp",
+   "stock_old": "40de10",
+   "new": "a21230",
    "chunks": [
     {
-     "kind": "code",
-     "file_off": 16443,
-     "page": 4,
-     "page_off": 459,
+     "file_off": 4654,
+     "page": 1,
+     "page_off": 958,
+     "len": 3,
+     "bytes": "a21230"
+    }
+   ],
+   "stock_fixup_sites_inside": [],
+   "precheck_note": "precheck stock_old against runtime bytes before write"
+  },
+  {
+   "kind": "code",
+   "file_off": 5087,
+   "len": 5,
+   "label": "getKeyEx SSL->keyex_ssl cave",
+   "stock_old": "16dd6d0721",
+   "new": "17dda2fd2c",
+   "chunks": [
+    {
+     "file_off": 5087,
+     "page": 1,
+     "page_off": 1391,
+     "len": 5,
+     "bytes": "17dda2fd2c"
+    }
+   ],
+   "stock_fixup_sites_inside": [],
+   "precheck_note": "precheck stock_old against runtime bytes before write"
+  },
+  {
+   "kind": "code",
+   "file_off": 8090,
+   "len": 3,
+   "label": "clientHello splice->cave_ext",
+   "stock_old": "671893",
+   "new": "a2d61f",
+   "chunks": [
+    {
+     "file_off": 8090,
+     "page": 2,
+     "page_off": 298,
+     "len": 3,
+     "bytes": "a2d61f"
+    }
+   ],
+   "stock_fixup_sites_inside": [],
+   "precheck_note": "precheck stock_old against runtime bytes before write"
+  },
+  {
+   "kind": "code",
+   "file_off": 9138,
+   "len": 4,
+   "label": "verifyCert-caller-skip",
+   "stock_old": "070c6f3f",
+   "new": "cdcdcdcc",
+   "chunks": [
+    {
+     "file_off": 9138,
+     "page": 2,
+     "page_off": 1346,
+     "len": 4,
+     "bytes": "cdcdcdcc"
+    }
+   ],
+   "stock_fixup_sites_inside": [],
+   "precheck_note": "precheck stock_old against runtime bytes before write"
+  },
+  {
+   "kind": "code",
+   "file_off": 9311,
+   "len": 1,
+   "label": "serverKeyExchange maxStack 7->8",
+   "stock_old": "07",
+   "new": "08",
+   "chunks": [
+    {
+     "file_off": 9311,
+     "page": 2,
+     "page_off": 1519,
+     "len": 1,
+     "bytes": "08"
+    }
+   ],
+   "stock_fixup_sites_inside": [],
+   "precheck_note": "precheck stock_old against runtime bytes before write"
+  },
+  {
+   "kind": "code",
+   "file_off": 9344,
+   "len": 2,
+   "label": "SKE tableswitch targets[1]->cave_ske",
+   "stock_old": "1600",
+   "new": "bb1b",
+   "chunks": [
+    {
+     "file_off": 9344,
+     "page": 2,
+     "page_off": 1552,
      "len": 2,
-     "bytes": "4001"
+     "bytes": "bb1b"
+    }
+   ],
+   "stock_fixup_sites_inside": [],
+   "precheck_note": "precheck stock_old against runtime bytes before write"
+  },
+  {
+   "kind": "code",
+   "file_off": 16240,
+   "len": 205,
+   "label": "cave_ske",
+   "stock_old": "41de885842de2c51225a3b2f120000000000550148002000bb001b01230192006a003a00120037013f01f200ca00fd00370117011f013f040250a9015a4402e657012b0002ee57012c002500049d0e41de54243c080a405471a1025b44a00b3f040250a9015aa1025b44c00338930f3f2404740402f5ab039304a2020141de54242e080a405471a2f5003f040250a9015a4402e657012b0002ee57012c002500049d0e41de54243c080a405471a1025b44a00b3f040250a9015aa1025b44c0031d9304a2b90041de54242e080a",
+   "new": "1f6714de9c58429f3942d951403b24267a080a401271402400080a401271403b24057a080a401271403b24037a080a401271403b080a402c714042233bde7ba10940241d080a40127140260001ff00080a402c71402600010000080a40127140240a080a401271402404080a401271402402080a401271402417080a40127140240d080a401271402406080a401271402404080a401271402601040000080a401271402603040000080a40127140240b080a401271402402080a401271402600010000080a401271a2abdf4001",
+   "chunks": [
+    {
+     "file_off": 16240,
+     "page": 4,
+     "page_off": 256,
+     "len": 205,
+     "bytes": "1f6714de9c58429f3942d951403b24267a080a401271402400080a401271403b24057a080a401271403b24037a080a401271403b080a402c714042233bde7ba10940241d080a40127140260001ff00080a402c71402600010000080a40127140240a080a401271402404080a401271402402080a401271402417080a40127140240d080a401271402406080a401271402404080a401271402601040000080a401271402603040000080a40127140240b080a401271402402080a401271402600010000080a401271a2abdf4001"
     }
    ],
    "stock_fixup_sites_inside": [],
@@ -115,13 +229,11 @@
    "kind": "code",
    "file_off": 16447,
    "len": 4,
-   "label": "cave_ske_seg1",
-   "src": "m1",
+   "label": "cave_ske",
    "stock_old": "71a2ac00",
    "new": "01cd4001",
    "chunks": [
     {
-     "kind": "code",
      "file_off": 16447,
      "page": 4,
      "page_off": 463,
@@ -136,13 +248,11 @@
    "kind": "code",
    "file_off": 16453,
    "len": 4,
-   "label": "cave_ske_seg2",
-   "src": "m1",
+   "label": "cave_ske",
    "stock_old": "0b3f0402",
    "new": "01cd4001",
    "chunks": [
     {
-     "kind": "code",
      "file_off": 16453,
      "page": 4,
      "page_off": 469,
@@ -157,13 +267,11 @@
    "kind": "code",
    "file_off": 16459,
    "len": 4,
-   "label": "cave_ske_seg3",
-   "src": "m1",
+   "label": "cave_ske",
    "stock_old": "015aa102",
    "new": "01cd4001",
    "chunks": [
     {
-     "kind": "code",
      "file_off": 16459,
      "page": 4,
      "page_off": 475,
@@ -178,13 +286,11 @@
    "kind": "code",
    "file_off": 16465,
    "len": 9,
-   "label": "cave_ske_seg4",
-   "src": "m1",
+   "label": "cave_ske",
    "stock_old": "c003179304a2960041",
    "new": "014f39a50258404201",
    "chunks": [
     {
-     "kind": "code",
      "file_off": 16465,
      "page": 4,
      "page_off": 481,
@@ -199,13 +305,11 @@
    "kind": "code",
    "file_off": 16476,
    "len": 6,
-   "label": "cave_ske_seg5",
-   "src": "m1",
+   "label": "cave_ske",
    "stock_old": "242e080a4054",
    "new": "02b9031ecfb9",
    "chunks": [
     {
-     "kind": "code",
      "file_off": 16476,
      "page": 4,
      "page_off": 492,
@@ -219,19 +323,517 @@
   {
    "kind": "code",
    "file_off": 16484,
-   "len": 75,
-   "label": "cave_ske_seg6",
-   "src": "m1",
-   "stock_old": "89003f040250a9015a4402e657012b0002ee57012c0025a3009d0e41de54243c080a405471a1025b44a05f3f040250a9015aa1565ba15341de542428080a40547141de542428080a405471",
-   "new": "cf2407a502cf24002445b2cf24012443b2cf24022432b2cf24032435b2cf24042436b2cf24052452b2cf24062431b2060184ba020603822b02593fb90323cf43420603d634035f07a2f0e7",
+   "len": 285,
+   "label": "generateEncryptor-body",
+   "stock_old": "89003f040250a9015a4402e657012b0002ee57012c0025a3009d0e41de54243c080a405471a1025b44a05f3f040250a9015aa1565ba15341de542428080a40547141de542428080a40547141de542428080a40547141de542428080a40547141de542428080a40547141de542428080a40547141de542428080a4054711f5841de542428080a4054711fa63fc93fcb3f0738cf3fd63fd83f0738fa3f1d401f40073823402a402c40073846404d404f400738664089408b4007388f409640984007386f3fe140e240ffffffff5f41ffff2726b84a064848005900010502020e3f080a405f6e9303231822573f02de57012d0057a1025840a75023513b3a9926403bac2f030000000000160004000a0041c0033893032c1841c0031d9303",
+   "new": "cf2407a502cf24002445b2cf24012443b2cf24022432b2cf24032435b2cf24042436b2cf24052452b2cf24062431b2060184ba020603822b02593fb90323cf43420603d634035f07a2f0e76d155e0037722627c0ffff94052401a11d37722623c0ffff94052401a1103772263c00000094052403a1033772a23d1e6d07210037722627c0ffff94052401a11d37722623c0ffff94052401a1103772263c00000094052403a1033772a2d9d23fa74f23503a39990f3f3aaf723894032c18780301a1ef2318e140e240ffffffff5f41ffff2726f14f0548ee005900000c03060ea2ff7e40de24930640de0ca00db90746cf671a0607de62021b40de102402941b40de7c57b9020fcfb90a28cf41060a235102671a06020915031b40de381b",
    "chunks": [
     {
-     "kind": "code",
      "file_off": 16484,
      "page": 4,
      "page_off": 500,
+     "len": 285,
+     "bytes": "cf2407a502cf24002445b2cf24012443b2cf24022432b2cf24032435b2cf24042436b2cf24052452b2cf24062431b2060184ba020603822b02593fb90323cf43420603d634035f07a2f0e76d155e0037722627c0ffff94052401a11d37722623c0ffff94052401a1103772263c00000094052403a1033772a23d1e6d07210037722627c0ffff94052401a11d37722623c0ffff94052401a1103772263c00000094052403a1033772a2d9d23fa74f23503a39990f3f3aaf723894032c18780301a1ef2318e140e240ffffffff5f41ffff2726f14f0548ee005900000c03060ea2ff7e40de24930640de0ca00db90746cf671a0607de62021b40de102402941b40de7c57b9020fcfb90a28cf41060a235102671a06020915031b40de381b"
+    }
+   ],
+   "stock_fixup_sites_inside": [
+    {
+     "site": 16684,
+     "width": 2,
+     "table": "classCodeFixups",
+     "in_write_rel": 200
+    }
+   ],
+   "precheck_note": "skip precheck bytes at stock_fixup_sites_inside (size=width)"
+  },
+  {
+   "kind": "code",
+   "file_off": 16794,
+   "len": 16,
+   "label": "readTag-entry-tramp",
+   "stock_old": "084e064828001900010502030e40a74f",
+   "new": "f14f05483a011900001403080ea2627d",
+   "chunks": [
+    {
+     "file_off": 16794,
+     "page": 4,
+     "page_off": 810,
+     "len": 16,
+     "bytes": "f14f05483a011900001403080ea2627d"
+    }
+   ],
+   "stock_fixup_sites_inside": [],
+   "precheck_note": "precheck stock_old against runtime bytes before write"
+  },
+  {
+   "kind": "code",
+   "file_off": 16848,
+   "len": 37,
+   "label": "write-handler-output-half",
+   "stock_old": "664e064826005900000503020e41de2c503a2403940b3a240494063a240591032c183f02de",
+   "new": "f14f0948b2005900001503080ea2527f3b24187a47193119a5024915330923331523240808",
+   "chunks": [
+    {
+     "file_off": 16848,
+     "page": 4,
+     "page_off": 864,
+     "len": 37,
+     "bytes": "f14f0948b2005900001503080ea2527f3b24187a47193119a5024915330923331523240808"
+    }
+   ],
+   "stock_fixup_sites_inside": [],
+   "precheck_note": "precheck stock_old against runtime bytes before write"
+  },
+  {
+   "kind": "code",
+   "file_off": 16889,
+   "len": 9,
+   "label": "write-handler-output-half",
+   "stock_old": "40070c224218592318",
+   "new": "330e23331524083b08",
+   "chunks": [
+    {
+     "file_off": 16889,
+     "page": 4,
+     "page_off": 905,
+     "len": 9,
+     "bytes": "330e23331524083b08"
+    }
+   ],
+   "stock_fixup_sites_inside": [],
+   "precheck_note": "precheck stock_old against runtime bytes before write"
+  },
+  {
+   "kind": "code",
+   "file_off": 16902,
+   "len": 12,
+   "label": "write-handler-output-half",
+   "stock_old": "ff41ffffffff8542934e8842",
+   "new": "331223331524083b7a241008",
+   "chunks": [
+    {
+     "file_off": 16902,
+     "page": 4,
+     "page_off": 918,
+     "len": 12,
+     "bytes": "331223331524083b7a241008"
+    }
+   ],
+   "stock_fixup_sites_inside": [
+    {
+     "site": 16904,
+     "width": 2,
+     "table": "classCodeFixups",
+     "in_write_rel": 2
+    }
+   ],
+   "precheck_note": "skip precheck bytes at stock_fixup_sites_inside (size=width)"
+  },
+  {
+   "kind": "code",
+   "file_off": 16918,
+   "len": 28,
+   "label": "write-handler-output-half",
+   "stock_old": "294b064868005900020402020e3fc00317960323183f02e657013000",
+   "new": "3309240b311924088e71b23309240c311971b2671833092408240501",
+   "chunks": [
+    {
+     "file_off": 16918,
+     "page": 4,
+     "page_off": 934,
+     "len": 28,
+     "bytes": "3309240b311924088e71b23309240c311971b2671833092408240501"
+    }
+   ],
+   "stock_fixup_sites_inside": [],
+   "precheck_note": "precheck stock_old against runtime bytes before write"
+  },
+  {
+   "kind": "code",
+   "file_off": 16948,
+   "len": 9,
+   "label": "write-handler-output-half",
+   "stock_old": "125740c00317960323",
+   "new": "046718331523311901",
+   "chunks": [
+    {
+     "file_off": 16948,
+     "page": 4,
+     "page_off": 964,
+     "len": 9,
+     "bytes": "046718331523311901"
+    }
+   ],
+   "stock_fixup_sites_inside": [],
+   "precheck_note": "precheck stock_old against runtime bytes before write"
+  },
+  {
+   "kind": "code",
+   "file_off": 16959,
+   "len": 124,
+   "label": "connstate:read-cave",
+   "stock_old": "02e657013000c20312584104030d0f014204030d0f0108ffffffff932d410403fa0e01420403fa0e0108ffffffff931a410403e70e01420403e70e0108ffffffff93072c1857231857231822422a428442ffff2b423d428442ffff3e4283428442ffff22422a428742ffff2b423d428742ffff3e4283428742ffffff",
+   "new": "041f40de302404943140b90203cf3f6300dec0930641de0ca10441de1006028f0802de8d403f6300dec0930641de1ca10441de20de89a28bd040de10a2b5cf40de302404943140b90203cf3f6300dec0930641de10a10441de0c06028f0802de91403f6300dec0930641de20a10441de1cde89a23acf40de10a262ce",
+   "chunks": [
+    {
+     "file_off": 16959,
+     "page": 4,
+     "page_off": 975,
+     "len": 124,
+     "bytes": "041f40de302404943140b90203cf3f6300dec0930641de0ca10441de1006028f0802de8d403f6300dec0930641de1ca10441de20de89a28bd040de10a2b5cf40de302404943140b90203cf3f6300dec0930641de10a10441de0c06028f0802de91403f6300dec0930641de20a10441de1cde89a23acf40de10a262ce"
+    }
+   ],
+   "stock_fixup_sites_inside": [
+    {
+     "site": 16982,
+     "width": 4,
+     "table": "staticRoutineFixups",
+     "in_write_rel": 23
+    },
+    {
+     "site": 17001,
+     "width": 4,
+     "table": "staticRoutineFixups",
+     "in_write_rel": 42
+    },
+    {
+     "site": 17020,
+     "width": 4,
+     "table": "staticRoutineFixups",
+     "in_write_rel": 61
+    },
+    {
+     "site": 17040,
+     "width": 2,
+     "table": "classCodeFixups",
+     "in_write_rel": 81
+    },
+    {
+     "site": 17048,
+     "width": 2,
+     "table": "classCodeFixups",
+     "in_write_rel": 89
+    },
+    {
+     "site": 17056,
+     "width": 2,
+     "table": "classCodeFixups",
+     "in_write_rel": 97
+    },
+    {
+     "site": 17064,
+     "width": 2,
+     "table": "classCodeFixups",
+     "in_write_rel": 105
+    },
+    {
+     "site": 17072,
+     "width": 2,
+     "table": "classCodeFixups",
+     "in_write_rel": 113
+    },
+    {
+     "site": 17080,
+     "width": 2,
+     "table": "classCodeFixups",
+     "in_write_rel": 121
+    }
+   ],
+   "precheck_note": "skip precheck bytes at stock_fixup_sites_inside (size=width)"
+  },
+  {
+   "kind": "code",
+   "file_off": 17103,
+   "len": 50,
+   "label": "write-handler-crypto-half",
+   "stock_old": "3fa74f23503a39990e3f3aaf3894032c18780301a1f023183243ffffa743b454312256485348d1005900020901070e08080f",
+   "new": "a23ffe3f631cde3024049108413a3309a25c093f631cde7c490b3f631cde78de10490c2410a502490d330c23330d23240408",
+   "chunks": [
+    {
+     "file_off": 17103,
+     "page": 4,
+     "page_off": 1119,
+     "len": 50,
+     "bytes": "a23ffe3f631cde3024049108413a3309a25c093f631cde7c490b3f631cde78de10490c2410a502490d330c23330d23240408"
+    }
+   ],
+   "stock_fixup_sites_inside": [],
+   "precheck_note": "precheck stock_old against runtime bytes before write"
+  },
+  {
+   "kind": "code",
+   "file_off": 17157,
+   "len": 10,
+   "label": "write-handler-crypto-half",
+   "stock_old": "b90b06cf060b5a040102",
+   "new": "330923330d2404240808",
+   "chunks": [
+    {
+     "file_off": 17157,
+     "page": 4,
+     "page_off": 1173,
+     "len": 10,
+     "bytes": "330923330d2404240808"
+    }
+   ],
+   "stock_fixup_sites_inside": [],
+   "precheck_note": "precheck stock_old against runtime bytes before write"
+  },
+  {
+   "kind": "code",
+   "file_off": 17171,
+   "len": 19,
+   "label": "write-handler-crypto-half",
+   "stock_old": "00cd23a903155723a9ffff5823514027bbd77a",
+   "new": "330d240f2402b23ba502490e413a330e233b08",
+   "chunks": [
+    {
+     "file_off": 17171,
+     "page": 4,
+     "page_off": 1187,
+     "len": 19,
+     "bytes": "330d240f2402b23ba502490e413a330e233b08"
+    }
+   ],
+   "stock_fixup_sites_inside": [
+    {
+     "site": 17180,
+     "width": 2,
+     "table": "classCodeFixups",
+     "in_write_rel": 9
+    }
+   ],
+   "precheck_note": "skip precheck bytes at stock_fixup_sites_inside (size=width)"
+  },
+  {
+   "kind": "code",
+   "file_off": 17194,
+   "len": 50,
+   "label": "write-handler-crypto-half",
+   "stock_old": "8b0276580332005a44027e58013300936f44028658013400c202275b45028e5801350093e44502ce580136005c46c0031793",
+   "new": "330b330d330e071503612410a50249162410a5024910330b3316233310230402e606052410a5024913330d23331323240c08",
+   "chunks": [
+    {
+     "file_off": 17194,
+     "page": 4,
+     "page_off": 1210,
+     "len": 50,
+     "bytes": "330b330d330e071503612410a50249162410a5024910330b3316233310230402e606052410a5024913330d23331323240c08"
+    }
+   ],
+   "stock_fixup_sites_inside": [],
+   "precheck_note": "precheck stock_old against runtime bytes before write"
+  },
+  {
+   "kind": "code",
+   "file_off": 17248,
+   "len": 62,
+   "label": "write-handler-crypto-half",
+   "stock_old": "0c224293ce41a751413b2c7a08ffffffff423b2c7a08ffffffff413bb90315cf46c20317452202b658023700c203160603ff1703b6423b4502be58013800",
+   "new": "3313240f2cb22410a5024914330b3313233314230402e606053b240f7a24048e4717241031177e24107a24107a47183118a5024911330923331123240d08",
+   "chunks": [
+    {
+     "file_off": 17248,
+     "page": 4,
+     "page_off": 1264,
+     "len": 62,
+     "bytes": "3313240f2cb22410a5024914330b3313233314230402e606053b240f7a24048e4717241031177e24107a24107a47183118a5024911330923331123240d08"
+    }
+   ],
+   "stock_fixup_sites_inside": [
+    {
+     "site": 17261,
+     "width": 4,
+     "table": "staticRoutineFixups",
+     "in_write_rel": 13
+    },
+    {
+     "site": 17270,
+     "width": 4,
+     "table": "staticRoutineFixups",
+     "in_write_rel": 22
+    }
+   ],
+   "precheck_note": "skip precheck bytes at stock_fixup_sites_inside (size=width)"
+  },
+  {
+   "kind": "code",
+   "file_off": 17314,
+   "len": 9,
+   "label": "write-handler-crypto-half",
+   "stock_old": "08a18e4908a18a41a7",
+   "new": "330e23331124103b08",
+   "chunks": [
+    {
+     "file_off": 17314,
+     "page": 4,
+     "page_off": 1330,
+     "len": 9,
+     "bytes": "330e23331124103b08"
+    }
+   ],
+   "stock_fixup_sites_inside": [],
+   "precheck_note": "precheck stock_old against runtime bytes before write"
+  },
+  {
+   "kind": "code",
+   "file_off": 17327,
+   "len": 133,
+   "label": "keyex-gcm-cave",
+   "stock_old": "41a72c94054123b01b6d0c3b00240d01ffff02422c08ffffffff53413db01b65439f43a143ffff65439f43a543ffffffff0b44ffff2b27be4a054857001900010702030e3f23080a402c71234f40a72c9d0740a72c7ca1022c5023513b3a9927403bb002d6580139005a44a753393d24037a7a4f3f3d080a402c713f4401ffff02780401a1",
+   "new": "3311311824097c2468b23311311824037c3b24038a24108e71b23311311824027c3b24038a24088e71b2331131182c7c3b24038a71b22410a5024912331033113312070c424123471a311a241099163312311a3312311aac3314311aac88b2781a01a1e6a2ccfd3772262fc0ffff910d3772262bc0ffff9104a286fc6d155e002401a2e81a",
+   "chunks": [
+    {
+     "file_off": 17327,
+     "page": 4,
+     "page_off": 1343,
+     "len": 133,
+     "bytes": "3311311824097c2468b23311311824037c3b24038a24108e71b23311311824027c3b24038a24088e71b2331131182c7c3b24038a71b22410a5024912331033113312070c424123471a311a241099163312311a3312311aac3314311aac88b2781a01a1e6a2ccfd3772262fc0ffff910d3772262bc0ffff9104a286fc6d155e002401a2e81a"
+    }
+   ],
+   "stock_fixup_sites_inside": [
+    {
+     "site": 17343,
+     "width": 2,
+     "table": "virtualRoutineFixups",
+     "in_write_rel": 16
+    },
+    {
+     "site": 17349,
+     "width": 4,
+     "table": "staticRoutineFixups",
+     "in_write_rel": 22
+    },
+    {
+     "site": 17364,
+     "width": 2,
+     "table": "classCodeFixups",
+     "in_write_rel": 37
+    },
+    {
+     "site": 17372,
+     "width": 2,
+     "table": "classCodeFixups",
+     "in_write_rel": 45
+    },
+    {
+     "site": 17453,
+     "width": 2,
+     "table": "virtualRoutineFixups",
+     "in_write_rel": 126
+    }
+   ],
+   "precheck_note": "skip precheck bytes at stock_fixup_sites_inside (size=width)"
+  },
+  {
+   "kind": "code",
+   "file_off": 18350,
+   "len": 3,
+   "label": "read-trampoline->splice",
+   "stock_old": "453308",
+   "new": "a2327a",
+   "chunks": [
+    {
+     "file_off": 18350,
+     "page": 4,
+     "page_off": 2366,
+     "len": 3,
+     "bytes": "a2327a"
+    }
+   ],
+   "stock_fixup_sites_inside": [],
+   "precheck_note": "precheck stock_old against runtime bytes before write"
+  },
+  {
+   "kind": "code",
+   "file_off": 19281,
+   "len": 3,
+   "label": "write-header(maxLocals28,maxStack8)",
+   "stock_old": "0e0506",
+   "new": "1c0508",
+   "chunks": [
+    {
+     "file_off": 19281,
+     "page": 4,
+     "page_off": 3297,
+     "len": 3,
+     "bytes": "1c0508"
+    }
+   ],
+   "stock_fixup_sites_inside": [],
+   "precheck_note": "precheck stock_old against runtime bytes before write"
+  },
+  {
+   "kind": "code",
+   "file_off": 19512,
+   "len": 3,
+   "label": "write-trampoline->write1",
+   "stock_old": "413a33",
+   "new": "a299f6",
+   "chunks": [
+    {
+     "file_off": 19512,
+     "page": 4,
+     "page_off": 3528,
+     "len": 3,
+     "bytes": "a299f6"
+    }
+   ],
+   "stock_fixup_sites_inside": [],
+   "precheck_note": "precheck stock_old against runtime bytes before write"
+  },
+  {
+   "kind": "code",
+   "file_off": 20879,
+   "len": 2,
+   "label": "generateDecryptor-GCM-safe(MAClen==0->NullDecryptor)",
+   "stock_old": "0ca0",
+   "new": "2496",
+   "chunks": [
+    {
+     "file_off": 20879,
+     "page": 5,
+     "page_off": 799,
+     "len": 2,
+     "bytes": "2496"
+    }
+   ],
+   "stock_fixup_sites_inside": [],
+   "precheck_note": "precheck stock_old against runtime bytes before write"
+  },
+  {
+   "kind": "code",
+   "file_off": 20967,
+   "len": 58,
+   "label": "generateEncryptor-entry-tramp",
+   "stock_old": "671cde0ca00db90746cf671a0607de62021b671cde102402941c671cde7c57b9020fcfb90a28cf41060a235102671a06020915031b671cde381b",
+   "new": "a25eefcccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
+   "chunks": [
+    {
+     "file_off": 20967,
+     "page": 5,
+     "page_off": 887,
+     "len": 58,
+     "bytes": "a25eefcccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc"
+    }
+   ],
+   "stock_fixup_sites_inside": [],
+   "precheck_note": "precheck stock_old against runtime bytes before write"
+  },
+  {
+   "kind": "code",
+   "file_off": 23763,
+   "len": 75,
+   "label": "routing:cave2",
+   "stock_old": "fc004122de414123de654123de45412cde514123de494123de4da2ec004128702ade414123de65412cde45412cde51412405de49412410de4da2cd004128702ade414123de65412cde4541",
+   "new": "23004128682ade41412404de65412402de454123de51412410de49412410de4da2e6004072252fc0910b4072252bc09104a28a00a2cdff4072252fc0910b4072252bc09104a29b01a27401",
+   "chunks": [
+    {
+     "file_off": 23763,
+     "page": 5,
+     "page_off": 3683,
      "len": 75,
-     "bytes": "cf2407a502cf24002445b2cf24012443b2cf24022432b2cf24032435b2cf24042436b2cf24052452b2cf24062431b2060184ba020603822b02593fb90323cf43420603d634035f07a2f0e7"
+     "bytes": "23004128682ade41412404de65412402de454123de51412410de49412410de4da2e6004072252fc0910b4072252bc09104a28a00a2cdff4072252fc0910b4072252bc09104a29b01a27401"
     }
    ],
    "stock_fixup_sites_inside": [],
@@ -239,20 +841,18 @@
   },
   {
    "kind": "code",
-   "file_off": 16559,
-   "len": 48,
-   "label": "cave_keyex_tls_seg0",
-   "src": "m1",
-   "stock_old": "41de542428080a40547141de542428080a40547141de542428080a40547141de542428080a40547141de542428080a40",
-   "new": "6d155e0037722627c0ffff94052401a11d37722623c0ffff94052401a1103772263c00000094052403a1033772a23d1e",
+   "file_off": 24206,
+   "len": 2,
+   "label": "switch-default:getConnectionState2",
+   "stock_old": "2600",
+   "new": "7cfe",
    "chunks": [
     {
-     "kind": "code",
-     "file_off": 16559,
-     "page": 4,
-     "page_off": 575,
-     "len": 48,
-     "bytes": "6d155e0037722627c0ffff94052401a11d37722623c0ffff94052401a1103772263c00000094052403a1033772a23d1e"
+     "file_off": 24206,
+     "page": 6,
+     "page_off": 30,
+     "len": 2,
+     "bytes": "7cfe"
     }
    ],
    "stock_fixup_sites_inside": [],
@@ -260,20 +860,18 @@
   },
   {
    "kind": "code",
-   "file_off": 16607,
-   "len": 48,
-   "label": "cave_keyex_ssl_seg0",
-   "src": "m1",
-   "stock_old": "54711f5841de542428080a4054711fa63fc93fcb3f0738cf3fd63fd83f0738fa3f1d401f40073823402a402c40073846",
-   "new": "6d07210037722627c0ffff94052401a11d37722623c0ffff94052401a1103772263c00000094052403a1033772a2d9d2",
+   "file_off": 24244,
+   "len": 11,
+   "label": "getConnectionState MAC default->SHA256 (maclen32, de55 name)",
+   "stock_old": "6700de54242f080a405471",
+   "new": "412420de5941282c32de55",
    "chunks": [
     {
-     "kind": "code",
-     "file_off": 16607,
-     "page": 4,
-     "page_off": 623,
-     "len": 48,
-     "bytes": "6d07210037722627c0ffff94052401a11d37722623c0ffff94052401a1103772263c00000094052403a1033772a2d9d2"
+     "file_off": 24244,
+     "page": 6,
+     "page_off": 68,
+     "len": 11,
+     "bytes": "412420de5941282c32de55"
     }
    ],
    "stock_fixup_sites_inside": [],
@@ -281,20 +879,209 @@
   },
   {
    "kind": "code",
-   "file_off": 16655,
-   "len": 25,
-   "label": "cave_ccs_seg0",
-   "src": "m1",
-   "stock_old": "404d404f400738664089408b4007388f409640984007386f3f",
-   "new": "3fa74f23503a39990f3f3aaf723894032c18780301a1ef2318",
+   "file_off": 24339,
+   "len": 5,
+   "label": "getKeyEx TLS->keyex_tls cave",
+   "stock_old": "16dd6d155e",
+   "new": "17dda200e5",
    "chunks": [
     {
-     "kind": "code",
-     "file_off": 16655,
-     "page": 4,
-     "page_off": 671,
-     "len": 25,
-     "bytes": "3fa74f23503a39990f3f3aaf723894032c18780301a1ef2318"
+     "file_off": 24339,
+     "page": 6,
+     "page_off": 163,
+     "len": 5,
+     "bytes": "17dda200e5"
+    }
+   ],
+   "stock_fixup_sites_inside": [],
+   "precheck_note": "precheck stock_old against runtime bytes before write"
+  },
+  {
+   "kind": "code",
+   "file_off": 24823,
+   "len": 124,
+   "label": "CTR-body",
+   "stock_old": "094805484b001100020501040e08023cc692564004025d92015723503a41a7992f413aaf3794243a2c7a513b41a7990f413a413bafb5780401780301a1ee4141a72c7c08ffffffffa106780301a1ce404104026892021f064809480d11bb2616dd6d155f003701ffff0218054805481311010d12dd08023cc692553f",
+   "new": "f14f054870001100000a03050e41a7502410a5025923523c3a9b04a25f003f40233304230402e606053a3c7c533d24109d0424105323543e3d9915413c3e7a413c3e7aac33043eac88b2780701a1e9240f4708403108ac25ff00842c7a47094031083109b231092500019b0a7808ff3108240c99df780510a29eff1f",
+   "chunks": [
+    {
+     "file_off": 24823,
+     "page": 6,
+     "page_off": 647,
+     "len": 124,
+     "bytes": "f14f054870001100000a03050e41a7502410a5025923523c3a9b04a25f003f40233304230402e606053a3c7c533d24109d0424105323543e3d9915413c3e7a413c3e7aac33043eac88b2780701a1e9240f4708403108ac25ff00842c7a47094031083109b231092500019b0a7808ff3108240c99df780510a29eff1f"
+    }
+   ],
+   "stock_fixup_sites_inside": [
+    {
+     "site": 24891,
+     "width": 4,
+     "table": "staticRoutineFixups",
+     "in_write_rel": 68
+    },
+    {
+     "site": 24926,
+     "width": 2,
+     "table": "virtualRoutineFixups",
+     "in_write_rel": 103
+    }
+   ],
+   "precheck_note": "skip precheck bytes at stock_fixup_sites_inside (size=width)"
+  },
+  {
+   "kind": "code",
+   "file_off": 25181,
+   "len": 55,
+   "label": "getPriority stub->int[4]@.cod0x3268 + cc pad to 0x6294",
+   "stock_old": "08023cc6925508ffffffff96042ca102234e38931107150d623f04025d920108ffffffff1b3f04028a92013f04027f920108ffffffff1b",
+   "new": "2d05100068321bcccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
+   "chunks": [
+    {
+     "file_off": 25181,
+     "page": 6,
+     "page_off": 1005,
+     "len": 55,
+     "bytes": "2d05100068321bcccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc"
+    }
+   ],
+   "stock_fixup_sites_inside": [
+    {
+     "site": 25188,
+     "width": 4,
+     "table": "staticRoutineFixups",
+     "in_write_rel": 7
+    },
+    {
+     "site": 25213,
+     "width": 4,
+     "table": "staticRoutineFixups",
+     "in_write_rel": 32
+    },
+    {
+     "site": 25231,
+     "width": 4,
+     "table": "staticRoutineFixups",
+     "in_write_rel": 50
+    }
+   ],
+   "precheck_note": "skip precheck bytes at stock_fixup_sites_inside (size=width)"
+  },
+  {
+   "kind": "code",
+   "file_off": 28584,
+   "len": 3,
+   "label": "clientKeyExchange maxStack 2->9",
+   "stock_old": "050102",
+   "new": "070109",
+   "chunks": [
+    {
+     "file_off": 28584,
+     "page": 7,
+     "page_off": 312,
+     "len": 3,
+     "bytes": "070109"
+    }
+   ],
+   "stock_fixup_sites_inside": [],
+   "precheck_note": "precheck stock_old against runtime bytes before write"
+  },
+  {
+   "kind": "code",
+   "file_off": 28616,
+   "len": 1,
+   "label": "CKE lookupswitch key1->EC arm 0x701c",
+   "stock_old": "18",
+   "new": "54",
+   "chunks": [
+    {
+     "file_off": 28616,
+     "page": 7,
+     "page_off": 344,
+     "len": 1,
+     "bytes": "54"
+    }
+   ],
+   "stock_fixup_sites_inside": [],
+   "precheck_note": "precheck stock_old against runtime bytes before write"
+  },
+  {
+   "kind": "code",
+   "file_off": 28700,
+   "len": 3,
+   "label": "clientKeyExchange EC arm->cave_cke",
+   "stock_old": "b9ffff",
+   "new": "a24c4e",
+   "chunks": [
+    {
+     "file_off": 28700,
+     "page": 7,
+     "page_off": 428,
+     "len": 3,
+     "bytes": "a24c4e"
+    }
+   ],
+   "stock_fixup_sites_inside": [
+    {
+     "site": 28701,
+     "width": 2,
+     "table": "classCodeFixups",
+     "in_write_rel": 1
+    }
+   ],
+   "precheck_note": "skip precheck bytes at stock_fixup_sites_inside (size=width)"
+  },
+  {
+   "kind": "code",
+   "file_off": 30282,
+   "len": 1,
+   "label": "getCipherSuites ishr",
+   "stock_old": "8a",
+   "new": "8c",
+   "chunks": [
+    {
+     "file_off": 30282,
+     "page": 7,
+     "page_off": 2010,
+     "len": 1,
+     "bytes": "8c"
+    }
+   ],
+   "stock_fixup_sites_inside": [],
+   "precheck_note": "precheck stock_old against runtime bytes before write"
+  },
+  {
+   "kind": "code",
+   "file_off": 30832,
+   "len": 1,
+   "label": "TLSP_hash.getBytes(byte[],off,len)@0x7870: ifle(9e)->iflt(9c)",
+   "stock_old": "9e",
+   "new": "9c",
+   "chunks": [
+    {
+     "file_off": 30832,
+     "page": 7,
+     "page_off": 2560,
+     "len": 1,
+     "bytes": "9c"
+    }
+   ],
+   "stock_fixup_sites_inside": [],
+   "precheck_note": "precheck stock_old against runtime bytes before write"
+  },
+  {
+   "kind": "code",
+   "file_off": 30929,
+   "len": 1,
+   "label": "TLSP_hash.xorBytes(byte[],off,len)@0x78d1: ifle(9e)->iflt(9c)",
+   "stock_old": "9e",
+   "new": "9c",
+   "chunks": [
+    {
+     "file_off": 30929,
+     "page": 7,
+     "page_off": 2657,
+     "len": 1,
+     "bytes": "9c"
     }
    ],
    "stock_fixup_sites_inside": [],
@@ -304,13 +1091,11 @@
    "kind": "code",
    "file_off": 48745,
    "len": 1,
-   "label": "cave_cke_seg0",
-   "src": "m1",
+   "label": "cave_cke",
    "stock_old": "0e",
    "new": "b9",
    "chunks": [
     {
-     "kind": "code",
      "file_off": 48745,
      "page": 11,
      "page_off": 4089,
@@ -325,13 +1110,11 @@
    "kind": "code",
    "file_off": 48748,
    "len": 11,
-   "label": "cave_cke_seg1",
-   "src": "m1",
+   "label": "cave_cke",
    "stock_old": "01ffff01671401ffff0194",
    "new": "cf0601894b015842241001",
    "chunks": [
     {
-     "kind": "code",
      "file_off": 48748,
      "page": 11,
      "page_off": 4092,
@@ -339,7 +1122,6 @@
      "bytes": "cf060189"
     },
     {
-     "kind": "code",
      "file_off": 48752,
      "page": 12,
      "page_off": 0,
@@ -349,29 +1131,29 @@
    ],
    "stock_fixup_sites_inside": [
     {
-     "site": 48755,
+     "site": 48749,
+     "width": 2,
      "table": "virtualRoutineFixups",
-     "note": "stock loader resolved this site"
+     "in_write_rel": 1
     },
     {
-     "site": 48749,
+     "site": 48755,
+     "width": 2,
      "table": "virtualRoutineFixups",
-     "note": "stock loader resolved this site"
+     "in_write_rel": 7
     }
    ],
-   "precheck_note": "bytes at stock_fixup_sites_inside differ at runtime; skip precheck there"
+   "precheck_note": "skip precheck bytes at stock_fixup_sites_inside (size=width)"
   },
   {
    "kind": "code",
    "file_off": 48761,
    "len": 13,
-   "label": "cave_cke_seg2",
-   "src": "m1",
+   "label": "cave_cke",
    "stock_old": "1b399306258813a1022302f659",
    "new": "024223080a402c71b9031ecfb9",
    "chunks": [
     {
-     "kind": "code",
      "file_off": 48761,
      "page": 12,
      "page_off": 9,
@@ -386,13 +1168,11 @@
    "kind": "code",
    "file_off": 48776,
    "len": 115,
-   "label": "cave_cke_seg3",
-   "src": "m1",
+   "label": "cave_cke",
    "stock_old": "00586714422342a701ffff044001ffff01671401ffff0125ff0084503a240f8451671401ffff015323543a2440849308671401ffff01543a25800084930a671401ffff0153a108671401ffff01533b24029404a2d4003a2440849604a2a4003e670524207c990c67143d01ffff02cda272ff67",
    "new": "cf2407a502cf24002445b2cf24012443b2cf24022432b2cf24032435b2cf24042436b2cf24052452b2cf24062431b2060184ba020603822b0259b90321cf430603802f02490533050403f92e016707c203232308072aa73949063f33065f0a33050403e72e01230403e831024906423306a701",
    "chunks": [
     {
-     "kind": "code",
      "file_off": 48776,
      "page": 12,
      "page_off": 24,
@@ -402,59 +1182,65 @@
    ],
    "stock_fixup_sites_inside": [
     {
-     "site": 48796,
-     "table": "virtualRoutineFixups",
-     "note": "stock loader resolved this site"
-    },
-    {
-     "site": 48812,
-     "table": "virtualRoutineFixups",
-     "note": "stock loader resolved this site"
-    },
-    {
-     "site": 48850,
-     "table": "virtualRoutineFixups",
-     "note": "stock loader resolved this site"
-    },
-    {
-     "site": 48883,
-     "table": "virtualRoutineFixups",
-     "note": "stock loader resolved this site"
-    },
-    {
-     "site": 48827,
-     "table": "virtualRoutineFixups",
-     "note": "stock loader resolved this site"
-    },
-    {
-     "site": 48841,
-     "table": "virtualRoutineFixups",
-     "note": "stock loader resolved this site"
-    },
-    {
      "site": 48785,
+     "width": 2,
      "table": "virtualRoutineFixups",
-     "note": "stock loader resolved this site"
+     "in_write_rel": 9
     },
     {
      "site": 48790,
+     "width": 2,
      "table": "virtualRoutineFixups",
-     "note": "stock loader resolved this site"
+     "in_write_rel": 14
+    },
+    {
+     "site": 48796,
+     "width": 2,
+     "table": "virtualRoutineFixups",
+     "in_write_rel": 20
+    },
+    {
+     "site": 48812,
+     "width": 2,
+     "table": "virtualRoutineFixups",
+     "in_write_rel": 36
+    },
+    {
+     "site": 48827,
+     "width": 2,
+     "table": "virtualRoutineFixups",
+     "in_write_rel": 51
+    },
+    {
+     "site": 48841,
+     "width": 2,
+     "table": "virtualRoutineFixups",
+     "in_write_rel": 65
+    },
+    {
+     "site": 48850,
+     "width": 2,
+     "table": "virtualRoutineFixups",
+     "in_write_rel": 74
+    },
+    {
+     "site": 48883,
+     "width": 2,
+     "table": "virtualRoutineFixups",
+     "in_write_rel": 107
     }
    ],
-   "precheck_note": "bytes at stock_fixup_sites_inside differ at runtime; skip precheck there"
+   "precheck_note": "skip precheck bytes at stock_fixup_sites_inside (size=width)"
   },
   {
    "kind": "code",
    "file_off": 48893,
    "len": 5,
-   "label": "cave_cke_seg4",
-   "src": "m1",
+   "label": "cave_cke",
    "stock_old": "241f84af3e",
    "new": "0242330601",
    "chunks": [
     {
-     "kind": "code",
      "file_off": 48893,
      "page": 12,
      "page_off": 141,
@@ -468,67 +1254,49 @@
   {
    "kind": "code",
    "file_off": 48900,
-   "len": 6,
-   "label": "cave_cke_seg5",
-   "src": "m1",
-   "stock_old": "67143d01ffff",
-   "new": "023f42de751f",
+   "len": 69,
+   "label": "readTag-body",
+   "stock_old": "67143d01ffff02cda25dff670d3e241f843eb5671a93376705671a80671a7e3e671a80671a7e94073e671a82962027984ce8ac3b4f72a0266b755257240508ffffffffcd3f",
+   "new": "023f42de751f40a7503a24187c513f631bde805a3f631bde78de1049062410a502490a2410a50249093305330a233309230402e606052410a502490d330623330d23240408",
    "chunks": [
     {
-     "kind": "code",
      "file_off": 48900,
      "page": 12,
      "page_off": 148,
-     "len": 6,
-     "bytes": "023f42de751f"
+     "len": 69,
+     "bytes": "023f42de751f40a7503a24187c513f631bde805a3f631bde78de1049062410a502490a2410a50249093305330a233309230402e606052410a502490d330623330d23240408"
     }
    ],
    "stock_fixup_sites_inside": [
     {
      "site": 48904,
+     "width": 2,
      "table": "virtualRoutineFixups",
-     "note": "stock loader resolved this site"
+     "in_write_rel": 4
+    },
+    {
+     "site": 48963,
+     "width": 4,
+     "table": "staticRoutineFixups",
+     "in_write_rel": 63
     }
    ],
-   "precheck_note": "bytes at stock_fixup_sites_inside differ at runtime; skip precheck there"
+   "precheck_note": "skip precheck bytes at stock_fixup_sites_inside (size=width)"
   },
   {
    "kind": "code",
-   "file_off": 16240,
-   "len": 1,
-   "label": "verifyCert trust-bypass",
-   "src": "m1",
-   "stock_old": "41",
-   "new": "1f",
+   "file_off": 48973,
+   "len": 9,
+   "label": "readTag-body",
+   "stock_old": "6715dea53f3e2c7a5f",
+   "new": "4023330d2404240808",
    "chunks": [
     {
-     "kind": "code",
-     "file_off": 16240,
-     "page": 4,
-     "page_off": 256,
-     "len": 1,
-     "bytes": "1f"
-    }
-   ],
-   "stock_fixup_sites_inside": [],
-   "precheck_note": "precheck stock_old against runtime bytes before write"
-  },
-  {
-   "kind": "code",
-   "file_off": 30282,
-   "len": 1,
-   "label": "getCipherSuites ishr",
-   "src": "m1",
-   "stock_old": "8a",
-   "new": "8c",
-   "chunks": [
-    {
-     "kind": "code",
-     "file_off": 30282,
-     "page": 7,
-     "page_off": 2010,
-     "len": 1,
-     "bytes": "8c"
+     "file_off": 48973,
+     "page": 12,
+     "page_off": 221,
+     "len": 9,
+     "bytes": "4023330d2404240808"
     }
    ],
    "stock_fixup_sites_inside": [],
@@ -536,152 +1304,174 @@
   },
   {
    "kind": "code",
-   "file_off": 8090,
-   "len": 3,
-   "label": "clientHello splice->cave_ext",
-   "src": "m1",
-   "stock_old": "671893",
-   "new": "a2d61f",
+   "file_off": 48986,
+   "len": 108,
+   "label": "readTag-body",
+   "stock_old": "000001009d5127984ce8ac3b4f72a0266c747357240508ffffffffcd67143d01ffff02cd67062432080a405471a12827984ce8ac3b4f72a0266e736e57240508ffffffffcd67143d01ffff02cd67062432080a4054713a2420849604a2b3016715de2447086715dea0490922",
+   "new": "330d240f2cb22410a502490e3305330d23330e230402e606053b240f7a24048e4708241031087e24107a24107a543ea502490b3f63054708330b2404310824188e71b2330b2405310824108e71b2330b2406310824088e71b2330b2407310871b23f630823330b2408240308",
    "chunks": [
     {
-     "kind": "code",
-     "file_off": 8090,
-     "page": 2,
-     "page_off": 298,
-     "len": 3,
-     "bytes": "a2d61f"
-    }
-   ],
-   "stock_fixup_sites_inside": [],
-   "precheck_note": "precheck stock_old against runtime bytes before write"
-  },
-  {
-   "kind": "code",
-   "file_off": 24341,
-   "len": 3,
-   "label": "getKeyEx TLS->keyex_tls cave",
-   "src": "m1",
-   "stock_old": "6d155e",
-   "new": "a299e1",
-   "chunks": [
-    {
-     "kind": "code",
-     "file_off": 24341,
-     "page": 6,
-     "page_off": 165,
-     "len": 3,
-     "bytes": "a299e1"
-    }
-   ],
-   "stock_fixup_sites_inside": [],
-   "precheck_note": "precheck stock_old against runtime bytes before write"
-  },
-  {
-   "kind": "code",
-   "file_off": 5089,
-   "len": 3,
-   "label": "getKeyEx SSL->keyex_ssl cave",
-   "src": "m1",
-   "stock_old": "6d0721",
-   "new": "a2fd2c",
-   "chunks": [
-    {
-     "kind": "code",
-     "file_off": 5089,
-     "page": 1,
-     "page_off": 1393,
-     "len": 3,
-     "bytes": "a2fd2c"
-    }
-   ],
-   "stock_fixup_sites_inside": [],
-   "precheck_note": "precheck stock_old against runtime bytes before write"
-  },
-  {
-   "kind": "code",
-   "file_off": 17103,
-   "len": 3,
-   "label": "checkCipherSuite->ccs cave",
-   "src": "m1",
-   "stock_old": "3fa74f",
-   "new": "a23ffe",
-   "chunks": [
-    {
-     "kind": "code",
-     "file_off": 17103,
-     "page": 4,
-     "page_off": 1119,
-     "len": 3,
-     "bytes": "a23ffe"
-    }
-   ],
-   "stock_fixup_sites_inside": [],
-   "precheck_note": "precheck stock_old against runtime bytes before write"
-  },
-  {
-   "kind": "code",
-   "file_off": 28700,
-   "len": 3,
-   "label": "clientKeyExchange EC arm->cave_cke",
-   "src": "m1",
-   "stock_old": "b9ffff",
-   "new": "a24c4e",
-   "chunks": [
-    {
-     "kind": "code",
-     "file_off": 28700,
-     "page": 7,
-     "page_off": 428,
-     "len": 3,
-     "bytes": "a24c4e"
+     "file_off": 48986,
+     "page": 12,
+     "page_off": 234,
+     "len": 108,
+     "bytes": "330d240f2cb22410a502490e3305330d23330e230402e606053b240f7a24048e4708241031087e24107a24107a543ea502490b3f63054708330b2404310824188e71b2330b2405310824108e71b2330b2406310824088e71b2330b2407310871b23f630823330b2408240308"
     }
    ],
    "stock_fixup_sites_inside": [
     {
-     "site": 28701,
+     "site": 49009,
+     "width": 4,
+     "table": "staticRoutineFixups",
+     "in_write_rel": 23
+    },
+    {
+     "site": 49018,
+     "width": 2,
+     "table": "virtualRoutineFixups",
+     "in_write_rel": 32
+    },
+    {
+     "site": 49050,
+     "width": 4,
+     "table": "staticRoutineFixups",
+     "in_write_rel": 64
+    },
+    {
+     "site": 49059,
+     "width": 2,
+     "table": "virtualRoutineFixups",
+     "in_write_rel": 73
+    }
+   ],
+   "precheck_note": "skip precheck bytes at stock_fixup_sites_inside (size=width)"
+  },
+  {
+   "kind": "code",
+   "file_off": 49098,
+   "len": 26,
+   "label": "readTag-body",
+   "stock_old": "08992027984ce8ac3b4f72a02673746d57240508ffffffffcd67",
+   "new": "330b240b3b24088e71b2330b240c3b71b2402408330b24103b08",
+   "chunks": [
+    {
+     "file_off": 49098,
+     "page": 12,
+     "page_off": 346,
+     "len": 26,
+     "bytes": "330b240b3b24088e71b2330b240c3b71b2402408330b24103b08"
+    }
+   ],
+   "stock_fixup_sites_inside": [
+    {
+     "site": 49118,
+     "width": 4,
+     "table": "staticRoutineFixups",
+     "in_write_rel": 20
+    }
+   ],
+   "precheck_note": "skip precheck bytes at stock_fixup_sites_inside (size=width)"
+  },
+  {
+   "kind": "code",
+   "file_off": 49128,
+   "len": 430,
+   "label": "readOpen-body",
+   "stock_old": "0a4054716715de0c490b330ba004a29e002c470c6715de8c490d330da7a502490e23470f310f330ea79927330e310f330d310fac3e24088c8871b2330e310f2c7a330d310f2c7aac3e8871b2780f02a1d46715de74490f330fc402171100b90324cf330e0603cc3502de11a130330fc402001100b90324cf330e0603cc3502de11a11a330fc40c5b1100b90324cf330e0603cc3502de11a10423470c310c930eb90a29cf330f060a2a5202490a330aa02027984ce8ac3b4f72a026636e5257240508ffffffffcd6706242f080a4054713da502490c6714330c01ffff02330a330cde0d470d310d31087c470d3309020659019b006710233e24088c71b267102c3e71b2671024023a71b267102403310d24088c71b267102404310d71b233096710232405021659049c003309330c23310d021659049c00330c310d330902fe59019d0023310808ffffffff962027984ce8ac3b4f72a0266d625257240508ffffffffcd67062414080a405471670a01ffff0140330c23310d01ffff043f405f08a17e3d671401ffff0108ffffffffa5025a67144401ffff02cd3b2c941ab9ffffcf442344a72c06ffffff05490867",
+   "new": "330b3e24097c2468b2330b3e24037c3b24038a24108e71b2330b3e24027c3b24038a24088e71b2330b3e2c7c3b24038a71b22410a502490c3309330b330c070c424123533d24109912413d330c3dac330e3dac88b2780601a1eb1f40a7502352413c23b27805013c24109bf523513b3a9b04a2d4002352413c413cac403b3c7aac88b27805013c24109bed2410a502490623470933063109413109acb2780901310924109bef2410a50249072347083f310824038cac25ff0084240731082407847c8c2c84931d2347093307310933073109ac33063109ac88b2780901310924109be823470a23470933063109ac25ff0084470b33063109310b2c8c310a24078a86b2310b2c84470a780901310924109bd8310a930d330623330623ac25e10088b278080131082580009b8423470941310933073109acb2780901310924109bef780410a229ff1f40a7503a24187c513b9a04a2a2002410a50249143f403314070ca64123471123471231122410991a311133143112ac403a24107c31127aac88864711781201a1e231119304a268003f631bde805a3f631bde78de1049062410a5024907330623330723240408",
+   "chunks": [
+    {
+     "file_off": 49128,
+     "page": 12,
+     "page_off": 376,
+     "len": 430,
+     "bytes": "330b3e24097c2468b2330b3e24037c3b24038a24108e71b2330b3e24027c3b24038a24088e71b2330b3e2c7c3b24038a71b22410a502490c3309330b330c070c424123533d24109912413d330c3dac330e3dac88b2780601a1eb1f40a7502352413c23b27805013c24109bf523513b3a9b04a2d4002352413c413cac403b3c7aac88b27805013c24109bed2410a502490623470933063109413109acb2780901310924109bef2410a50249072347083f310824038cac25ff0084240731082407847c8c2c84931d2347093307310933073109ac33063109ac88b2780901310924109be823470a23470933063109ac25ff0084470b33063109310b2c8c310a24078a86b2310b2c84470a780901310924109bd8310a930d330623330623ac25e10088b278080131082580009b8423470941310933073109acb2780901310924109bef780410a229ff1f40a7503a24187c513b9a04a2a2002410a50249143f403314070ca64123471123471231122410991a311133143112ac403a24107c31127aac88864711781201a1e231119304a268003f631bde805a3f631bde78de1049062410a5024907330623330723240408"
+    }
+   ],
+   "stock_fixup_sites_inside": [
+    {
+     "site": 49322,
+     "width": 4,
+     "table": "staticRoutineFixups",
+     "in_write_rel": 194
+    },
+    {
+     "site": 49346,
+     "width": 2,
+     "table": "virtualRoutineFixups",
+     "in_write_rel": 218
+    },
+    {
+     "site": 49455,
+     "width": 4,
+     "table": "staticRoutineFixups",
+     "in_write_rel": 327
+    },
+    {
+     "site": 49478,
+     "width": 4,
+     "table": "staticRoutineFixups",
+     "in_write_rel": 350
+    },
+    {
+     "site": 49495,
+     "width": 2,
+     "table": "virtualRoutineFixups",
+     "in_write_rel": 367
+    },
+    {
+     "site": 49505,
+     "width": 2,
+     "table": "virtualRoutineFixups",
+     "in_write_rel": 377
+    },
+    {
+     "site": 49518,
+     "width": 2,
+     "table": "virtualRoutineFixups",
+     "in_write_rel": 390
+    },
+    {
+     "site": 49522,
+     "width": 4,
+     "table": "staticRoutineFixups",
+     "in_write_rel": 394
+    },
+    {
+     "site": 49533,
+     "width": 2,
+     "table": "virtualRoutineFixups",
+     "in_write_rel": 405
+    },
+    {
+     "site": 49542,
+     "width": 2,
      "table": "classCodeFixups",
-     "note": "stock loader resolved this site"
+     "in_write_rel": 414
+    },
+    {
+     "site": 49551,
+     "width": 4,
+     "table": "routineFixups",
+     "in_write_rel": 423
     }
    ],
-   "precheck_note": "bytes at stock_fixup_sites_inside differ at runtime; skip precheck there"
+   "precheck_note": "skip precheck bytes at stock_fixup_sites_inside (size=width)"
   },
   {
    "kind": "code",
-   "file_off": 23763,
-   "len": 2,
-   "label": "getConnectionState cipher default->AES128-CBC arm",
-   "src": "m1",
-   "stock_old": "fc00",
-   "new": "bc00",
+   "file_off": 49562,
+   "len": 9,
+   "label": "readOpen-body",
+   "stock_old": "0da2cefc3b2402943b",
+   "new": "402333072404240808",
    "chunks": [
     {
-     "kind": "code",
-     "file_off": 23763,
-     "page": 5,
-     "page_off": 3683,
-     "len": 2,
-     "bytes": "bc00"
-    }
-   ],
-   "stock_fixup_sites_inside": [],
-   "precheck_note": "precheck stock_old against runtime bytes before write"
-  },
-  {
-   "kind": "code",
-   "file_off": 24244,
-   "len": 13,
-   "label": "getConnectionState MAC default->SHA256 (maclen32, de55 name)",
-   "src": "m1",
-   "stock_old": "6700de54242f080a405471411b",
-   "new": "412420de5941282c32de55411b",
-   "chunks": [
-    {
-     "kind": "code",
-     "file_off": 24244,
-     "page": 6,
-     "page_off": 68,
-     "len": 13,
-     "bytes": "412420de5941282c32de55411b"
+     "file_off": 49562,
+     "page": 12,
+     "page_off": 810,
+     "len": 9,
+     "bytes": "402333072404240808"
     }
    ],
    "stock_fixup_sites_inside": [],
@@ -689,199 +1479,135 @@
   },
   {
    "kind": "code",
-   "file_off": 25180,
-   "len": 56,
-   "label": "getPriority stub->int[4]@.cod0x3268 + cc pad to 0x6294",
-   "src": "m1",
-   "stock_old": "dd08023cc6925508ffffffff96042ca102234e38931107150d623f04025d920108ffffffff1b3f04028a92013f04027f920108ffffffff1b",
-   "new": "dd2d05100068321bcccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
+   "file_off": 49575,
+   "len": 20,
+   "label": "readOpen-body",
+   "stock_old": "442344a72c06ffffff05490867063308de0da2b0",
+   "new": "3307240f2402b23ba50249084024083308233b08",
    "chunks": [
     {
-     "kind": "code",
-     "file_off": 25180,
-     "page": 6,
-     "page_off": 1004,
-     "len": 56,
-     "bytes": "dd2d05100068321bcccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc"
+     "file_off": 49575,
+     "page": 12,
+     "page_off": 823,
+     "len": 20,
+     "bytes": "3307240f2402b23ba50249084024083308233b08"
     }
    ],
    "stock_fixup_sites_inside": [
     {
-     "site": 25213,
-     "table": "staticRoutineFixups",
-     "note": "stock loader resolved this site"
+     "site": 49581,
+     "width": 4,
+     "table": "routineFixups",
+     "in_write_rel": 6
+    }
+   ],
+   "precheck_note": "skip precheck bytes at stock_fixup_sites_inside (size=width)"
+  },
+  {
+   "kind": "code",
+   "file_off": 49599,
+   "len": 17,
+   "label": "readOpen-body",
+   "stock_old": "0901ffff012c9414330901ffff01243994",
+   "new": "3305330733080715036133082340233b08",
+   "chunks": [
+    {
+     "file_off": 49599,
+     "page": 12,
+     "page_off": 847,
+     "len": 17,
+     "bytes": "3305330733080715036133082340233b08"
+    }
+   ],
+   "stock_fixup_sites_inside": [
+    {
+     "site": 49601,
+     "width": 2,
+     "table": "virtualRoutineFixups",
+     "in_write_rel": 2
     },
     {
-     "site": 25231,
-     "table": "staticRoutineFixups",
-     "note": "stock loader resolved this site"
+     "site": 49610,
+     "width": 2,
+     "table": "virtualRoutineFixups",
+     "in_write_rel": 11
+    }
+   ],
+   "precheck_note": "skip precheck bytes at stock_fixup_sites_inside (size=width)"
+  },
+  {
+   "kind": "code",
+   "file_off": 49620,
+   "len": 26,
+   "label": "read-splice-cave",
+   "stock_old": "ffff01a292fc3309bc404401ffff023f405f084001ffff013b18",
+   "new": "3f3f63052c7a5f053b1824ff183f631bde302404910c45330801",
+   "chunks": [
+    {
+     "file_off": 49620,
+     "page": 12,
+     "page_off": 868,
+     "len": 26,
+     "bytes": "3f3f63052c7a5f053b1824ff183f631bde302404910c45330801"
+    }
+   ],
+   "stock_fixup_sites_inside": [
+    {
+     "site": 49620,
+     "width": 2,
+     "table": "virtualRoutineFixups",
+     "in_write_rel": 0
     },
     {
-     "site": 25188,
+     "site": 49632,
+     "width": 2,
+     "table": "virtualRoutineFixups",
+     "in_write_rel": 12
+    },
+    {
+     "site": 49641,
+     "width": 2,
+     "table": "virtualRoutineFixups",
+     "in_write_rel": 21
+    }
+   ],
+   "precheck_note": "skip precheck bytes at stock_fixup_sites_inside (size=width)"
+  },
+  {
+   "kind": "code",
+   "file_off": 49648,
+   "len": 25,
+   "label": "read-splice-cave",
+   "stock_old": "984ce8ac3b4f72a02665635257240508ffffffffcd67062433",
+   "new": "0250a2c3853f33083f070cdc41503a9a04a2ec863a54a28b86",
+   "chunks": [
+    {
+     "file_off": 49648,
+     "page": 12,
+     "page_off": 896,
+     "len": 25,
+     "bytes": "0250a2c3853f33083f070cdc41503a9a04a2ec863a54a28b86"
+    }
+   ],
+   "stock_fixup_sites_inside": [
+    {
+     "site": 49664,
+     "width": 4,
      "table": "staticRoutineFixups",
-     "note": "stock loader resolved this site"
+     "in_write_rel": 16
     }
    ],
-   "precheck_note": "bytes at stock_fixup_sites_inside differ at runtime; skip precheck there"
-  },
-  {
-   "kind": "code",
-   "file_off": 9344,
-   "len": 2,
-   "label": "SKE tableswitch targets[1]->cave_ske",
-   "src": "m1",
-   "stock_old": "1600",
-   "new": "bb1b",
-   "chunks": [
-    {
-     "kind": "code",
-     "file_off": 9344,
-     "page": 2,
-     "page_off": 1552,
-     "len": 2,
-     "bytes": "bb1b"
-    }
-   ],
-   "stock_fixup_sites_inside": [],
-   "precheck_note": "precheck stock_old against runtime bytes before write"
-  },
-  {
-   "kind": "code",
-   "file_off": 28616,
-   "len": 2,
-   "label": "CKE lookupswitch key1->EC arm 0x701c",
-   "src": "m1",
-   "stock_old": "1800",
-   "new": "5400",
-   "chunks": [
-    {
-     "kind": "code",
-     "file_off": 28616,
-     "page": 7,
-     "page_off": 344,
-     "len": 2,
-     "bytes": "5400"
-    }
-   ],
-   "stock_fixup_sites_inside": [],
-   "precheck_note": "precheck stock_old against runtime bytes before write"
-  },
-  {
-   "kind": "code",
-   "file_off": 24339,
-   "len": 1,
-   "label": "getKeyEx TLS maxStack+1",
-   "src": "m1",
-   "stock_old": "16",
-   "new": "17",
-   "chunks": [
-    {
-     "kind": "code",
-     "file_off": 24339,
-     "page": 6,
-     "page_off": 163,
-     "len": 1,
-     "bytes": "17"
-    }
-   ],
-   "stock_fixup_sites_inside": [],
-   "precheck_note": "precheck stock_old against runtime bytes before write"
-  },
-  {
-   "kind": "code",
-   "file_off": 5087,
-   "len": 1,
-   "label": "getKeyEx SSL maxStack+1",
-   "src": "m1",
-   "stock_old": "16",
-   "new": "17",
-   "chunks": [
-    {
-     "kind": "code",
-     "file_off": 5087,
-     "page": 1,
-     "page_off": 1391,
-     "len": 1,
-     "bytes": "17"
-    }
-   ],
-   "stock_fixup_sites_inside": [],
-   "precheck_note": "precheck stock_old against runtime bytes before write"
-  },
-  {
-   "kind": "code",
-   "file_off": 9311,
-   "len": 1,
-   "label": "serverKeyExchange maxStack 7->8",
-   "src": "m1",
-   "stock_old": "07",
-   "new": "08",
-   "chunks": [
-    {
-     "kind": "code",
-     "file_off": 9311,
-     "page": 2,
-     "page_off": 1519,
-     "len": 1,
-     "bytes": "08"
-    }
-   ],
-   "stock_fixup_sites_inside": [],
-   "precheck_note": "precheck stock_old against runtime bytes before write"
-  },
-  {
-   "kind": "code",
-   "file_off": 28586,
-   "len": 1,
-   "label": "clientKeyExchange maxStack 2->9",
-   "src": "m1",
-   "stock_old": "02",
-   "new": "09",
-   "chunks": [
-    {
-     "kind": "code",
-     "file_off": 28586,
-     "page": 7,
-     "page_off": 314,
-     "len": 1,
-     "bytes": "09"
-    }
-   ],
-   "stock_fixup_sites_inside": [],
-   "precheck_note": "precheck stock_old against runtime bytes before write"
-  },
-  {
-   "kind": "code",
-   "file_off": 28584,
-   "len": 1,
-   "label": "clientKeyExchange maxLocals 5->7",
-   "src": "m1",
-   "stock_old": "05",
-   "new": "07",
-   "chunks": [
-    {
-     "kind": "code",
-     "file_off": 28584,
-     "page": 7,
-     "page_off": 312,
-     "len": 1,
-     "bytes": "07"
-    }
-   ],
-   "stock_fixup_sites_inside": [],
-   "precheck_note": "precheck stock_old against runtime bytes before write"
+   "precheck_note": "skip precheck bytes at stock_fixup_sites_inside (size=width)"
   },
   {
    "kind": "data",
    "file_off": 12840,
    "len": 10,
    "label": "item4 SHA256 digest-name literal (ldc 0x322c)",
-   "src": "m1",
    "stock_old": "360024d86e65742e7269",
    "new": "060024d8534841323536",
    "chunks": [
     {
-     "kind": "data",
      "file_off": 12840,
      "page": 3,
      "page_off": 1820,
@@ -894,26 +1620,24 @@
   },
   {
    "kind": "data",
-   "file_off": 12900,
-   "len": 20,
+   "file_off": 12904,
+   "len": 16,
    "label": "item1 getPriority suite int[4] @.cod0x3268",
-   "src": "m1",
-   "stock_old": "330024d86e65742e72696d2e6465766963652e61",
-   "new": "330024d827c0000023c000003c0000002f000000",
+   "stock_old": "6e65742e72696d2e6465766963652e61",
+   "new": "27c0000023c000003c0000002f000000",
    "chunks": [
     {
-     "kind": "data",
-     "file_off": 12900,
+     "file_off": 12904,
      "page": 3,
-     "page_off": 1880,
-     "len": 20,
-     "bytes": "330024d827c0000023c000003c0000002f000000"
+     "page_off": 1884,
+     "len": 16,
+     "bytes": "27c0000023c000003c0000002f000000"
     }
    ],
    "stock_fixup_sites_inside": [],
    "precheck_note": "precheck stock_old against runtime bytes before write"
   }
  ],
- "n_writes": 36,
- "n_chunks": 37
+ "n_writes": 62,
+ "n_chunks": 63
 }

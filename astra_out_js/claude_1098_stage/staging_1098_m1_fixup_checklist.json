@@ -1,0 +1,254 @@
+{
+ "meta": {
+  "target": "m1",
+  "note": "Every hole is a placeholder (0xff bytes) left in the final cod inside a modified code range; the stock loader resolved stock sites of the same member/classref at load. RAM staging reads the donor operand bytes from the live stock module and writes them to the hole.",
+  "rule": "runtime_write.hole_bytes = runtime_read.donor_bytes (width from table: routine/static=4, virtual/classCode=2)",
+  "S_default": "0x190",
+  "D_default": "0x4f4"
+ },
+ "sites": [
+  {
+   "site": 16445,
+   "width": 2,
+   "table": "virtualRoutineFixups",
+   "role": "M1 virtual readUnsignedByte",
+   "final_placeholder_bytes": "ffff",
+   "opcode_byte_in_final": "0x01",
+   "ref_or_cref": "065b8e2659480948",
+   "page": 4,
+   "page_off": 461,
+   "donor_candidates": [
+    8431,
+    8615,
+    9428,
+    9434,
+    9455,
+    9462,
+    9682,
+    9688
+   ],
+   "donor_off": 8431
+  },
+  {
+   "site": 16451,
+   "width": 2,
+   "table": "virtualRoutineFixups",
+   "role": "M1 virtual readUnsignedByte",
+   "final_placeholder_bytes": "ffff",
+   "opcode_byte_in_final": "0x01",
+   "ref_or_cref": "065b8e2659480948",
+   "page": 4,
+   "page_off": 467,
+   "donor_candidates": [
+    8431,
+    8615,
+    9428,
+    9434,
+    9455,
+    9462,
+    9682,
+    9688
+   ],
+   "donor_off": 8431
+  },
+  {
+   "site": 16457,
+   "width": 2,
+   "table": "virtualRoutineFixups",
+   "role": "M1 virtual readUnsignedByte",
+   "final_placeholder_bytes": "ffff",
+   "opcode_byte_in_final": "0x01",
+   "ref_or_cref": "065b8e2659480948",
+   "page": 4,
+   "page_off": 473,
+   "donor_candidates": [
+    8431,
+    8615,
+    9428,
+    9434,
+    9455,
+    9462,
+    9682,
+    9688
+   ],
+   "donor_off": 8431
+  },
+  {
+   "site": 16463,
+   "width": 2,
+   "table": "virtualRoutineFixups",
+   "role": "M1 virtual readUnsignedByte",
+   "final_placeholder_bytes": "ffff",
+   "opcode_byte_in_final": "0x01",
+   "ref_or_cref": "065b8e2659480948",
+   "page": 4,
+   "page_off": 479,
+   "donor_candidates": [
+    8431,
+    8615,
+    9428,
+    9434,
+    9455,
+    9462,
+    9682,
+    9688
+   ],
+   "donor_off": 8431
+  },
+  {
+   "site": 16474,
+   "width": 2,
+   "table": "virtualRoutineFixups",
+   "role": "M1 virtual readFully",
+   "final_placeholder_bytes": "ffff",
+   "opcode_byte_in_final": "0x01",
+   "ref_or_cref": "065b78269d4b0548",
+   "page": 4,
+   "page_off": 490,
+   "donor_candidates": [
+    8421,
+    8442,
+    8821,
+    9118,
+    9166,
+    9450,
+    9483,
+    9503
+   ],
+   "donor_off": 8421
+  },
+  {
+   "site": 16482,
+   "width": 2,
+   "table": "classCodeFixups",
+   "role": "M1 classref String(ske)",
+   "final_placeholder_bytes": "ffff",
+   "opcode_byte_in_final": "0xb9",
+   "ref_or_cref": 23142,
+   "page": 4,
+   "page_off": 498,
+   "donor_candidates": [
+    10941,
+    16012,
+    16057,
+    16099,
+    16137,
+    17180,
+    27845,
+    27908
+   ],
+   "donor_off": 10941
+  },
+  {
+   "site": 48746,
+   "width": 2,
+   "table": "classCodeFixups",
+   "role": "M1 classref DataBuffer",
+   "final_placeholder_bytes": "ffff",
+   "opcode_byte_in_final": "0xb9",
+   "ref_or_cref": 23302,
+   "page": 11,
+   "page_off": 4090,
+   "donor_candidates": [
+    7583,
+    10692,
+    11473,
+    11872,
+    12540,
+    14224,
+    14354,
+    14802
+   ],
+   "donor_off": 7583
+  },
+  {
+   "site": 48759,
+   "width": 2,
+   "table": "virtualRoutineFixups",
+   "role": "M1 virtual write(int)",
+   "final_placeholder_bytes": "ffff",
+   "opcode_byte_in_final": "0x01",
+   "ref_or_cref": "065b29276f4b0548",
+   "page": 12,
+   "page_off": 7,
+   "donor_candidates": [
+    7595,
+    10705,
+    11486,
+    11885,
+    12553,
+    28654,
+    28791,
+    29193
+   ],
+   "donor_off": 7595
+  },
+  {
+   "site": 48774,
+   "width": 2,
+   "table": "classCodeFixups",
+   "role": "M1 classref String(cke)",
+   "final_placeholder_bytes": "ffff",
+   "opcode_byte_in_final": "0xb9",
+   "ref_or_cref": 23142,
+   "page": 12,
+   "page_off": 22,
+   "donor_candidates": [
+    10941,
+    16012,
+    16057,
+    16099,
+    16137,
+    17180,
+    27845,
+    27908
+   ],
+   "donor_off": 10941
+  },
+  {
+   "site": 48891,
+   "width": 2,
+   "table": "virtualRoutineFixups",
+   "role": "M1 virtual write(int)",
+   "final_placeholder_bytes": "ffff",
+   "opcode_byte_in_final": "0x01",
+   "ref_or_cref": "065b29276f4b0548",
+   "page": 12,
+   "page_off": 139,
+   "donor_candidates": [
+    7595,
+    10705,
+    11486,
+    11885,
+    12553,
+    28654,
+    28791,
+    29193
+   ],
+   "donor_off": 7595
+  },
+  {
+   "site": 48898,
+   "width": 2,
+   "table": "virtualRoutineFixups",
+   "role": "M1 virtual write(byte[])",
+   "final_placeholder_bytes": "ffff",
+   "opcode_byte_in_final": "0x01",
+   "ref_or_cref": "065b29279d4b0548",
+   "page": 12,
+   "page_off": 146,
+   "donor_candidates": [
+    7625,
+    8042,
+    8070,
+    8087,
+    8150,
+    11544,
+    11626,
+    11731
+   ],
+   "donor_off": 7625
+  }
+ ],
+ "count": 11
+}

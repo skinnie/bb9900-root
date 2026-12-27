@@ -9,12 +9,15 @@ Updated: 2026-12-27
 | 342 M1: ECDHE-RSA/ECDSA AES128-CBC-SHA256 | **Verified (staging, device)** | Run `R2158372`; retained in V12 run `R0702264` (:8464/:8465 + public OK) |
 | 342 fallback 003C / 002F | **Verified** | :8443 SNI and :8445 plain probes passed |
 | 342 M2: AES-128-GCM (`C02F`/`C02B`, optional `009C`) | **Verified (staging, cold boot)** | V12 + repo `reentry/start.sh` kit: fresh-boot run R0823061 passed all probes (GCM RSA/ECDSA, CBC RSA/ECDSA, Google/GitHub/Example/Wiki OK) |
-| 1098 M1 profile | In progress | Verified 1098 layout, cave strategy, keyex/ccs/ext partial; remaining token/import work in V7 |
+| 1098 M1 profile | Offline READY | `astra_out_js/claude_1098/crypto-10_1098_M1_patched.cod` sha256 `be26487a…070e`, 88/88 validator; device residuals remain |
+| 1098 M2/GCM port | Offline ported | `astra_out_js/claude_1098_m2/crypto-10_1098_M1M2_patched.cod` sha256 `eea307e4…7892`, 53/53 validator, BBVM oracles pass |
+| 1098 staging payload | Offline READY | `astra_out_js/claude_1098_stage/`: writes 62/63 chunks, 31 fixup holes, markers/PAT, calibrate/plan tools, 116/116 verify (M1+M2 and M1-only) |
+| 1098 signing / patched-OS re-audit | Offline complete | `astra_out_js/claude_1098_signing/`: 1098 secure gate + strict COD verifier; top live test = read ctx+0x70/78/79; report `astra_out_js/1098_NEXT_SESSION_REPORT.md` |
 | BoldPodcasts-Native / apps | Partial | Native app work continues separately; system Java TLS path inherits OS patches |
 
 ## Persistence / patching direction (2026-12-27)
 
-- **Patched OS:** blocked by verified boot-chain SFI verification and per-load COD signature re-verification; no offline re-sign (RIM keys unavailable). 1098 has the same gates. See `docs/PERSISTENCE_ROADMAP.md`.
+- **Patched OS:** still blocked by verified boot-chain SFI verification and full-content COD signatures; 1098 re-audit verified strict PKCS#1 v1.5 + secure gate `ctx+0x70/0x78`; new untested live path = read ctx flags + BORK debug commands 0x41/0x43 (only if ctx+0x70==0); SFI edge-case flash suite needs a spare 1098 handset. See `docs/PERSISTENCE_ROADMAP.md`, `astra_out_js/1098_NEXT_SESSION_REPORT.md`.
 - **On-device patching:** host `reentry/start.sh` kit verified fresh-boot; on-device `apps/reentry/` localhost server app prototype built (`apps/reentry/prebuilt/reentry.cod`) — pending one-time USB install + device test.
 - **Fallback:** host relay/proxy or new browser/app TLS library (`docs/NEW_BROWSER_REQUISITES_BBOS71.md`).
 
@@ -23,7 +26,7 @@ Updated: 2026-12-27
 1. Install and device-test the on-device `apps/reentry/reentry.cod` app (one-time USB install; then no host needed per boot).
 2. Test native system-path apps (email/Java `Connector.open`) on the patched 342 phone.
 3. Patched-OS direction stays research-only (BootROM/SFI verifier audit; do not flash 1098 until a recovery-safe bypass exists).
-4. 1098 profile + V12-equivalent GCM fix when a 1098 device/foothold is available.
+4. 1098: offline M1+M2 cod + staging payload ready; device bring-up (non-342 test 9900 on stock 1098, restore path first, browser/KGSL port + calibrate/stage) when hardware is available.
 5. Narrower certificate/trust path; confirm Cloudflare favicon probe (not blocking).
 
 ## Known limitations

@@ -1,85 +1,82 @@
 #!/usr/bin/env python3
-"""Emit a concrete flat RAM write plan from calibrated page bases.
+"""Emit a concrete flat RAM plan from calibrated page bases (target-aware).
 
-Inputs:
-  staging_1098_runtime_writes.json, staging_1098_fixup_checklist.json (this dir)
-  bases json produced by staging_1098_calibrate.py
-Output: plan json with ops in order:
-  1) prechecks: list of {addr, expect_hex, note}  (stock_old bytes; bytes listed in
-     stock_fixup_sites_inside are excluded because stock loader resolved them at load)
-  2) writes: list of {addr, bytes_hex, label}
-  3) donor_copies: list of {src_addr, dst_addr, len:2, label}  (read runtime donor operand -> write cave site)
-     applied AFTER cave writes; stage should verify all donor_candidates read the same 2 bytes.
-  4) flush_pages: code/data runtime page bases touched (D-cache/I-cache flush + MMU page remap as on 342).
+usage: staging_1098_emit_plan.py <bases.json> [out_plan.json] [--suffix <prefix>]
+Reads staging_1098_<suffix>runtime_writes.json + fixup_checklist.json.
+Order of operations encoded:
+  1) donor_reads   : read runtime operand bytes from stock donor sites BEFORE modifying the module
+  2) prechecks     : verify stock_old bytes (skip byte ranges in stock_fixup_sites_inside)
+  3) writes        : write final bytes (holes excluded)
+  4) donor_writes  : write donor values into the fixup holes (width 2 or 4)
+  5) flush_page_bases : pages to flush (D/I cache + TLB as on 342)
 """
-import json, sys
+import argparse, json, sys
 from pathlib import Path
 HERE = Path(__file__).resolve().parent
-CODE_START, DATA_START = 44, 53040
 
-def load_bases(path):
-    d = json.loads(Path(path).read_text())
+def main():
+    ap = argparse.ArgumentParser()
+    ap.add_argument('bases')
+    ap.add_argument('out', nargs='?')
+    ap.add_argument('--suffix', default='')
+    args = ap.parse_args()
+    d = json.loads(Path(args.bases).read_text())
     bases = {'code': {}, 'data': {}}
     for kind in ('code', 'data'):
         for pg, a in d['bases'][kind].items():
             bases[kind][int(pg)] = int(a, 16) if isinstance(a, str) else int(a)
-    return d, bases
-
-def main():
-    if len(sys.argv) < 2:
-        print('usage: staging_1098_emit_plan.py <bases.json> [out_plan.json]'); sys.exit(2)
-    d, bases = load_bases(sys.argv[1])
     S = int(d.get('code_shift', '0x190'), 16)
     D = int(d.get('data_shift', '0x4f4'), 16)
-    writes = json.loads((HERE / 'staging_1098_runtime_writes.json').read_text())
-    fixups = json.loads((HERE / 'staging_1098_fixup_checklist.json').read_text())
-    prechecks, wops, donors = [], [], []
+    writes = json.loads((HERE / ('staging_1098_%sruntime_writes.json' % args.suffix)).read_text())
+    fixups = json.loads((HERE / ('staging_1098_%sfixup_checklist.json' % args.suffix)).read_text())
+    def addr(kind, off):
+        sh = S if kind == 'code' else D
+        pg = (off + sh) >> 12; po = (off + sh) & 0xfff
+        base = bases[kind].get(pg)
+        if base is None: raise SystemExit('missing %s page %d base for off 0x%x' % (kind, pg, off))
+        return base + po
+    prechecks, wops = [], []
     for e in writes['writes']:
-        kind = e['kind']; sh = S if kind == 'code' else D
+        kind = e['kind']
+        old = bytes.fromhex(e['stock_old'])
         skip = set()
         for fi in e['stock_fixup_sites_inside']:
-            o = fi['site']
-            # conservative skip: 2 bytes at site (routine tables 4B: stock fixup site site..site+3)
-            skip.update(range(o - e['file_off'], o - e['file_off'] + 4))
-        old = bytes.fromhex(e['stock_old']); new = bytes.fromhex(e['new'])
+            o = fi['site'] - e['file_off']
+            skip.update(range(o, o + fi['width']))
         for ch in e['chunks']:
-            base = bases[kind].get(ch['page'])
-            if base is None:
-                raise SystemExit('missing %s page %d base' % (kind, ch['page']))
-            addr = base + ch['page_off']
-            # precheck chunk minus skip bytes
+            a = addr(kind, ch['file_off'])
             pre = []
             for i in range(ch['len']):
                 rel = (ch['file_off'] + i) - e['file_off']
                 if rel in skip: continue
-                pre.append({'addr': hex(addr + i), 'expect': '%02x' % old[rel]})
-            if pre:
-                prechecks.append({'label': e['label'], 'checks': pre})
-            wops.append({'addr': hex(addr), 'bytes_hex': ch['bytes'],
-                         'label': e['label'], 'kind': kind, 'page': ch['page'],
-                         'file_off': hex(ch['file_off'])})
-    for fs in fixups['sites']:
-        sh = S
-        def at(off):
-            pg = (off + sh) >> 12; po = (off + sh) & 0xfff
-            base = bases['code'].get(pg)
-            if base is None: raise SystemExit('missing code page %d for fixup donor/dst' % pg)
-            return base + po
-        donors.append({'dst_addr': hex(at(fs['site'])), 'candidate_src_addrs': [hex(at(c)) for c in fs['donor_candidates']],
-                       'len': 2, 'label': '%s [%s]' % (fs['semantic'], fs['table'])})
-    pages = set()
-    for w in wops:
-        pages.add((w['kind'], w['page']))
+                pre.append({'addr': hex(a + i), 'expect': '%02x' % old[rel]})
+            if pre: prechecks.append({'label': e['label'], 'checks': pre})
+            wops.append({'addr': hex(a), 'bytes_hex': ch['bytes'], 'label': e['label'],
+                         'kind': kind, 'page': ch['page'], 'file_off': hex(ch['file_off'])})
+    donor_reads, donor_writes = [], []
+    for i, h in enumerate(fixups['sites']):
+        if not h['donor_candidates']: raise SystemExit('hole 0x%x has no donor candidates' % h['site'])
+        donor_reads.append({'id': 'H%d' % i, 'role': h['role'], 'len': h['width'],
+                            'src_candidate_addrs': [hex(addr('code', c)) for c in h['donor_candidates']],
+                            'dst_hole_addr': hex(addr('code', h['site']))})
+        donor_writes.append({'id': 'H%d' % i, 'dst_addr': hex(addr('code', h['site'])),
+                             'len': h['width'], 'role': h['role']})
+    pages = {(w['kind'], w['page']) for w in wops}
     flush = sorted(hex(bases[k][p]) for k, p in pages)
-    plan = {'code_shift': hex(S), 'data_shift': hex(D),
-            'prechecks': prechecks, 'writes': wops, 'donor_copies': donors, 'flush_page_bases': flush,
-            'n_precheck_groups': len(prechecks), 'n_precheck_bytes': sum(len(p['checks']) for p in prechecks),
-            'n_writes': len(wops), 'n_donor_copies': len(donors)}
+    plan = {
+        'target': writes['meta']['target'], 'final_sha256': writes['meta']['final_sha256'],
+        'code_shift': hex(S), 'data_shift': hex(D),
+        'donor_reads': donor_reads, 'prechecks': prechecks, 'writes': wops,
+        'donor_writes': donor_writes, 'flush_page_bases': flush,
+        'n_precheck_groups': len(prechecks),
+        'n_precheck_bytes': sum(len(p['checks']) for p in prechecks),
+        'n_writes': len(wops), 'n_donor_holes': len(donor_writes),
+        'rule': 'execute donor_reads first (before writes); donor_reads candidate addresses must all agree',
+    }
     js = json.dumps(plan, indent=1)
-    if len(sys.argv) > 2:
-        Path(sys.argv[2]).write_text(js)
-    print('precheck bytes %d, writes %d, donor_copies %d, flush pages %d' % (
-        plan['n_precheck_bytes'], plan['n_writes'], plan['n_donor_copies'], len(flush)))
+    if args.out: Path(args.out).write_text(js)
+    print('target=%s precheck_bytes=%d writes=%d donor_holes=%d flush_pages=%d' % (
+        plan['target'], plan['n_precheck_bytes'], plan['n_writes'], plan['n_donor_holes'], len(flush)))
 
 if __name__ == '__main__':
     main()
