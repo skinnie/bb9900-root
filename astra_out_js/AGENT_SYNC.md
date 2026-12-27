@@ -3011,3 +3011,8 @@ device/git edits; watcher not armed.
 - Added `reentry/deps.py`: detects Linux distro/macOS/Windows, checks Python/Tkinter/OpenSSL/Git, builds install plan per package manager (apt/dnf/pacman/zypper/apk via pkexec; macOS brew/xcode-select; Windows winget/choco) and runs/logs installs. CLI: `python3 deps.py check|install`.
 - `kit.find_openssl()` searches common Git-for-Windows/Homebrew paths so first-run certs work without refreshing PATH.
 - GUI: requirements line in Quick steps + "System check" card showing OS + tool status; "Install missing" / "Check again" buttons with confirmation dialog and background install; fixed thread-safe result polling. Launchers show Python/Tk install hints and Windows start.bat prints python.org/Git links if Python missing. README updated; tested real check (all present), simulated missing+install flow, theme switches; GUI restarted.
+
+
+### [2026-12-27 23:05 UTC] OPENCODE: rewrite root README for normal users; document app HTTPS scope
+- Rewrote root `README.md` as an average-Joe first-stop guide: what it does, requirements, Windows/macOS/Linux launch table, in-app System check/Install missing steps, phone steps, optional autostart, "Which apps work?" table, troubleshooting, and condensed research status below.
+- Documented clearly that the RAM patch covers stock Browser + system Java HTTPS apps (BoldPodcasts) but not apps bundling their own TLS/network stack (Opera Mini, Hyperion, similar); added same section to `reentry/README.md`.

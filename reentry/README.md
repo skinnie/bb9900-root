@@ -160,6 +160,19 @@ do **not** need to reboot after the verify stage; the browser process stays patc
 until you close/restart it or reboot. If you reboot, run the same phone step again
 (no computer changes needed; the kit keeps logs/certs).
 
+## Which apps work (important)
+
+- **Stock BlackBerry Browser:** works after `/reentry` (the RAM patch lives in the
+  Browser process).
+- **Apps using the system Java HTTPS path** (for example BoldPodcasts): inherit the
+  patch and can load TLS 1.2 feeds/APIs.
+- **Apps with their own TLS or network stack** (Opera Mini, Hyperion and similar):
+  **not fixed by this kit.** They do not use the patched stock Browser/system TLS path,
+  so they can still show no internet/connection errors. If such an app fails even on
+  plain `http://` sites, also check its permissions under **Options → Device →
+  Application Management → (app) → Edit Permissions → Connections** (allow Wi-Fi) and
+  its own network/proxy settings.
+
 ## Troubleshooting
 
 - **`ERROR: ports already in use`** — another staging server or kit is already running.
