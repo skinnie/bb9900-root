@@ -2952,3 +2952,8 @@ device/git edits; watcher not armed.
 - `start_1098.sh` starts reentry local TLS test servers + `dyn_server_1098.py` on 8080 (bash -n OK; not executed; needs reentry/certs).
 - Generated cipher stub (452 ARM words) disassembled with capstone: clean decode, all branch targets in-bounds, donor copy loop encodings verified (ldr/str + ldrh/strh width 2/4 loop from DBUF+0x15000 table).
 - Offline pipeline complete; remaining = device-only validation (needs non-342 1098 handset + restore).
+
+### [2026-12-27 16:20 UTC] OPENCODE (1098 session): offline-predicted 1098 first-contact checks + expectations bundle
+- Added `astra_out_js/claude_1098_exploit/1098_DEVICE_EXPECTATIONS.json` (`build_1098_device_expectations.py`) and `1098_FIRST_CONTACT_CHECKS.md`:
+  device identity/module hash checks, safe browser sort UAF/reclaim probe hints, scan/cipher expected fingerprints/status/sizes/logs, abort-failure triage order, optional read-only ctx+0x70/78/79 signing hint, offline comparison map.
+- No hardware attached/used; all checks are planned for later non-342 1098 handset.
