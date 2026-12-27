@@ -38,3 +38,10 @@ Updated: 2026-12-27
 - Current trust patch broadens certificate validation; don't use for sensitive logins until narrowed.
 
 Detailed chronological log: [astra_out_js/AGENT_SYNC.md](astra_out_js/AGENT_SYNC.md).
+
+## 1098 offline exploit constants (2026-12-27)
+
+- Browser/JSC/OWK/mod3 verified same codebase/bug across 342 and 1098 (`astra_out_js/1098_BROWSER_FEASIBILITY_2026-12-27.md`).
+- 1098 exploit constants + KGSL wrappers + kernel `/dev/null` read slot derived offline:
+  `astra_out_js/claude_1098_exploit/1098_EXPLOIT_CONSTANTS.md` / `.json` (reproducible script).
+- Adapted 342-stage template scaffold in `astra_out_js/claude_1098_exploit/templates_1098/` (not device-tested; see README for remaining 1098 server/write-flow integration).

@@ -55,3 +55,18 @@ The injection-primitive risk drops from "medium/main unknown" to "same bug/chain
 1098 KGSL/kernel constants needed". This significantly raises the odds of PC-assisted M1/M2 RAM
 staging on 1098 once a handset is available; the remaining unknowns are the 1098 KGSL wrapper/kernel
 addresses (partly derivable offline from the 1098 OWK/mod3 and kernel image, final confirmation on device).
+
+## Addendum (same day): remaining 1098 exploit constants derived offline
+
+`astra_out_js/claude_1098_exploit/derive_1098_exploit_constants.py` -> `1098_EXPLOIT_CONSTANTS.json`
+(all checks true) + `1098_EXPLOIT_CONSTANTS.md`:
+- OWK KGSL wrappers shifted -0x420: driver_enter `0x1a69ed` -> **`0x1a65cd`**; device_start `0x1a6ad3` ->
+  **`0x1a66b3`**; sharedmem_alloc `0x1a7401` -> **`0x1a6fe1`**; sharedmem_read `0x1a77cd` -> **`0x1a73ad`**;
+  sharedmem_write `0x1a7851` -> **`0x1a7431`** (mnemonic sequences match 51-55/55-55).
+- 1098 kernel `/dev/null` extra file-ops pointer from SFI device table `0x4be3948c` -> read slot
+  **`0x4be39494`** (342 `0x4be375f4` -> `0x4be375fc`; same file_ops layout).
+- 1098 OWK syscall trampoline numbers unchanged (open 0x5f @0x25f818, read 0x48 @0x25f824, close 0x5a
+  @0x25f808, mprotect 0x3d @0x25f7f8).
+- Mechanically adapted scaffold templates: `claude_1098_exploit/templates_1098/` (constant substitutions,
+  saved-slot restore, 9-marker 1098 scan PAT, scanner stub 278 <= 360 instructions). Remaining manual pieces
+  (1098 server/calibration flow + staging-write integration) are listed in `templates_1098/README.md`.

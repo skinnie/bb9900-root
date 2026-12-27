@@ -14,7 +14,8 @@ continue offline-only now (M2 port, signing re-audit, emulator/simulator later),
 | 1098 M2/GCM offline port | 100% offline | **NEW**: `eea307e4…` M1+M2 cod, 53/53 validator, BBVM oracles pass |
 | 1098 RAM-staging offline payload | 100% offline | **NEW**: write tables, markers/PAT, fixup-hole checklist, calibrate/emit-plan, stage configs; 116/116 verify (M1 and M1+M2) |
 | 1098 signing / patched-OS re-audit | offline complete | **NEW**: 1098 SFI secure gate verified, COD verifier strictness verified; candidate tests ranked |
-| 1098 device bring-up | 0% | blocked on non-342 1098 handset + browser→KGSL constants |
+| 1098 browser exploit constants offline | 100% offline | **NEW**: constants derived (`claude_1098_exploit/`): JSC vtable, OWK gadget, reprotectRegion, KGSL wrappers, `/dev/null` read slot; adapted template scaffold (not device-tested); remaining: 1098 server/write-flow integration + handset |
+| 1098 device bring-up | 0% | blocked on non-342 1098 handset |
 | App/integration | 35% | on-device `/reentry` prototype installed on 342 pending icon test |
 
 **Next concrete milestone ETA**: 1098 device bring-up once a test handset + restore path exist (~1–3 days

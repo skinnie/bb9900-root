@@ -2932,3 +2932,11 @@ device/git edits; watcher not armed.
   - Sampled verbatim code: OWK ~76%, mod3(EGL/KGSL) ~76%, JSC ~43% (shifted/rebuilt), NFC ~51%.
 - Remaining 1098 port work: remap OWK KGSL wrappers (342 driver_enter `0x1a69ed`, device_start `0x1a6ad3`, sharedmem_alloc `0x1a7401`, read `0x1a77cd`, write `0x1a7851`) and 342 kernel/VFS self-test addresses (`0x4be375fc`/`0x4a1fa945`/`0x4be2bd78`) to 1098 equivalents; no new browser bug needed.
 - Feasibility updated: injection-primitive risk reduced (same bug/chain, address remap + KGSL/kernel constants).
+
+### [2026-12-27 14:05 UTC] OPENCODE (1098 session): remaining 1098 exploit/KGSL/kernel constants derived offline + adapted scaffold templates
+- `astra_out_js/claude_1098_exploit/derive_1098_exploit_constants.py` -> `1098_EXPLOIT_CONSTANTS.json/.md` (all checks true):
+  - OWK KGSL wrappers 342->1098 shifted -0x420: driver_enter 0x1a69ed->0x1a65cd, device_start 0x1a6ad3->0x1a66b3, sharedmem_alloc 0x1a7401->0x1a6fe1, sharedmem_read 0x1a77cd->0x1a73ad, sharedmem_write 0x1a7851->0x1a7431 (mnemonic match 51-55/55-55).
+  - 1098 kernel `/dev/null` extra fileops ptr 0x4be3948c (SFI device table entry 0x30fc388, same layout as 342 0x4be375f4) -> read slot **0x4be39494** (342 0x4be375fc); H1 ptr maps into kernel text region.
+  - JSC vtable 0xd4cb68; OWK gadget 0x39ed14/0x39ed15; reprotectRegion 0x6542fc/0x6542fd (fingerprint word2 0x181cf240, calls OWK stub 0x25f7f8); OWK syscall numbers unchanged (open 0x5f/read 0x48/close 0x5a/mprotect 0x3d).
+- `port_342_templates_to_1098.py` -> `templates_1098/` adapted copies of stage_scan/baseline/encdec/snitrust/cipher (constants substituted, restored read slot from saved RES slot8 instead of 0x4a1fa945, markers mapped to 0x4be3948c/90, scan PAT 9 primary markers for code 1,2,4,5,6,7,11,12 + data 3; scanner stub 278<=360 instr; token-substituted JS syntax OK). NOT device-tested; remaining work: 1098 server/calibration + combined 62-write/31-hole staging flow integration; see README.
+- Report updated `1098_BROWSER_FEASIBILITY_2026-12-27.md` addendum + `1098_NEXT_SESSION_REPORT.md` progress.
