@@ -2987,3 +2987,7 @@ device/git edits; watcher not armed.
 ### [2026-12-27 21:40 UTC] OPENCODE: BB 9900 icon + responsive resizable GUI
 - Added `reentry/icon.png` (512x512) and `reentry/icon_256.png` (Material-style BB 9900 phone with keyboard, TLS 1.2 lock screen); desktop/app launchers now use `Icon=$HERE/icon.png`; Tk window iconphoto set from icon.png.
 - Fixed resizing: window minsize reduced to 720x540, resizable enabled, content wrapped in scrollable Canvas with dynamic wraplength on resize. Tested programmatic resizes 720x540 / 1000x800 / 820x680 and icon load; GUI restarted on desktop.
+
+
+### [2026-12-27 21:50 UTC] OPENCODE: use BlackBerry TimeSync icon for reentry GUI/launcher
+- Replaced generated icon with existing `/home/skinnie/.local/share/icons/hicolor/256x256/apps/bb-timesync.png` (same sha256 as bb-timesync/icon_256.png `147e7292…`), copied to `reentry/icon.png` + `reentry/icon_256.png`; re-ran installer (desktop/app launchers point to icon.png) and restarted GUI.
