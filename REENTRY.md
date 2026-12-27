@@ -80,13 +80,17 @@ It listens on `0.0.0.0:8080` (set `PORT=...` to change). Check it is reachable:
 - Certificate validation is bypassed for the session (`verifyServerCertificate`
   `0e 22 → 0e 1f`); treat the connection as untrusted. Modern root store / narrowed
   trust is future work.
-- Apps using the system Java ME `Connector.open("https://...")` / `HttpConnection`
-  path inherit the patches (checked with BoldPodcasts-WiFi and a local TLS 1.2
-  `AES128-SHA256` self-signed RSS feed; ECDHE now works on the same system path).
-  Apps bundling their own TLS stack (BouncyCastle/miniTLS/OpenSSL) are unaffected.
-  Stock Email uses the system path per static audit but is not device-tested.
-- Podcast feeds / audio URLs that are HTTPS-only and require TLS 1.3 may still fail;
-  TLS 1.2 AES-GCM hosts now work through the same system path.
+- **Browser-process only (corrected 2026-12-27):** the `/reentry` RAM patch is applied
+  inside the stock BlackBerry Browser process and does **not** patch other apps.
+  Device tests show Hyperion Browser Direct mode and Opera Mini still fail modern
+  HTTPS after `/reentry`. BoldPodcasts 0.5.x works independently because it bundles
+  BoldHTTPS/BouncyCastle TLS over a Wi-Fi socket (no OS patch needed). Earlier
+  `BoldPodcasts-WiFi` inheritance note referred to an older build/test and is not a
+  current system-wide capability. Stock Email is expected to use the old OS stack in
+  its own process; not fixed/not device-tested.
+- Podcast feeds / audio URLs that are HTTPS-only and require TLS 1.3 may still fail in
+  apps; TLS 1.2 AES-GCM hosts work in the patched stock Browser and in BoldPodcasts's
+  bundled client.
 - One-page sequential patching (`stage_seq.js`) is abandoned: the JS type-confusion alias
   makes post-trigger re-arm (`B[15000]`/`writeDB`) corrupt C's butterfly pointer
   (`CLAUDE_REARM_CRASH3_AUDIT.md`). Use the stable multi-stage flow above (~6–10 reopens).

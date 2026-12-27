@@ -13,7 +13,7 @@ Updated: 2026-12-27
 | 1098 M2/GCM port | Offline ported | `astra_out_js/claude_1098_m2/crypto-10_1098_M1M2_patched.cod` sha256 `eea307e4…7892`, 53/53 validator, BBVM oracles pass |
 | 1098 staging payload | Offline READY | `astra_out_js/claude_1098_stage/`: writes 62/63 chunks, 31 fixup holes, markers/PAT, calibrate/plan tools, 116/116 verify (M1+M2 and M1-only) |
 | 1098 signing / patched-OS re-audit | Offline complete | `astra_out_js/claude_1098_signing/`: 1098 secure gate + strict COD verifier; top live test = read ctx+0x70/78/79; report `astra_out_js/1098_NEXT_SESSION_REPORT.md` |
-| BoldPodcasts-Native / apps | Partial | Native app work continues separately; system Java TLS path inherits OS patches |
+| BoldPodcasts-Native / apps | Partial | BoldPodcasts 0.5.x uses bundled BoldHTTPS independently; `/reentry` RAM patch covers stock Browser process only |
 
 ## Persistence / patching direction (2026-12-27)
 

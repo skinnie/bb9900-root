@@ -3,9 +3,14 @@
 Practical, PC-assisted HTTPS/TLS 1.2 for the **BlackBerry Bold 9900 (OS 7.1.0.342)**.
 
 The stock BlackBerry Browser on OS 7.1 is too old for most modern HTTPS sites. This kit
-applies an in-memory TLS 1.2 patch through the phone's own Browser, so it can load modern
-HTTPS sites and native apps that use the system HTTPS path. Nothing is flashed and no app
-has to be installed on the phone.
+applies an in-memory TLS 1.2 patch inside the phone's own stock Browser process, so that
+Browser can load modern HTTPS sites. Nothing is flashed and no app has to be installed
+on the phone.
+
+**Important scope:** the patch lives only in the stock Browser process. It does **not**
+change the OS or other apps. BoldPodcasts works independently because it bundles its
+own HTTPS library inside the app; Hyperion, Opera Mini and other apps keep using the
+old unpatched OS/own network stack unless they are rebuilt or a true OS-wide patch exists.
 
 > **Important:** the patch lives in RAM only — nothing is flashed or written to the
 > phone's system files. After a phone reboot or Browser restart, open the Browser
@@ -94,20 +99,21 @@ with the same command plus `--remove` (`-Remove` on Windows).
 
 ## Which apps work?
 
-| App type | HTTPS after `/reentry`? | Why |
+| App | HTTPS after `/reentry`? | Why |
 |---|---|---|
-| **Stock BlackBerry Browser** | **Yes** | The RAM patch is applied inside the Browser process |
-| **Apps using the system Java HTTPS path** (e.g. BoldPodcasts) | **Yes** | They use the patched system Java `Connector.open("https://...")` path |
-| **Hyperion Browser — Direct mode** | **Yes, if connection is set to Wi-Fi** | Its Direct mode uses the system `Connector.open("https://...")` path; set in-app **C → Connection → Wi-Fi** and allow Wi-Fi in app permissions. Its **Web mode** uses an external relay service and may not work. |
-| **Apps with their own TLS/network stack or relay service** (Opera Mini and similar) | **No** | They do not use the patched stock Browser/system TLS path; Opera Mini talks to its own proxy service with its own protocol |
+| **Stock BlackBerry Browser** | **Yes** | The RAM patch is applied inside the stock Browser process |
+| **BoldPodcasts 0.5.x** | **Yes, independently** | Bundles its own BoldHTTPS/BouncyCastle TLS client over a Wi-Fi socket; works with or without `/reentry` |
+| **Hyperion Browser — Direct mode** | **No for modern HTTPS** | Uses the old OS `Connector.open(...)` stack in its own process, which `/reentry` does not patch. Plain HTTP should still work if its Wi-Fi permission is allowed and **C → Connection → Wi-Fi** is selected. **Web mode** uses an external relay and may not work either. |
+| **Opera Mini and similar apps** | **No** | Opera Mini uses its own proxy service/protocol/network stack; the kit does not patch it |
+| **Stock Email / other native apps** | **Not fixed** | They run in their own processes and do not receive the Browser-only RAM patch (not device-tested) |
 
-The kit patches the phone's stock HTTPS path only. It does **not** modify third-party apps
-that bundle their own TLS library, proxy service or protocol. If an app fails even on
-plain `http://` sites, check its in-app connection setting (prefer **Wi-Fi**) and its
+The kit patches **only the stock Browser process**. It does **not** modify the OS or other
+apps' memory, and it does not bundle a TLS library into other apps. If an app fails even
+on plain `http://` sites, check its in-app connection setting (prefer **Wi-Fi**) and its
 permissions under **Options → Device → Application Management → (app) → Edit
-Permissions → Connections** (allow Wi-Fi).
-
-The stock **Email** app is expected to use the system path but has not been device-tested.
+Permissions → Connections** (allow Wi-Fi). Otherwise, fixing other apps requires
+integrating a TLS client like BoldHTTPS into that app (if source is available) or a true
+OS-wide persistence solution.
 
 ---
 
@@ -124,17 +130,15 @@ The stock **Email** app is expected to use the system path but has not been devi
   during the same run — use the plain bookmark link instead.
 - **Certificate warning:** accept/continue; validation is bypassed for the patched
   session only.
-- **Hyperion Browser shows "Direct HTTPS failed":** open Hyperion → **C** (Connection) →
-  **Wi-Fi** (not Mobile data / Device default), allow Wi-Fi permission for the app
-  (**Options → Device → Application Management → Hyperion Browser → Edit Permissions →
-  Connections → Wi-Fi = Allow**), and retry in **Direct** mode. **Web mode** goes through
-  an external relay and may fail. Diagnostic: with the PC kit running, open the plain
-  HTTP URL `http://<PC-IP>:8080/` in Hyperion Direct. If that also fails, it is a
-  transport/permission problem, not TLS. If plain HTTP works but HTTPS fails, note the
-  exact error text.
-- **Opera Mini / other apps still offline:** they use their own proxy/TLS stack or
-  connection type; the stock-Browser patch cannot fix them. Try their Wi-Fi/network
-  setting and app Wi-Fi permission first.
+- **Hyperion Browser shows "Direct HTTPS failed":** its Direct mode uses the old OS
+  HTTPS stack in its own process, which `/reentry` does not patch — modern HTTPS will
+  still fail there. Plain HTTP should still work: select **C → Connection → Wi-Fi**
+  and allow Wi-Fi permission (**Options → Device → Application Management → Hyperion
+  Browser → Edit Permissions → Connections → Wi-Fi = Allow**). Its **Web mode** uses an
+  external relay and may fail too.
+- **Opera Mini / other apps still offline:** the Browser-only patch does not touch
+  them. Opera Mini uses its own proxy/protocol; other apps use their own or the old OS
+  stack. Try their Wi-Fi/network setting and app Wi-Fi permission first.
 - **Wrong phone OS:** verified only on **7.1.0.342**. Do not use on OS 1098 or other
   builds until a matching profile is released.
 - **Heavy modern sites:** may complete the TLS handshake but render badly; the old

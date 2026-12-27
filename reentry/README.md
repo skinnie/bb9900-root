@@ -162,19 +162,18 @@ until you close/restart it or reboot. If you reboot, run the same phone step aga
 
 ## Which apps work (important)
 
-- **Stock BlackBerry Browser:** works after `/reentry` (the RAM patch lives in the
+- **Stock BlackBerry Browser:** works after `/reentry` (the RAM patch lives only in the
   Browser process).
-- **Apps using the system Java HTTPS path** (for example BoldPodcasts): inherit the
-  patch and can load TLS 1.2 feeds/APIs.
-- **Hyperion Browser (Direct mode):** uses system `Connector.open`; it should inherit
-  the patch when its in-app **C → Connection** is set to **Wi-Fi** and Wi-Fi permission
-  is allowed. Its **Web mode** uses an external relay service and can fail.
-- **Apps with their own TLS stack or relay service** (Opera Mini and similar): **not
-  fixed by this kit.** They do not use the patched stock Browser/system TLS path, so
-  they can still show no internet/connection errors. If such an app fails even on
-  plain `http://` sites, also check its permissions under **Options → Device →
-  Application Management → (app) → Edit Permissions → Connections** (allow Wi-Fi) and
-  its own network/proxy settings.
+- **BoldPodcasts 0.5.x:** works independently because it bundles its own
+  BoldHTTPS/BouncyCastle TLS client over a Wi-Fi socket; it does not need `/reentry`.
+- **Hyperion Browser (Direct mode):** uses the old OS `Connector.open` stack in its own
+  process, which `/reentry` does **not** patch. Modern HTTPS will still fail there;
+  plain HTTP should work if its in-app **C → Connection** is set to **Wi-Fi** and Wi-Fi
+  permission is allowed. Its **Web mode** uses an external relay and can fail.
+- **Opera Mini and similar apps:** **not fixed by this kit.** They use their own
+  proxy/TLS/network stack, so they can still show no internet/connection errors. Check
+  the app's Wi-Fi permission and network settings first; otherwise they need an
+  app-local TLS library or a true OS-wide patch.
 
 ## Troubleshooting
 

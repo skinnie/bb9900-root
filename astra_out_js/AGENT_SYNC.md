@@ -3020,3 +3020,8 @@ device/git edits; watcher not armed.
 
 ### [2026-12-27 23:25 UTC] OPENCODE: correct Hyperion/Opera docs with app-specific transport guidance
 - Based on decompiled HyperionBrowser 1.2.1: Direct mode uses system `Connector.open(url + route, READ_WRITE, true)` with route Wi-Fi (`;interface=wifi`), Mobile TCP (`;deviceside=true`), or Device default; Web mode uses HTTP relay `appstore.lodestarnetworks.co.uk/hb/v1/`. Updated root `README.md` and `reentry/README.md`: Hyperion Direct can inherit patch if Connection=Wi-Fi + Wi-Fi permission allowed; Web mode relay may fail; Opera Mini/own-stack apps still not covered.
+
+
+### [2026-12-27 23:55 UTC] OPENCODE: correct scope — /reentry patch is Browser-process-only; BoldPodcasts bundles BoldHTTPS
+- User reports Hyperion Direct, Opera Mini and other apps still have no HTTPS after /reentry. Root cause: the RAM patch only modifies the stock Browser process; it is not system-wide. Hyperion Direct uses the old OS `Connector.open` stack in its own process; Opera Mini uses its own proxy/stack. BoldPodcasts 0.5.x works independently because it bundles BoldHTTPS/SocketTLS/BouncyCastle over a Wi-Fi socket (README: "No OS patch... needed"). Earlier BoldPodcasts inheritance note was from older 0.4.2 test and is not current behavior.
+- Updated README.md, reentry/README.md, REENTRY.md, STATUS.md, FINDINGS_2026-12-24.md to correct scope and app table; added diagnostic note (plain HTTP local test to separate transport/permission from TLS). Phone/system is not damaged; RAM-only patch never touched flash/other apps.
