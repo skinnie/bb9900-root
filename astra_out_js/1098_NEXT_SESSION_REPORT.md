@@ -77,7 +77,7 @@ system-wide goal: depends on that + whether patched-OS/signing route opens (rese
   SHA1(file[0:0x14b58])` over header+code+data. **Verifier strictness (addendum)**: RSA path 0x40260370 is
   strict canonical PKCS#1 v1.5 (`00 01`, FF run, `00`, remaining length exactly 0x14 raw SHA-1 or 0x23
   DigestInfo-prefix+hash, exact compare) → no e=3 Bleichenbacher laxness; re-sign/forgery stays DEAD.
-- Ranked hypotheses: (1) live read ctx+0x70/0x78/0x79 then BORK 0x41/0x43 if ctx+0x70==0; (2) 1098 SFI
+- Ranked hypotheses: (1) live read ctx+0x70/0x78/0x79 then BORK 0x41/0x43 if ctx+0x70==0 — **342 live re-challenge 2026-12-27 resolved this: ctx+0x70=1, ctx+0x78=0, ctx+0x79=0, ctx+0x74=169; BORK 0x9A denied 0x71; volume dead (`PERSISTENCE_RECHALLENGE_2026-12-27.md`); 1098 read now confirmation only**; (2) 1098 SFI
   root-hash/signature-blob/not-signed/table-swap flash edge-case suite (spare 1098 only, one variable per
   test, stock autoloader recovery); (3) BootROM PSIRT 000036557 / Cellebrite RAMLoader piggyback; (4)
   Loader.exe host-skip (host-only; device WRITE_RAM_VERIFY/EXECUTE_RAM remains); (5) stripped-sig
