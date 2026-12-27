@@ -85,8 +85,7 @@ system-wide goal: depends on that + whether patched-OS/signing route opens (rese
 ## 4. Device prerequisites still missing
 
 - a non-342 BB 9900 test unit on stock 7.1.0.1098 (PL 5.1.0.705) with verified stock restore;
-- 1098 browser→KGSL chain constants (leak object/vtable, gadgets, KGSL ioctl offsets, syscall numbers,
-  TLB/descriptor install) — device-only derivation;
+- 1098 browser→KGSL chain constants: browser/JSC/OWK comparison done offline (`1098_BROWSER_FEASIBILITY_2026-12-27.md`): same `Array.prototype.sort` UAF and same gadget/trampoline structure in 1098, remapped vtable `0xd4cb68`, OWK gadget `0x39ed14`, reprotectRegion `0x6542fc`, OWK mprotect stub `0x25f7f8`; still need 1098 OWK KGSL wrapper entries (`driver_enter` etc.) and 1098 kernel/VFS addresses (offline/device) + runtime page-table/descriptor addresses;
 - on-device scan/baseline/encdec/snitrust runtime sites (342 payload still hardcodes 342 offsets; our prep
   gives 1098 PAT + final write/hole plan);
 - 1098 device verification of M1/M2 device residuals listed above.

@@ -206,3 +206,18 @@ On-device proof (2026-12-21): `S16_GOT 305419896 type=number` and
 `S16_SUCCESS`. Reproducer: `sort_codeexec_stage16.js` /
 `sort_codeexec_stage16.html`. Full details and addresses:
 `../FINDINGS_2026-12-21.md`.
+
+---
+
+## Correction / update (2026-12-27): 342 vs 1098 address remap
+
+The "Firmware dates and 1098 comparison" section above understated the difference: the 1098 build
+has the same vulnerable `JSArray::sort` source/bug, but function addresses are **shifted**, not
+identical at the same VAs. Verified directly against both module ELFs
+(`sfi_extract/anon_sec3_elf` = 1098 JSC, `sfi_extract/anon_sec3_elf_342` = 342 JSC,
+`OlympiaWebKit.elf` = 1098 OWK, 342 OWK from `chevka_extract/chevka_payload.bin@0x10358528`):
+- 342 `JSArray::sort` = `0x68648c`; 1098 = `0x68650a` (same cached-storage vulnerable path).
+- 342 JSArray vtable = `0xd4b724`; 1098 = `0xd4cb68` (slots +0x58/+0x5c still 0x685393/0x685187).
+- 342 OWK gadget `0x39de94`; 1098 `0x39ed14` (Thumb entries `0x39de95`/`0x39ed15`).
+- 342 OWK mprotect stub `0x25e970`; 1098 `0x25f7f8`; JSC `reprotectRegion` remains at `0x6542fc`.
+See `astra_out_js/1098_BROWSER_FEASIBILITY_2026-12-27.md` for the full comparison.

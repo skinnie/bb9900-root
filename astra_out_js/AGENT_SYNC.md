@@ -2921,3 +2921,14 @@ device/git edits; watcher not armed.
 - On-device app v1.0.4: bind works on `socket://:8080;interface=wifi;deviceside=true` -> local=192.168.1.68:8080 (use phone Wi-Fi IP, not 127.0.0.1); added EventLogger beacon/marker logging + Copy URL button + instructions; scan stage on-device rewrites its HTTPS trigger to `https://example.com/` so crypto module loads (closed localhost caused zero markers -> misaligned base); stage_cipher stub moved to `DBUF+0x12000` limit 1000 (previous 360 limit failed at 382 when scanned sections spanned 3 1MB descriptors; fresh boot 356 passed); staged prebuilt sha256 e1218f5e…; flashed via bjavaloader.
 - Installed v1.0.4 before external USB SSD (RTL9201/Micron 05a64eef…) briefly disconnected; drive re-mounted intact. User feedback: approach clunky — wants one-tap direct Browser open + server alive when switching away. Next app work: keep server alive/minimize without save prompt; investigate embedded BrowserField or any non-secure launch path.
 - User asked to re-challenge "true persistence across reboot" (#2). Created `TASKS_FOR_PERSISTENCE_CHALLENGE_2026-12-27.md` (JVM secure prop 0x32, SFI parser metadata/SignedFileImage edge cases, PSIRT/bootloader tethered boot, module store/RRT; safety/recovery/deliverables).
+
+### [2026-12-27 13:20 UTC] OPENCODE (1098 session): 342 vs 1098 browser/JSC/OWK/EGL verified offline — same browser codebase/bug, addresses remapped
+- Compared all 4 native ELFs in both firmwares (1098 SFI vs 342 chevka payload; same ELF layout, RO grows ~0x1000 in 1098). Report `astra_out_js/1098_BROWSER_FEASIBILITY_2026-12-27.md`.
+- Same source/bug, shifted addresses (not byte-identical same-VA as JS_SORT_REVIEW originally implied; correction appended):
+  - `JSArray::sort` 342 `0x68648c` -> 1098 `0x68650a` (1098 disasm confirms cached `m_storage +0x34`, stale dense `r5` at `0x6867e4`/`0x6867ec`, sparse reload `0x686826`).
+  - JSArray vtable 342 `0xd4b724` -> 1098 `0xd4cb68`; slots +0x58/+0x5c = `0x685393`/`0x685187` unchanged.
+  - OWK callback gadget 342 `0x39de94`/`0x39de95` -> 1098 `0x39ed14`/`0x39ed15` (identical 8-instr; 4 instances).
+  - JSC `reprotectRegion` remains `0x6542fc`/`0x6542fd` (logic identical; GOT addrs shifted); its OWK mprotect syscall stub 342 `0x25e970` -> 1098 `0x25f7f8`.
+  - Sampled verbatim code: OWK ~76%, mod3(EGL/KGSL) ~76%, JSC ~43% (shifted/rebuilt), NFC ~51%.
+- Remaining 1098 port work: remap OWK KGSL wrappers (342 driver_enter `0x1a69ed`, device_start `0x1a6ad3`, sharedmem_alloc `0x1a7401`, read `0x1a77cd`, write `0x1a7851`) and 342 kernel/VFS self-test addresses (`0x4be375fc`/`0x4a1fa945`/`0x4be2bd78`) to 1098 equivalents; no new browser bug needed.
+- Feasibility updated: injection-primitive risk reduced (same bug/chain, address remap + KGSL/kernel constants).
