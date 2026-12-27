@@ -96,13 +96,14 @@ with the same command plus `--remove` (`-Remove` on Windows).
 |---|---|---|
 | **Stock BlackBerry Browser** | **Yes** | The RAM patch is applied inside the Browser process |
 | **Apps using the system Java HTTPS path** (e.g. BoldPodcasts) | **Yes** | They use the patched system Java `Connector.open("https://...")` path |
-| **Apps with their own TLS/network stack** (Opera Mini, Hyperion and similar) | **No** | They do not use the patched stock Browser/system TLS path |
+| **Hyperion Browser — Direct mode** | **Yes, if connection is set to Wi-Fi** | Its Direct mode uses the system `Connector.open("https://...")` path; set in-app **C → Connection → Wi-Fi** and allow Wi-Fi in app permissions. Its **Web mode** uses an external relay service and may not work. |
+| **Apps with their own TLS/network stack or relay service** (Opera Mini and similar) | **No** | They do not use the patched stock Browser/system TLS path; Opera Mini talks to its own proxy service with its own protocol |
 
 The kit patches the phone's stock HTTPS path only. It does **not** modify third-party apps
 that bundle their own TLS library, proxy service or protocol. If an app fails even on
-plain `http://` sites, also check its permissions under **Options → Device → Application
-Management → (app) → Edit Permissions → Connections** (allow Wi-Fi) and its in-app
-network settings.
+plain `http://` sites, check its in-app connection setting (prefer **Wi-Fi**) and its
+permissions under **Options → Device → Application Management → (app) → Edit
+Permissions → Connections** (allow Wi-Fi).
 
 The stock **Email** app is expected to use the system path but has not been device-tested.
 
@@ -121,6 +122,12 @@ The stock **Email** app is expected to use the system path but has not been devi
   during the same run — use the plain bookmark link instead.
 - **Certificate warning:** accept/continue; validation is bypassed for the patched
   session only.
+- **Hyperion Browser shows "Direct HTTPS failed":** open Hyperion → **C** (Connection) →
+  **Wi-Fi** (not Mobile data / Device default), allow Wi-Fi permission for the app, and
+  retry in **Direct** mode. **Web mode** goes through an external relay and may fail.
+- **Opera Mini / other apps still offline:** they use their own proxy/TLS stack or
+  connection type; the stock-Browser patch cannot fix them. Try their Wi-Fi/network
+  setting and app Wi-Fi permission first.
 - **Wrong phone OS:** verified only on **7.1.0.342**. Do not use on OS 1098 or other
   builds until a matching profile is released.
 - **Heavy modern sites:** may complete the TLS handshake but render badly; the old

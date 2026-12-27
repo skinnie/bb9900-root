@@ -3016,3 +3016,7 @@ device/git edits; watcher not armed.
 ### [2026-12-27 23:05 UTC] OPENCODE: rewrite root README for normal users; document app HTTPS scope
 - Rewrote root `README.md` as an average-Joe first-stop guide: what it does, requirements, Windows/macOS/Linux launch table, in-app System check/Install missing steps, phone steps, optional autostart, "Which apps work?" table, troubleshooting, and condensed research status below.
 - Documented clearly that the RAM patch covers stock Browser + system Java HTTPS apps (BoldPodcasts) but not apps bundling their own TLS/network stack (Opera Mini, Hyperion, similar); added same section to `reentry/README.md`.
+
+
+### [2026-12-27 23:25 UTC] OPENCODE: correct Hyperion/Opera docs with app-specific transport guidance
+- Based on decompiled HyperionBrowser 1.2.1: Direct mode uses system `Connector.open(url + route, READ_WRITE, true)` with route Wi-Fi (`;interface=wifi`), Mobile TCP (`;deviceside=true`), or Device default; Web mode uses HTTP relay `appstore.lodestarnetworks.co.uk/hb/v1/`. Updated root `README.md` and `reentry/README.md`: Hyperion Direct can inherit patch if Connection=Wi-Fi + Wi-Fi permission allowed; Web mode relay may fail; Opera Mini/own-stack apps still not covered.

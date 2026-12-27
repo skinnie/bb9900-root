@@ -166,9 +166,12 @@ until you close/restart it or reboot. If you reboot, run the same phone step aga
   Browser process).
 - **Apps using the system Java HTTPS path** (for example BoldPodcasts): inherit the
   patch and can load TLS 1.2 feeds/APIs.
-- **Apps with their own TLS or network stack** (Opera Mini, Hyperion and similar):
-  **not fixed by this kit.** They do not use the patched stock Browser/system TLS path,
-  so they can still show no internet/connection errors. If such an app fails even on
+- **Hyperion Browser (Direct mode):** uses system `Connector.open`; it should inherit
+  the patch when its in-app **C → Connection** is set to **Wi-Fi** and Wi-Fi permission
+  is allowed. Its **Web mode** uses an external relay service and can fail.
+- **Apps with their own TLS stack or relay service** (Opera Mini and similar): **not
+  fixed by this kit.** They do not use the patched stock Browser/system TLS path, so
+  they can still show no internet/connection errors. If such an app fails even on
   plain `http://` sites, also check its permissions under **Options → Device →
   Application Management → (app) → Edit Permissions → Connections** (allow Wi-Fi) and
   its own network/proxy settings.
