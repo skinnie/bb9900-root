@@ -2991,3 +2991,7 @@ device/git edits; watcher not armed.
 
 ### [2026-12-27 21:50 UTC] OPENCODE: use BlackBerry TimeSync icon for reentry GUI/launcher
 - Replaced generated icon with existing `/home/skinnie/.local/share/icons/hicolor/256x256/apps/bb-timesync.png` (same sha256 as bb-timesync/icon_256.png `147e7292…`), copied to `reentry/icon.png` + `reentry/icon_256.png`; re-ran installer (desktop/app launchers point to icon.png) and restarted GUI.
+
+
+### [2026-12-27 22:00 UTC] OPENCODE: fix PillButton initial render (no hover needed)
+- Buttons appeared broken/invisible until mouse hover because PillButton._draw used winfo_width()==1 before layout. Store requested width in `_btn_w` (avoid Tk private `_w`), redraw on `<Configure>`; verified all 9 buttons draw full bbox before hover; restarted GUI.

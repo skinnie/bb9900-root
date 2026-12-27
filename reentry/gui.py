@@ -148,12 +148,14 @@ class PillButton(tk.Canvas):
         self.h = h
         self.font = tkfont.Font(family=FONT, size=font_size, weight="bold")
         w = self.font.measure(text) + pad * 2
+        self._btn_w = w
         super().__init__(parent, width=w, height=h, highlightthickness=0, bd=0,
                          bg=parent.cget("bg"), cursor="hand2")
         self._hover = False
         self.bind("<Enter>", self._enter)
         self.bind("<Leave>", self._leave)
         self.bind("<ButtonRelease-1>", self._click)
+        self.bind("<Configure>", self._configure)
         self._draw()
 
     def _colors(self):
@@ -164,9 +166,14 @@ class PillButton(tk.Canvas):
             return (p["danger_hover"] if self._hover else p["danger"]), "#FFFFFF", ""
         return (p["button_hover"] if self._hover else p["button_bg"]), p["text"], p["border"]
 
+    def _configure(self, event):
+        if event.width > 1 and event.width != self._btn_w:
+            self._btn_w = event.width
+        self._draw()
+
     def _draw(self):
         fill, fg, outline = self._colors()
-        w, h, r = self.winfo_width() or int(self.cget("width")), self.h, min(10, self.h // 2)
+        w, h, r = max(2, int(self._btn_w)), self.h, min(10, self.h // 2)
         self.delete("all")
         pts = [r, 0, w - r, 0, w, 0, w, r, w, h - r, w, h, w - r, h,
                r, h, 0, h, 0, h - r, 0, r, 0, 0]
