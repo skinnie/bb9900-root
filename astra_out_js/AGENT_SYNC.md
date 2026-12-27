@@ -2836,4 +2836,4 @@ device/git edits; watcher not armed.
 ### [2026-12-27 00:35 UTC] MAIN: V11 fixes GCM static-call targets (existing class18 entries)
 - V10 silence cause: relocated GHASH/readTag/readOpen tokens used fake code offsets 0x510c/0x5208/0x52c8 not in class18 classdef static routine table; 07 invokestatic cannot resolve them. First GCM write seal call to GHASH aborted after CCS before any Finished bytes.
 - V11: readGcmTag direct at entry 0x5130(header0x5122); GHASH entry0x5367 trampoline->body0x526a(header0x5359); readGcmOpen entry0x54be trampoline->body0x536b(header0x54b0); write p2@0x541c p1@0x54c2; splice@0x50fa; ccs@0x5493 generate table. Tokens 07 12 30 51(GHASH caller readOpen? tag?), 07 12 67 53(GHASH), 07 12 be 54(readOpen), CTR 07 0d 90 27. Preserves checkCipherSuite/header, class18 <init>9B hdr, clinit.
-- Candidate 92d62954…, template hash 17756283…, stub 342<=360, m2_validate_v11 ALL PASS (writer/read oracles). Active template=V11.
+- Candidate 23e612e1… (fixed ccs body copied before overlap), template hash 7e646161…, stub 342<=360, m2_validate_v11 ALL PASS (writer/read oracles). Active template=V11.

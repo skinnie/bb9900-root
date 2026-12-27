@@ -28,9 +28,9 @@ Tokens: GHASH `07 12 67 53`, readGcmTag `07 12 30 51`, readGcmOpen
 Retains V10 GCM params (slot25=4/slot19=16), connstate ifeq fixes, V9 wrappers/J0 fix.
 
 ## Artifacts
-- `code_candidate_v11.bin` sha256 `92d629548657e014237251e3e89815d6d0ea79240d3faa40974382701ebf9e93`
+- `code_candidate_v11.bin` sha256 `23e612e109c27a697292fb153afd56a8b71974639360cd897342b4c6b49ec03b`
   (53512B, 32 patches; `m2_build_v11.py`, `m2_candidate_v11_manifest.json`).
-- `stage_cipher_v11_stageB.js` sha256 `177562836289fa49c08c65f2dfe7bf16798e2750294cc1ad46e8e1716da4b27a`
+- `stage_cipher_v11_stageB.js` sha256 `7e6461615ed5d10e384082a6d0f9865cef57b30a80e37a729e2a588db082dc27`
   (stub 342/360).
 - `m2_validate_v11.py` ALL PASS: reproducible emit, diff coverage, blob decode/branches,
   placement overlap, headers, static-entry token assertions, protected regions,

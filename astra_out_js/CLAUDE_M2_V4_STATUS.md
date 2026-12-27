@@ -245,5 +245,5 @@ validator/offline template segments. Phone paused until fixed full-GCM candidate
 - V11 layout: readGcmTag direct at entry 0x5130; GHASH header0x5359 entry0x5367 tramp->body0x526a;
   readGcmOpen header0x54b0 entry0x54be tramp->body0x536b; write p2@0x541c/p1@0x54c2; read splice
   @0x50fa; ccs body@0x5493/tramp@0x548f; CTR unchanged entry0x2790. Tokens 07 12 30 51 / 67 53 / be 54.
-- Candidate sha 92d629548657e014... (32 patches), template stub 342/360, m2_validate_v11 ALL PASS.
+- Candidate sha 23e612e109c27a69... (32 patches), template stub 342/360, m2_validate_v11 ALL PASS.
   Active staging_cipher=V11; next: phone /reentry?force=1.

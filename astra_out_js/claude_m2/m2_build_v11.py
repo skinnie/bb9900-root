@@ -35,7 +35,9 @@ BASE = '/tmp/opencode/code_patched_cur.bin'
 OUT = '/tmp/opencode/code_candidate_v11.bin'
 MAN = os.path.join(os.path.dirname(__file__), 'm2_candidate_v11_manifest.json')
 
-code = bytearray(open(BASE, 'rb').read())
+base_bytes = open(BASE, 'rb').read()
+CCS_BODY_ORIG = bytes(base_bytes[V3.M1_CAVE_OLD:V3.M1_CAVE_OLD+25])
+code = bytearray(base_bytes)
 patches = []
 
 def put(off, b, tag):
@@ -164,8 +166,7 @@ put(SPLICE_BASE, spl, 'read-splice-test-cave@0x50fa')
 
 # ---------------- ccs body @0x5493 + trampoline @0x548f ----------------
 CCS_BODY = 0x5493
-ccs_body = code[V3.M1_CAVE_OLD:V3.M1_CAVE_OLD+25]
-put(CCS_BODY, ccs_body, 'ccs-cave-reloc@0x5493')
+put(CCS_BODY, CCS_BODY_ORIG, 'ccs-cave-reloc@0x5493')
 entry_tramp(V3.CCS_TRAMPOLINE_AT, CCS_BODY, 'ccs-trampoline@0x548f->0x5493')
 
 # ---------------- keyex ----------------

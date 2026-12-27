@@ -513,7 +513,7 @@ try {
             [((P5B+0x64e)>>>0), hxb("0ea2abfe")], // readOpen-entry-tramp@0x54be->0x536b code 0x54be
             [((P5B+0xaff)>>>0), hxb("a28af7")], // read-trampoline->0x50fa(goto_w) code 0x596f
             [((P5B+0x28a)>>>0), hxb("3f631bde302404910c4533080104000250a26b083f33083f0712be54503a9a04a294093a54a23309")], // read-splice-test-cave@0x50fa code 0x50fa
-            [((P5B+0x623)>>>0), hxb("631bde78de1049062410a502490a2410a50249093305330a23")], // ccs-cave-reloc@0x5493 code 0x5493
+            [((P5B+0x623)>>>0), hxb("3fa74f23503a39990f3f3aaf723894032c18780301a1ef2318")], // ccs-cave-reloc@0x5493 code 0x5493
             [((P5B+0x61f)>>>0), hxb("0ea20200")], // ccs-trampoline@0x548f->0x5493 code 0x548f
             [((P7B+0x266)>>>0), hxb("a24e03")], // keyex-trampoline->cave(goto_w) code 0x70d6
             [((P7B+0x5b5)>>>0), hxb("6d1b70003772262fc0ffff9406242fa2cefc3772262bc0ffff9406242fa2c0fca294fc")], // keyex-gcm-cave@0x7425(C02F/C02B->0x2f) code 0x7425
