@@ -73,10 +73,17 @@ Design:
   fast on closed localhost ports and do not block stage transitions.
 - Build output: `apps/reentry/prebuilt/reentry.cod` (unsigned app COD, install
   with JavaLoader/bjavaloader; copy `apps/reentry/out/reentry.cod`).
-- Device test needed: install via USB, tap the app, confirm it opens Browser to
-  localhost and the stage chain completes on a fresh boot.
+- Device test needed: install via USB, tap the app, open Browser manually to
+  `http://127.0.0.1:8080/reentry?force=1`, confirm the stage chain completes on a fresh boot.
+- Secure-API note (2026-12-27): `net.rim.blackberry.api.browser.BrowserSession` has
+  `secureIndex != 255`; static references are rejected by the linker for unsigned modules
+  (`attempts to access a secure API`, VerifyError; device log confirmed). The app therefore
+  no longer references/launches Browser; it only displays the local URL for manual opening.
+- Install note: the app is a 7-part COD bundle; use `bjavaloader -s erase -f reentry`
+  then `bjavaloader -s load apps/reentry/prebuilt/reentry.cod` (raw `jl_load_cod.py` loads
+  all parts too but was flaky on long transfers).
 - Open risks: background execution while Browser is foreground; `ServerSocketConnection`
-  binding on 127.0.0.1; browser reaching loopback HTTP; app signed/unsigned install.
+  binding on 127.0.0.1; browser reaching loopback HTTP; unsigned app API access limits.
 
 ---
 

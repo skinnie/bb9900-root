@@ -40,7 +40,7 @@ one-tap `/reentry` after reboot). 1098: staging plan only; blocked on 1098 devic
 
 ## Persistence direction (2026-12-27)
 - Patched OS (final aim 1098) is blocked by verified BootROM/SFI verification + per-load COD re-verify; see `docs/PERSISTENCE_ROADMAP.md`.
-- On-device patching prototype: `apps/reentry/` (builds `reentry.cod`, prebuilt at `apps/reentry/prebuilt/reentry.cod`) runs a localhost `/reentry` server on the phone + opens Browser to it. Needs one-time USB install and device test.
+- On-device patching prototype: `apps/reentry/` (prebuilt 7-part bundle `apps/reentry/prebuilt/reentry.cod`, v1.0.1) runs a localhost `/reentry` server on the phone and shows the URL; it cannot launch Browser because `BrowserSession` is a secure API for unsigned modules (link-time VerifyError). User opens Browser manually to `http://127.0.0.1:8080/reentry?force=1`. Install/upgrade with `bjavaloader -s erase -f reentry` then `bjavaloader -s load ...`. Needs reboot + device test.
 - Host kit `reentry/start.sh` remains the verified fresh-boot path (R0823061 all probes passed).
 
 ## Next steps (in priority order)

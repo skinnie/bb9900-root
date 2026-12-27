@@ -43,18 +43,12 @@ public class ReentryApp extends UiApplication {
             return;
         }
         final boolean force = firstStart;
-        new Thread() {
-            public void run() {
-                try { Thread.sleep(600); } catch (Exception e) {}
-                try {
-                    String url = "http://127.0.0.1:8080/reentry" + (force ? "?force=1" : "");
-                    net.rim.blackberry.api.browser.Browser.getDefaultSession().displayPage(url);
-                    setStatus("Server running. Browser opened:\n" + url);
-                } catch (Throwable t) {
-                    setStatus("Browser open failed: " + t + "\nOpen http://127.0.0.1:8080/reentry?force=1 manually");
-                }
-            }
-        }.start();
+        // NOTE: do NOT statically reference net.rim.blackberry.api.browser.*:
+        // BrowserSession is a secure API and the unsigned module fails at
+        // launch with "attempts to access a secure API".  The user opens the
+        // Browser manually to the local server URL shown here.
+        String url = "http://127.0.0.1:8080/reentry" + (force ? "?force=1" : "");
+        setStatus("Server running. Open Browser to:\n" + url);
     }
 
     static void setStatus(String s) {
