@@ -15,7 +15,7 @@ continue offline-only now (M2 port, signing re-audit, emulator/simulator later),
 | 1098 RAM-staging offline payload | 100% offline | **NEW**: write tables, markers/PAT, fixup-hole checklist, calibrate/emit-plan, stage configs; 116/116 verify (M1 and M1+M2) |
 | 1098 signing / patched-OS re-audit | offline complete | **NEW**: 1098 SFI secure gate verified, COD verifier strictness verified; candidate tests ranked |
 | 1098 browser exploit constants offline | 100% offline | **NEW**: constants derived (`claude_1098_exploit/`): JSC vtable, OWK gadget, reprotectRegion, KGSL wrappers, `/dev/null` read slot; adapted template scaffold (not device-tested); remaining: 1098 server/write-flow integration + handset |
-| 1098 offline staging pipeline (server + generated cipher/scan/verify) | 100% offline | **NEW**: `claude_1098_exploit/dyn_server_1098.py` + template generator + offline validator 16/16 PASS (not device-tested) |
+| 1098 offline staging pipeline (server + generated cipher/scan/verify) | 100% offline | **NEW**: `claude_1098_exploit/` (`dyn_server_1098.py`, `build_1098_cipher_template.py`, `start_1098.sh`, validator 16/16 PASS, cipher stub capstone check clean; not device-tested) |
 | 1098 device bring-up | 0% | blocked on non-342 1098 handset |
 | App/integration | 35% | on-device `/reentry` prototype installed on 342 pending icon test |
 

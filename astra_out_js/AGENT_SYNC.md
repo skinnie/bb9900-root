@@ -2947,3 +2947,8 @@ device/git edits; watcher not armed.
 - Cipher stage (from `templates_1098/stage_cipher.js`): combined M1+M2 plan 63 chunks, 31 donor holes read-before-write (2/4-byte, same-member stock donor operands, 2-candidate equality check), 20 representative prechecks/postchecks, descriptor write/restore + dcache clean (segments + holes) + TLB flush; stub 452<=1000 instr; rendered JS syntax-checked; server transitions tested incl failure path.
 - Updated adapted scan PAT to 11 pages (code 0-7,11,12 + data 3) so all donor candidate pages are calibrated; `templates_1098/README.md` updated.
 - Device-only risks remain: module runtime VA mapping base, 1098 KGSL kernel semantics / placeholder marker words, exploit JS stability, M1/M2 residuals. No hardware used.
+
+### [2026-12-27 15:35 UTC] OPENCODE (1098 session): start_1098.sh kit script + generated cipher stub capstone disasm check
+- `start_1098.sh` starts reentry local TLS test servers + `dyn_server_1098.py` on 8080 (bash -n OK; not executed; needs reentry/certs).
+- Generated cipher stub (452 ARM words) disassembled with capstone: clean decode, all branch targets in-bounds, donor copy loop encodings verified (ldr/str + ldrh/strh width 2/4 loop from DBUF+0x15000 table).
+- Offline pipeline complete; remaining = device-only validation (needs non-342 1098 handset + restore).
