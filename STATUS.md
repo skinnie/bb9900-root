@@ -12,12 +12,19 @@ Updated: 2026-12-27
 | 1098 M1 profile | In progress | Verified 1098 layout, cave strategy, keyex/ccs/ext partial; remaining token/import work in V7 |
 | BoldPodcasts-Native / apps | Partial | Native app work continues separately; system Java TLS path inherits OS patches |
 
+## Persistence / patching direction (2026-12-27)
+
+- **Patched OS:** blocked by verified boot-chain SFI verification and per-load COD signature re-verification; no offline re-sign (RIM keys unavailable). 1098 has the same gates. See `docs/PERSISTENCE_ROADMAP.md`.
+- **On-device patching:** host `reentry/start.sh` kit verified fresh-boot; on-device `apps/reentry/` localhost server app prototype built (`apps/reentry/prebuilt/reentry.cod`) — pending one-time USB install + device test.
+- **Fallback:** host relay/proxy or new browser/app TLS library (`docs/NEW_BROWSER_REQUISITES_BBOS71.md`).
+
 ## Immediate next steps
 
-1. Persistence / one-tap `/reentry` after reboot for M1+M2 V12 on 342 (browser/email/Java coverage).
-2. Finish 1098 profile + V12-equivalent GCM fix when a 1098 device/foothold is available.
-3. Revisit certificate/trust bypass with a narrower real trust-store path.
-4. Diagnose Cloudflare favicon probe failure if desired (has been ERR in 7/8 runs; not blocking core TLS 1.2 GCM/CBC).
+1. Install and device-test the on-device `apps/reentry/reentry.cod` app (one-time USB install; then no host needed per boot).
+2. Test native system-path apps (email/Java `Connector.open`) on the patched 342 phone.
+3. Patched-OS direction stays research-only (BootROM/SFI verifier audit; do not flash 1098 until a recovery-safe bypass exists).
+4. 1098 profile + V12-equivalent GCM fix when a 1098 device/foothold is available.
+5. Narrower certificate/trust path; confirm Cloudflare favicon probe (not blocking).
 
 ## Known limitations
 

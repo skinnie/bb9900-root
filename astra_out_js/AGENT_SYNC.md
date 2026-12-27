@@ -2867,3 +2867,9 @@ device/git edits; watcher not armed.
 - Captures in reentry/logs/: proxy8468 + proxy8469 show full TLS1.2 ECDHE-RSA/ECDSA AES128-GCM handshake + encrypted HTTP 200; proxy8464 + ecgcm9464/8465 show ECDHE-*-AES128-SHA256 CBC 200.
 - Earlier GCM_ECDSA failure at 08:14 was confirmed phone-network latency (full handshake completed; 32s-delayed HTTP request hit old 5s server timeout; resumption retry hit 5s handshake timeout). With 25s timeouts retry passed in ~1s each.
 - Note: re-running `/reentry?force=1` without a reboot (patches already in memory) makes early S289/S292 probes to 8443/8445 fail with NO_SHARED_CIPHER because S292 has already replaced the priority suite list (8443/8445 only support AES128-SHA 0x2F). Expected; final S290 verify still passes. Fresh-boot runs are the clean validation path.
+
+
+### [2026-12-27 08:45 UTC] OPENCODE: persistence roadmap + on-device /reentry app prototype built
+- Wrote `docs/PERSISTENCE_ROADMAP.md`: patched-OS track remains BLOCKED (BootROM/SFI rejection of patched SFI proven on hw; JVM re-verifies COD hashes/signatures every load; RRT gate blocks unsigned autostart; NVS 0x32 not signing flag; offline re-sign impossible without RIM keys; 1098 same gates). No flash of 1098 recommended.
+- Built on-device patching app `apps/reentry/` (Java ME UiApplication + localhost ServerSocket HTTP server on 127.0.0.1:8080, embeds six V12 stage templates as chunked string classes, replicates dyn_server_v2 state machine + compute_bases/token substitution, opens Browser to http://127.0.0.1:8080/reentry?force=1, on-device verify probes public HTTPS only). Build via `apps/reentry/build.sh` -> `out/reentry.cod` (380604 B); prebuilt copy `apps/reentry/prebuilt/reentry.cod`. Pending one-time USB install + device test.
+- README/STATUS/HANDOFF updated; committing and pushing to GitHub main.

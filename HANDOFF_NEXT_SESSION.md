@@ -38,9 +38,14 @@ one-tap `/reentry` after reboot). 1098: staging plan only; blocked on 1098 devic
   CBC 8464 (proxy->9464 ECDHE-RSA-AES128-SHA256), 8465 (ECDHE-ECDSA-AES128-SHA256).
 - Phone `192.168.1.68`; host `192.168.1.75`.
 
+## Persistence direction (2026-12-27)
+- Patched OS (final aim 1098) is blocked by verified BootROM/SFI verification + per-load COD re-verify; see `docs/PERSISTENCE_ROADMAP.md`.
+- On-device patching prototype: `apps/reentry/` (builds `reentry.cod`, prebuilt at `apps/reentry/prebuilt/reentry.cod`) runs a localhost `/reentry` server on the phone + opens Browser to it. Needs one-time USB install and device test.
+- Host kit `reentry/start.sh` remains the verified fresh-boot path (R0823061 all probes passed).
+
 ## Next steps (in priority order)
-1. Persistence / one-tap `/reentry` after reboot for M1+M2 V12 on 342 (autoloader/4, browser/
-   email/Java coverage); verify real-world browsing and non-browser TLS clients.
-2. 1098 profile + equivalent TLSPRF len==0 fix + M2 when a 1098 device/foothold is available.
-3. Narrower certificate/trust path; confirm Cloudflare probe intermittency (not blocking).
+1. Install & device-test `apps/reentry/prebuilt/reentry.cod` on the 342 phone; verify on-device chain works with no host.
+2. Test native system-path apps (email/Java Connector.open) on patched 342.
+3. BootROM/SFI verifier research only if pursuing zero-touch patched OS; do not flash 1098 until recovery-safe bypass exists.
+4. 1098 profile + V12-equivalent GCM when a 1098 device/foothold is available.
 4. Read `astra_out_js/AGENT_SYNC.md` tail + `astra_out_js/claude_m2/M2_V12_GCM_KEYMATERIAL_2026-12-27.md`.

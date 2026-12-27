@@ -43,6 +43,7 @@ the phone's BlackBerry Browser; if the tab closes, reopen the plain URL the scri
 - [STATUS.md](STATUS.md) — current state and next milestones
 - [REENTRY.md](REENTRY.md) — how to reapply patches on the phone after reboot
 - [docs/NEW_BROWSER_REQUISITES_BBOS71.md](docs/NEW_BROWSER_REQUISITES_BBOS71.md) — requisites for a new BBOS 7.1 browser / system HTTPS stack that can pass Cloudflare verification
+- [docs/PERSISTENCE_ROADMAP.md](docs/PERSISTENCE_ROADMAP.md) — patched-OS blockers, on-device `/reentry` app plan, and fallback directions
 - [docs/ORGANIZATION.md](docs/ORGANIZATION.md) — repository layout roadmap
 - [docs/PROTOCOL.md](docs/PROTOCOL.md), [docs/bbdevmgr_protocol_decode.md](docs/bbdevmgr_protocol_decode.md) — USB/protocol notes
 
