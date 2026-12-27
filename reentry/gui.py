@@ -11,9 +11,12 @@ import json
 import os
 import socket
 import subprocess
+import sys
 import tkinter as tk
 import tkinter.font as tkfont
 from pathlib import Path
+
+import kit
 
 HERE = Path(__file__).resolve().parent
 LOGS = HERE / "logs"
@@ -73,56 +76,17 @@ DARK = {
 
 
 def detect_ip() -> str:
-    """Read the PC's LAN/Wi-Fi IP automatically (no hardcoded address)."""
-    ip = ""
-    try:
-        s = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
-        s.connect(("8.8.8.8", 80))
-        ip = s.getsockname()[0]
-        s.close()
-    except Exception:
-        pass
-    if not ip or ip.startswith("127."):
-        try:
-            ip = socket.gethostbyname(socket.gethostname())
-        except Exception:
-            ip = ""
-    return ip or "127.0.0.1"
+    return kit.detect_ip()
 
 
 def detect_system_theme() -> str:
-    """Best-effort detect desktop dark mode for 'Auto'."""
-    cmds = [
-        ["gsettings", "get", "org.gnome.desktop.interface", "color-scheme"],
-        ["gsettings", "get", "org.cinnamon.desktop.interface", "color-scheme"],
-        ["gsettings", "get", "org.gnome.desktop.interface", "gtk-theme"],
-        ["gsettings", "get", "org.cinnamon.desktop.interface", "gtk-theme"],
-    ]
-    for cmd in cmds:
-        try:
-            out = subprocess.check_output(cmd, text=True, timeout=2, stderr=subprocess.DEVNULL).strip().lower()
-            if "prefer-dark" in out or "dark" in out:
-                return "dark"
-            if "prefer-light" in out:
-                return "light"
-        except Exception:
-            continue
-    return "light"
+    return kit.detect_system_theme()
 
 
 def pid_alive() -> tuple[bool, str]:
-    if not PIDFILE.exists():
-        return False, ""
-    try:
-        pid = PIDFILE.read_text().strip()
-        if not pid:
-            return False, ""
-        os.kill(int(pid), 0)
-        cmdline = Path(f"/proc/{pid}/cmdline").read_bytes().replace(b"\x00", b" ").decode(errors="replace")
-        if "start.sh" in cmdline:
-            return True, pid
-    except Exception:
-        pass
+    alive, st = kit.status()
+    if alive:
+        return True, str(st.get("pid", ""))
     return False, ""
 
 
@@ -465,33 +429,71 @@ class ReentryGui:
         self.bookmark_url_var.set(f"http://{ip}:8080/reentry")
 
     def _phone_storage_targets(self) -> list[Path]:
-        """Find mounted BlackBerry storage (internal memory and/or SD card)."""
-        user = getpass.getuser() if hasattr(getpass, "getuser") else os.environ.get("USER", "")
-        bases = [Path("/media") / user, Path("/run/media") / user, Path("/media")]
+        """Find mounted BlackBerry storage on Linux, macOS or Windows."""
         roots: list[Path] = []
         seen = set()
-        for base in bases:
+
+        def add_if_bb(p: Path) -> None:
             try:
-                if not base.is_dir():
-                    continue
-                for p in base.iterdir():
-                    if not p.is_dir() or "blackberry" not in p.name.lower():
-                        continue
-                    try:
-                        if not os.access(p, os.W_OK):
-                            continue
-                    except Exception:
-                        continue
-                    if p not in seen:
-                        seen.add(p)
-                        roots.append(p)
+                if not p.is_dir() or not os.access(p, os.W_OK):
+                    return
+                if p in seen:
+                    return
+                seen.add(p)
+                roots.append(p)
             except Exception:
                 pass
+
+        if os.name == "nt":
+            import ctypes
+            import string
+            k32 = ctypes.windll.kernel32
+            for letter in string.ascii_uppercase:
+                root = Path(f"{letter}:\\")
+                try:
+                    if not root.exists():
+                        continue
+                    buf = ctypes.create_unicode_buffer(261)
+                    ok = k32.GetVolumeInformationW(str(root), buf, 261, None, None, None, None, 0)
+                    label = buf.value if ok else ""
+                    bbdir = root / "BlackBerry"
+                    if "BLACKBERRY" in label.upper() or bbdir.is_dir():
+                        add_if_bb(bbdir if bbdir.is_dir() else root)
+                except Exception:
+                    continue
+        elif sys.platform == "darwin":
+            vols = Path("/Volumes")
+            try:
+                for p in vols.iterdir():
+                    try:
+                        if not p.is_dir():
+                            continue
+                        bbdir = p / "BlackBerry"
+                        if "blackberry" in p.name.lower() or bbdir.is_dir():
+                            add_if_bb(bbdir if bbdir.is_dir() else p)
+                    except Exception:
+                        continue
+            except Exception:
+                pass
+        else:
+            user = getpass.getuser() if hasattr(getpass, "getuser") else os.environ.get("USER", "")
+            bases = [Path("/media") / user, Path("/run/media") / user, Path("/media"), Path("/mnt")]
+            for base in bases:
+                try:
+                    if not base.is_dir():
+                        continue
+                    for p in base.iterdir():
+                        if p.is_dir() and "blackberry" in p.name.lower():
+                            add_if_bb(p)
+                except Exception:
+                    continue
+
         targets: list[Path] = []
-        for r in sorted(roots):
+        for r in sorted(set(roots)):
             bb = r / "BlackBerry"
             targets.append(bb if bb.is_dir() else r)
         return targets
+
 
     def save_links_to_phone(self) -> None:
         self.update_urls()
@@ -571,27 +573,22 @@ class ReentryGui:
         self.root.after(1000, self.poll)
 
     def start_server(self) -> None:
-        alive, _ = pid_alive()
-        if alive:
-            self.refresh_status()
-            return
-        LOGS.mkdir(parents=True, exist_ok=True)
         try:
-            subprocess.Popen(
-                ["/bin/bash", str(HERE / "autostart.sh")],
-                cwd=str(HERE), stdin=subprocess.DEVNULL,
-                stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
-                start_new_session=True,
-            )
-            self.activity_var.set("Starting server...")
-            self.root.after(900, self.refresh_status)
+            alive, _ = pid_alive()
+            if alive:
+                self.refresh_status()
+                return
+            st = kit.start_servers(background=True)
+            self.ip_var.set(st.get("ip") or detect_ip())
+            self.update_urls()
+            self.activity_var.set("Server started.")
+            self.root.after(300, self.refresh_status)
         except Exception as e:
             self.activity_var.set("Start failed: " + str(e))
 
     def stop_server(self) -> None:
         try:
-            subprocess.run(["/bin/bash", str(HERE / "stop.sh")], cwd=str(HERE),
-                           stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=10)
+            kit.stop_servers()
         except Exception:
             pass
         self.root.after(300, self.refresh_status)

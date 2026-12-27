@@ -17,18 +17,33 @@ install on the phone, no USB cable, no flashing.
 ## Requirements
 
 - A computer on the **same Wi-Fi / LAN** as the phone, with:
-  - Linux/macOS with `bash`
-  - `python3` (3.7+; standard library only)
-  - `openssl` command-line tool (used once to generate local test certificates)
+  - **Linux, macOS or Windows 10/11**
+  - `python3` (3.8+; standard library + Tkinter for the GUI)
+  - `openssl` command-line tool (used once to generate local test certificates;
+    on Windows the OpenSSL bundled with Git for Windows works)
 - The phone's **BlackBerry Browser** (or the home-screen `reentry` shortcut).
 
 ## Quick start
+
+**Linux / macOS (terminal):**
 
 ```sh
 git clone https://github.com/skinnie/bb9900-root.git
 cd bb9900-root
 ./reentry/start.sh
 ```
+
+**Or use the GUI (all systems):**
+
+- **Linux:** double-click the `BB9900-Reentry` desktop launcher (after
+  `./reentry/install_autostart.sh`), or run `python3 reentry/gui.py`
+- **macOS:** double-click `reentry/start.command` (first time: right-click → Open)
+- **Windows:** double-click `reentry/start.bat`
+
+The controller (`reentry/kit.py`) is cross-platform Python; `start.sh` and `stop.sh`
+are just thin wrappers around it. The phone-storage export finds BlackBerry volumes
+at `/media/...` or `/run/media/...` on Linux, `/Volumes/...` on macOS, and any drive
+letter with a `BLACKBERRY` label or `BlackBerry` folder on Windows.
 
 `start.sh` will:
 
@@ -60,15 +75,18 @@ Press `Ctrl-C` in the terminal to stop the kit (or use `./reentry/stop.sh`).
 
 ## One-time setup: make it one-tap after PC/phone reboot
 
-On the computer (Linux desktop, needs `python3-tk` for the graphical helper):
+On the computer (needs Python Tkinter for the graphical helper: `sudo apt install
+python3-tk` on Debian/Ubuntu, `brew install python-tk` on macOS, Python from
+python.org on Windows):
 
-```sh
-./reentry/install_autostart.sh
-```
+- **Linux:** `./reentry/install_autostart.sh`
+- **macOS:** `./reentry/install_autostart_macos.sh`
+- **Windows:** `powershell -ExecutionPolicy Bypass -File .\reentry\install_autostart_windows.ps1`
 
-This installs a per-user autostart entry (server starts automatically at login), an
-application-menu item, and a desktop launcher **BB9900-Reentry** that opens a simple
-GUI (`reentry/gui.py`). The GUI:
+Each installs a login autostart entry that starts the background server and a
+desktop launcher for the GUI. Remove with `--remove` (or `-Remove` on Windows).
+
+The GUI (`reentry/gui.py`):
 
 - reads this PC's Wi-Fi IP automatically (no hardcoding);
 - shows the FIRST-TIME link and the BOOKMARK link with Copy buttons;
@@ -133,8 +151,8 @@ until you close/restart it or reboot. If you reboot, run the same phone step aga
 ## Troubleshooting
 
 - **`ERROR: ports already in use`** — another staging server or kit is already running.
-  Stop it (e.g. `pkill -f dyn_server_v2.py` and the matching `ecgcm_server.py` /
-  `tls_proxy_log.py` processes), then re-run `./reentry/start.sh`.
+  Run `python3 reentry/kit.py stop` (or click **Stop server** in the GUI), then start
+  again.
 - **Phone cannot reach the page** — make sure phone and computer are on the same Wi-Fi
   (not guest/AP-isolated), and allow TCP 8080 (and 8443–8469) through the computer
   firewall. If the script picked the wrong network interface, set
@@ -149,10 +167,12 @@ until you close/restart it or reboot. If you reboot, run the same phone step aga
 
 ## What's inside
 
-- `start.sh` — one-command launcher (generates certs, starts test servers + staging server).
-- `gui.py` — Material-style desktop GUI (auto IP, URLs, instructions, start/stop, themes, resizable/scrollable).
-- `icon.png`, `icon_256.png` — BB 9900 app/desktop icon.
-- `autostart.sh`, `install_autostart.sh`, `stop.sh` — login autostart + desktop launcher helpers.
+- `kit.py` — cross-platform controller (`run` / `start` / `stop` / `status`; generates certs, starts/stops servers).
+- `start.sh`, `stop.sh` — Linux/macOS wrappers around `kit.py`.
+- `start.command` (macOS), `start.bat` + `install_autostart_windows.ps1` (Windows).
+- `gui.py` — lean desktop GUI (auto IP, URLs, instructions, start/stop, Auto/Light/Dark themes, resizable/scrollable).
+- `icon.png`, `icon_256.png`, `icon.ico` — BlackBerry TimeSync icon.
+- `autostart.sh`, `install_autostart.sh`, `install_autostart_macos.sh` — login autostart + desktop launcher helpers.
 - `config.env.example` — optional `HOST_IP`/`PYTHON` overrides (copy to `config.env`).
 - `web/dyn_server_v2.py` — staging HTTP server (`:8080`), LAN-IP-aware page rendering.
 - `web/templates/stage_*.js` — the six per-stage pages (V12 M1+M2 TLS 1.2 patch set).

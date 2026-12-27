@@ -2999,3 +2999,9 @@ device/git edits; watcher not armed.
 
 ### [2026-12-27 22:10 UTC] OPENCODE: leaner GUI design (smaller type, neutral palette)
 - Reduced font sizes across GUI (title 15, body 8, URLs 10 mono, buttons 8/9, activity 8) and tightened padding/geometry (860x700, min 680x500). Replaced colorful palette with lean GitHub-like neutrals (white/off-white light, #0D1117/#161B22 dark, dark neutral primary button, muted accents; color only for functional green/red status dot). Kept Auto/Light/Dark themes and responsive scroll layout; restarted GUI.
+
+
+### [2026-12-27 22:30 UTC] OPENCODE: cross-platform kit (Linux / macOS / Windows)
+- Added `reentry/kit.py` (Python controller: run/start/stop/status, cert generation, detached server spawn, OS-specific PID checks, Auto theme detection via registry/defaults/gsettings, cross-OS BlackBerry storage scan). `start.sh`/`stop.sh` now thin wrappers; `autostart.sh` calls `kit.py start` and exits.
+- `gui.py` delegates to kit.py (IP, theme, status, start/stop, storage detection); added Windows/macOS storage discovery, fixed missing `sys` import; tested GUI start/stop/save headless.
+- Added `start.command` (macOS), `start.bat`, `install_autostart_macos.sh` (LaunchAgent), `install_autostart_windows.ps1` (Startup/Desktop shortcuts), `icon.ico`; README cross-platform docs. Verified kit start/stop/autostart, `/wait` 200, 11 servers, GUI restarted.

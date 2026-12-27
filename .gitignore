@@ -11,6 +11,7 @@
 *.png
 !reentry/icon.png
 !reentry/icon_256.png
+!reentry/icon.ico
 *.bar
 *.zip
 *.log

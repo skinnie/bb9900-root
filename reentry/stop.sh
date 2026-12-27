@@ -1,23 +1,16 @@
 #!/usr/bin/env bash
-# Stop a running /reentry starter started by start.sh / autostart.
+# Stop the /reentry kit (delegates to kit.py; works on the active Python install).
 set -u
 HERE="$(cd "$(dirname "$0")" && pwd)"
-PIDFILE="$HERE/logs/kit.pid"
-
-if [ -f "$PIDFILE" ]; then
-  PID="$(cat "$PIDFILE" 2>/dev/null || true)"
-  if [ -n "${PID:-}" ] && kill -0 "$PID" 2>/dev/null; then
-    kill "$PID" 2>/dev/null || true
-    for i in $(seq 1 20); do
-      kill -0 "$PID" 2>/dev/null || break
-      sleep 0.2
-    done
-    echo "Stopped /reentry kit (pid $PID)."
-    exit 0
-  fi
+PY="${PYTHON:-python3}"
+if [ -f "$HERE/config.env" ]; then
+  # shellcheck disable=SC1090
+  . "$HERE/config.env"
 fi
-
-# Fallback: stop an older kit that predates the pid file.
+if command -v "$PY" >/dev/null 2>&1; then
+  exec "$PY" "$HERE/kit.py" stop
+fi
+# Fallback if python is absent
 if pgrep -f "web/dyn_server_v2.py" >/dev/null 2>&1; then
   pkill -TERM -f "web/dyn_server_v2.py" 2>/dev/null || true
   sleep 0.5
