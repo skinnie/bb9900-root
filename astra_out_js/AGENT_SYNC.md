@@ -2957,3 +2957,9 @@ device/git edits; watcher not armed.
 - Added `astra_out_js/claude_1098_exploit/1098_DEVICE_EXPECTATIONS.json` (`build_1098_device_expectations.py`) and `1098_FIRST_CONTACT_CHECKS.md`:
   device identity/module hash checks, safe browser sort UAF/reclaim probe hints, scan/cipher expected fingerprints/status/sizes/logs, abort-failure triage order, optional read-only ctx+0x70/78/79 signing hint, offline comparison map.
 - No hardware attached/used; all checks are planned for later non-342 1098 handset.
+
+
+### [2026-12-27 20:15 UTC] OPENCODE: persistence re-challenge — live ctx flags read; hardware secure=1, software flags already 0
+- Device 342 live read via temporary VATOP-safe kernel-stub diag in stage_scan (restored template after; no flash/write): ctx=[0x47800390]=0x47800398; ctx+0x70=0x01 (hardware secure flag ON), ctx+0x71=0x12, ctx+0x74=0x000000a9 (169, outside BORK gate 1..99), ctx+0x78=0x00, ctx+0x79=0x00. Beacon `S286_DIAG par1=0x4780017c gctx=0x47800398 par2=0x4780017c w70=0x00001201 w74=0x000000a9 b78=0x00000000 b79=0x00000000` (20:11:36 UTC).
+- Secure helper returns 1 solely due ctx+0x70=1; BORK/volume/property-0x32 route cannot unlock: USB JL opcode 0x9A BORK commands (Uptime, VM Stats, HELP, Secure Device Mode Off) all returned 0x71 (denied); volume D,U,D,U,D + BORKV did nothing on home screen or inside Reentry app. Earlier 286 reboot was the first direct/relocated-stub diag, not the VATOP-guarded read.
+- Report: `astra_out_js/PERSISTENCE_RECHALLENGE_2026-12-27.md`. Remaining: test whether ctx+0x70 source (RimGetDeviceHardwareInfo byte +0x3c) is persistent/writable, boot-chain/SFI parser retest, PC-tethered/Loader path; runtime ctx write could validate secure=0 effects per boot only.
