@@ -2,6 +2,9 @@
 
 Practical, PC-assisted HTTPS/TLS 1.2 for the **BlackBerry Bold 9900 (OS 7.1.0.342)**.
 
+> **Verified on 7.1.0.342** — After a cold boot, the stock Browser passed TLS 1.2 CBC and GCM tests and loaded Google, GitHub, Example.com and Wikipedia ([run `R0823061`](STATUS.md#milestones)).
+> The kit bypasses certificate validation during the session. These results confirm connectivity only. End-to-end success on 7.1.0.1098 remains unconfirmed.
+
 The stock BlackBerry Browser on OS 7.1 is too old for most modern HTTPS sites. This kit
 applies an in-memory TLS 1.2 patch inside the phone's own stock Browser process, so that
 Browser can load modern HTTPS sites. Nothing is flashed and no app has to be installed
